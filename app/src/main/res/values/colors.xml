@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fm_background_primary">#FF080808</color>
+    <color name="fm_background_secondary">#FF101010</color>
+    <color name="fm_gold_primary">#FFD6AF62</color>
+    <color name="fm_text_primary">#FFF3F0E9</color>
+</resources>

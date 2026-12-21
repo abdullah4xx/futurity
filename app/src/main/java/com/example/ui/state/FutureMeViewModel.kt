@@ -1,0 +1,429 @@
+package com.example.ui.state
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.core.localization.AppLanguage
+import com.example.core.util.DateUtils
+import com.example.data.mock.LocalMockDataStore
+import com.example.data.mock.SharedPrefsKeyValueStore
+import com.example.data.model.AccountStatus
+import com.example.data.model.AppPreferences
+import com.example.data.model.CapsuleMessage
+import com.example.data.model.CapsuleStatistics
+import com.example.data.model.DeliveryStatus
+import com.example.data.model.MessageSort
+import com.example.data.model.MessageType
+import com.example.data.model.RainIntensity
+import com.example.data.model.StatsRange
+import com.example.data.model.UserAccount
+import com.example.data.model.VoiceRecordingMeta
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+sealed class AppRoute {
+    data object Splash : AppRoute()
+    data object Onboarding : AppRoute()
+    data object Login : AppRoute()
+    data object Home : AppRoute()
+    data class Messages(val initialTab: DeliveryStatus? = null, val initialType: MessageType? = null) : AppRoute()
+    data object Timeline : AppRoute()
+    data object Statistics : AppRoute()
+    data object Settings : AppRoute()
+    data class Composer(val editMessageId: String? = null) : AppRoute()
+    data object VoiceRecorder : AppRoute()
+    data class MessageDetails(val messageId: String) : AppRoute()
+    data object Family : AppRoute()
+}
+
+data class FutureMeUiState(
+    val currentRoute: AppRoute = AppRoute.Splash,
+    val backStack: List<AppRoute> = emptyList(),
+    val activeAccount: UserAccount? = null,
+    val familyMembers: List<UserAccount> = emptyList(),
+    val messages: List<CapsuleMessage> = emptyList(),
+    val preferences: AppPreferences = AppPreferences(),
+    val statsRange: StatsRange = StatsRange.ALL_TIME,
+    val statistics: CapsuleStatistics = CapsuleStatistics(0, 0, 0, 0, 0, 0, emptyList()),
+    // Library filter state
+    val librarySearch: String = "",
+    val libraryStatusFilter: DeliveryStatus? = null,
+    val libraryTypeFilter: MessageType? = null,
+    val librarySort: MessageSort = MessageSort.SOONEST,
+    // Login form state
+    val loginLoading: Boolean = false,
+    val loginError: String? = null,
+    // Feedback & transient Golden Rain bursts
+    val feedbackMessage: String? = null,
+    val goldenRainBurstKey: Int = 0,
+    val goldenRainBurstMode: String? = null
+)
+
+class FutureMeViewModel(application: Application) : AndroidViewModel(application) {
+    private val dataStore = LocalMockDataStore(SharedPrefsKeyValueStore(application))
+
+    private val _uiState = MutableStateFlow(
+        FutureMeUiState(
+            preferences = dataStore.loadPreferences(),
+            familyMembers = dataStore.getMembers(),
+            activeAccount = dataStore.getActiveAccount()
+        )
+    )
+    val uiState: StateFlow<FutureMeUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            delay(1150) // brief refined logo presence
+            val prefs = dataStore.loadPreferences()
+            val active = dataStore.getActiveAccount()
+            val startRoute = when {
+                active != null -> AppRoute.Home
+                !prefs.hasCompletedOnboarding -> AppRoute.Onboarding
+                else -> AppRoute.Login
+            }
+            if (active != null) {
+                loadAccountData(active)
+            }
+            _uiState.update { it.copy(currentRoute = startRoute, backStack = emptyList()) }
+        }
+    }
+
+    // --- Navigation ---
+    fun navigateTo(route: AppRoute, clearBackStack: Boolean = false) {
+        _uiState.update { state ->
+            if (state.currentRoute == route) return@update state
+            val nextStack = if (clearBackStack) emptyList() else state.backStack + state.currentRoute
+            val updated = state.copy(currentRoute = route, backStack = nextStack)
+            if (route is AppRoute.Messages) {
+                updated.copy(
+                    libraryStatusFilter = route.initialTab,
+                    libraryTypeFilter = route.initialType
+                )
+            } else {
+                updated
+            }
+        }
+    }
+
+    fun navigateTopTab(route: AppRoute) {
+        _uiState.update { state ->
+            val updated = state.copy(currentRoute = route, backStack = emptyList())
+            if (route is AppRoute.Messages) {
+                updated.copy(
+                    libraryStatusFilter = route.initialTab,
+                    libraryTypeFilter = route.initialType
+                )
+            } else updated
+        }
+    }
+
+    fun navigateBack(): Boolean {
+        val state = _uiState.value
+        val previous = state.backStack.lastOrNull() ?: return false
+        _uiState.update {
+            it.copy(
+                currentRoute = previous,
+                backStack = it.backStack.dropLast(1)
+            )
+        }
+        return true
+    }
+
+    // --- Onboarding ---
+    fun completeOnboarding() {
+        val updated = _uiState.value.preferences.copy(hasCompletedOnboarding = true)
+        dataStore.savePreferences(updated)
+        _uiState.update { it.copy(preferences = updated) }
+        navigateTo(AppRoute.Login, clearBackStack = true)
+    }
+
+    // --- Authentication (local mock) ---
+    fun signIn(username: String, password: String) {
+        if (_uiState.value.loginLoading) return
+        if (username.isBlank() || password.isBlank()) {
+            _uiState.update { it.copy(loginError = "EMPTY") }
+            return
+        }
+        _uiState.update { it.copy(loginLoading = true, loginError = null) }
+        viewModelScope.launch {
+            delay(480) // brief simulated verification feedback
+            val result = dataStore.signIn(username, password)
+            result.fold(
+                onSuccess = { account ->
+                    loadAccountData(account)
+                    _uiState.update {
+                        it.copy(
+                            loginLoading = false,
+                            loginError = null,
+                            currentRoute = AppRoute.Home,
+                            backStack = emptyList()
+                        )
+                    }
+                    triggerGoldenRainBurst("INTERACTION")
+                },
+                onFailure = {
+                    _uiState.update { it.copy(loginLoading = false, loginError = "INVALID") }
+                }
+            )
+        }
+    }
+
+    fun clearLoginError() {
+        _uiState.update { it.copy(loginError = null) }
+    }
+
+    fun signOut() {
+        dataStore.signOut()
+        _uiState.update {
+            it.copy(
+                activeAccount = null,
+                messages = emptyList(),
+                librarySearch = "",
+                libraryStatusFilter = null,
+                libraryTypeFilter = null,
+                statistics = CapsuleStatistics(0, 0, 0, 0, 0, 0, emptyList()),
+                currentRoute = AppRoute.Login,
+                backStack = emptyList()
+            )
+        }
+    }
+
+    // --- Family & Account Switching ---
+    fun switchAccount(accountId: String, toastText: String) {
+        dataStore.switchAccount(accountId).onSuccess { account ->
+            // Completely clear prior account UI state before loading new account
+            _uiState.update {
+                it.copy(
+                    messages = emptyList(),
+                    librarySearch = "",
+                    libraryStatusFilter = null,
+                    libraryTypeFilter = null,
+                    feedbackMessage = toastText
+                )
+            }
+            loadAccountData(account)
+            triggerGoldenRainBurst("INTERACTION")
+        }
+    }
+
+    fun addFamilyMember(
+        displayName: String,
+        username: String,
+        relation: String,
+        password: String
+    ): Result<UserAccount> {
+        val result = dataStore.addMember(displayName, username, relation, password)
+        result.onSuccess {
+            _uiState.update { it.copy(familyMembers = dataStore.getMembers()) }
+        }
+        return result
+    }
+
+    fun updateFamilyMember(accountId: String, displayName: String, relation: String): Result<UserAccount> {
+        val result = dataStore.updateMember(accountId, displayName, relation)
+        result.onSuccess {
+            val updatedMembers = dataStore.getMembers()
+            val refreshedActive = updatedMembers.firstOrNull { it.id == _uiState.value.activeAccount?.id }
+            _uiState.update {
+                it.copy(
+                    familyMembers = updatedMembers,
+                    activeAccount = refreshedActive ?: it.activeAccount
+                )
+            }
+        }
+        return result
+    }
+
+    fun setFamilyMemberActive(accountId: String, active: Boolean) {
+        dataStore.setMemberActive(accountId, active).onSuccess {
+            _uiState.update { it.copy(familyMembers = dataStore.getMembers()) }
+        }
+    }
+
+    // --- Messages ---
+    fun saveTextMessage(
+        existingId: String?,
+        title: String,
+        content: String,
+        deliveryAtMillis: Long,
+        recipientId: String?,
+        recipientName: String?,
+        asDraft: Boolean
+    ): CapsuleMessage? {
+        val owner = _uiState.value.activeAccount ?: return null
+        val now = System.currentTimeMillis()
+        val status = if (asDraft) DeliveryStatus.DRAFT else DeliveryStatus.UPCOMING
+        val message = CapsuleMessage(
+            id = existingId ?: "msg_${UUID.randomUUID().toString().take(8)}",
+            ownerId = owner.id,
+            title = title.trim(),
+            content = content.trim(),
+            type = MessageType.TEXT,
+            createdAtMillis = now,
+            deliveryAtMillis = deliveryAtMillis,
+            status = status,
+            recipientId = recipientId ?: owner.id,
+            recipientName = recipientName,
+            isMemory = !asDraft
+        )
+        dataStore.saveMessage(message)
+        refreshMessages(owner.id)
+        if (!asDraft) triggerGoldenRainBurst("SAVE")
+        return message
+    }
+
+    fun saveVoiceMessage(
+        title: String,
+        durationSeconds: Int,
+        localFilePath: String?,
+        isSimulated: Boolean,
+        waveformPeaks: List<Float>,
+        deliveryAtMillis: Long
+    ): CapsuleMessage? {
+        val owner = _uiState.value.activeAccount ?: return null
+        val now = System.currentTimeMillis()
+        val message = CapsuleMessage(
+            id = "msg_${UUID.randomUUID().toString().take(8)}",
+            ownerId = owner.id,
+            title = title.trim().ifBlank { "Voice capsule" },
+            content = "",
+            type = MessageType.VOICE,
+            createdAtMillis = now,
+            deliveryAtMillis = deliveryAtMillis,
+            status = DeliveryStatus.UPCOMING,
+            recipientId = owner.id,
+            isMemory = true,
+            voiceMeta = VoiceRecordingMeta(
+                recordingId = "rec_${UUID.randomUUID().toString().take(8)}",
+                durationSeconds = durationSeconds.coerceAtLeast(1),
+                localFilePath = localFilePath,
+                isSimulated = isSimulated,
+                waveformPeaks = waveformPeaks
+            )
+        )
+        dataStore.saveMessage(message)
+        refreshMessages(owner.id)
+        triggerGoldenRainBurst("SAVE")
+        return message
+    }
+
+    fun deleteMessage(messageId: String, toastText: String) {
+        val owner = _uiState.value.activeAccount ?: return
+        if (dataStore.deleteMessage(owner.id, messageId)) {
+            refreshMessages(owner.id)
+            showFeedback(toastText)
+        }
+    }
+
+    // --- Library filters ---
+    fun setLibrarySearch(query: String) {
+        _uiState.update { it.copy(librarySearch = query) }
+    }
+
+    fun setLibraryStatusFilter(status: DeliveryStatus?) {
+        _uiState.update { it.copy(libraryStatusFilter = status) }
+    }
+
+    fun setLibraryTypeFilter(type: MessageType?) {
+        _uiState.update { it.copy(libraryTypeFilter = type) }
+    }
+
+    fun setLibrarySort(sort: MessageSort) {
+        _uiState.update { it.copy(librarySort = sort) }
+    }
+
+    fun clearLibraryFilters() {
+        _uiState.update {
+            it.copy(
+                librarySearch = "",
+                libraryStatusFilter = null,
+                libraryTypeFilter = null
+            )
+        }
+    }
+
+    // --- Statistics ---
+    fun setStatsRange(range: StatsRange) {
+        val ownerId = _uiState.value.activeAccount?.id ?: return
+        val stats = dataStore.computeStatistics(ownerId, range, System.currentTimeMillis())
+        _uiState.update { it.copy(statsRange = range, statistics = stats) }
+    }
+
+    // --- Preferences ---
+    fun updateLanguage(language: AppLanguage) {
+        updatePrefs { it.copy(language = language) }
+    }
+
+    fun setGoldenRainEnabled(enabled: Boolean) {
+        updatePrefs { it.copy(goldenRainEnabled = enabled) }
+        if (enabled) triggerGoldenRainBurst("INTERACTION")
+    }
+
+    fun setRainIntensity(intensity: RainIntensity) {
+        updatePrefs { it.copy(rainIntensity = intensity) }
+        triggerGoldenRainBurst("INTERACTION")
+    }
+
+    fun setReducedMotion(reduced: Boolean) {
+        updatePrefs { it.copy(reducedMotion = reduced) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        updatePrefs { it.copy(notificationsEnabled = enabled) }
+    }
+
+    fun setUpcomingRemindersEnabled(enabled: Boolean) {
+        updatePrefs { it.copy(upcomingRemindersEnabled = enabled) }
+    }
+
+    fun showFeedback(message: String) {
+        _uiState.update { it.copy(feedbackMessage = message) }
+    }
+
+    fun clearFeedback() {
+        _uiState.update { it.copy(feedbackMessage = null) }
+    }
+
+    fun triggerGoldenRainBurst(mode: String) {
+        _uiState.update {
+            it.copy(
+                goldenRainBurstKey = it.goldenRainBurstKey + 1,
+                goldenRainBurstMode = mode
+            )
+        }
+    }
+
+    private fun updatePrefs(transform: (AppPreferences) -> AppPreferences) {
+        val updated = transform(_uiState.value.preferences)
+        dataStore.savePreferences(updated)
+        _uiState.update { it.copy(preferences = updated) }
+    }
+
+    private fun loadAccountData(account: UserAccount) {
+        val msgs = dataStore.getMessagesForOwner(account.id)
+        val stats = dataStore.computeStatistics(account.id, _uiState.value.statsRange, System.currentTimeMillis())
+        _uiState.update {
+            it.copy(
+                activeAccount = account,
+                familyMembers = dataStore.getMembers(),
+                messages = msgs,
+                statistics = stats
+            )
+        }
+    }
+
+    private fun refreshMessages(ownerId: String) {
+        val msgs = dataStore.getMessagesForOwner(ownerId)
+        val stats = dataStore.computeStatistics(ownerId, _uiState.value.statsRange, System.currentTimeMillis())
+        _uiState.update { it.copy(messages = msgs, statistics = stats) }
+    }
+
+    fun defaultFutureDateMillis(): Long = DateUtils.addDays(30)
+
+    fun messageById(id: String): CapsuleMessage? = _uiState.value.messages.firstOrNull { it.id == id }
+}

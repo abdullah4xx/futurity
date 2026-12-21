@@ -1,9 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -13,6 +15,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,9 +60,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalReducedMotion
-import com.example.ui.theme.FmColors
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
+import com.example.ui.theme.LocalFmPalette
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -89,6 +93,7 @@ fun FmVoiceLockCapsule(
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val palette = LocalFmPalette.current
     val pulseShift: Float
     if (reducedMotion || !visible || locked) {
         pulseShift = 0f
@@ -107,35 +112,41 @@ fun FmVoiceLockCapsule(
     }
 
     val isClosed = locked || lockProgress >= 0.72f
-    val lockIconScale by androidx.compose.animation.core.animateFloatAsState(
+    val lockIconScale by animateFloatAsState(
         targetValue = if (locked) 1.24f else if (isClosed) 1.12f else 1f,
         animationSpec = FmMotion.pressSpring(),
         label = "voice_lock_icon_scale"
     )
+    val lockedLiftDp by animateFloatAsState(
+        targetValue = if (locked) -4f else 0f,
+        animationSpec = FmMotion.pressSpring(),
+        label = "voice_lock_capsule_lift"
+    )
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(150)) + slideInVertically(initialOffsetY = { it / 2 }) + scaleIn(initialScale = 0.78f),
-        exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.85f),
+        enter = fadeIn(tween(150)) + slideInVertically(initialOffsetY = { it / 3 }) + scaleIn(initialScale = 0.86f),
+        exit = fadeOut(tween(240)) + scaleOut(targetScale = 0.88f),
         modifier = modifier
     ) {
         val p = if (locked) 1f else lockProgress.coerceIn(0f, 1f)
         val borderBrush = Brush.verticalGradient(
             colors = listOf(
-                FmColors.GoldLight.copy(alpha = 0.78f + 0.22f * p),
-                FmColors.GoldPrimary.copy(alpha = 0.52f + 0.38f * p),
-                Color(0xFF5A4A30).copy(alpha = 0.75f)
+                palette.accentLight.copy(alpha = 0.78f + 0.22f * p),
+                palette.accentPrimary.copy(alpha = 0.52f + 0.38f * p),
+                palette.accentMuted.copy(alpha = 0.75f)
             )
         )
         val fillBrush = Brush.verticalGradient(
             colors = listOf(
-                Color(if (locked) 0xFF2D2518 else 0xFF231E15).copy(alpha = 0.98f),
-                Color(0xFF0E0D0B).copy(alpha = 0.98f)
+                if (locked) palette.lockFillTopLocked else palette.lockFillTop,
+                palette.lockFillBot
             )
         )
 
         Column(
             modifier = Modifier
+                .graphicsLayer { translationY = lockedLiftDp.dp.toPx() }
                 .width(44.dp)
                 .height(78.dp)
                 .clip(RoundedCornerShape(24.dp))
@@ -153,9 +164,8 @@ fun FmVoiceLockCapsule(
                 Icon(
                     imageVector = if (isClosed) FmIcons.LockFilled else FmIcons.LockOpen,
                     contentDescription = null,
-                    tint = if (isClosed) FmColors.GoldLight else FmColors.GoldPrimary,
-                    modifier = Modifier
-                        .size((20f * lockIconScale).dp)
+                    tint = if (isClosed) palette.accentLight else palette.accentPrimary,
+                    modifier = Modifier.size((20f * lockIconScale).dp)
                 )
             }
 
@@ -170,13 +180,13 @@ fun FmVoiceLockCapsule(
                 Icon(
                     imageVector = Icons.Outlined.KeyboardArrowUp,
                     contentDescription = null,
-                    tint = FmColors.GoldLight.copy(alpha = 0.92f),
+                    tint = palette.accentLight.copy(alpha = 0.92f),
                     modifier = Modifier.size(16.dp)
                 )
                 Icon(
                     imageVector = Icons.Outlined.KeyboardArrowUp,
                     contentDescription = null,
-                    tint = FmColors.GoldPrimary.copy(alpha = 0.50f),
+                    tint = palette.accentPrimary.copy(alpha = 0.50f),
                     modifier = Modifier
                         .size(14.dp)
                         .offset(y = (-7).dp)
@@ -193,8 +203,8 @@ fun FmVoiceLockCapsule(
 @Composable
 fun FmVoiceRecordTrackContent(
     phase: VoiceCapturePhase,
-    elapsedMs: Long,
-    amplitudes: List<Float>,
+    elapsedMsProvider: () -> Long,
+    amplitudesProvider: () -> List<Float>,
     cancelProgress: Float,
     isRtl: Boolean,
     onDeleteClick: () -> Unit,
@@ -203,6 +213,7 @@ fun FmVoiceRecordTrackContent(
 ) {
     val strings = LocalAppStrings.current
     val reducedMotion = LocalReducedMotion.current
+    val palette = LocalFmPalette.current
     val isActive = phase == VoiceCapturePhase.HOLDING || phase == VoiceCapturePhase.LOCKED
     val dotAlpha: Float
     if (reducedMotion || !isActive) {
@@ -228,137 +239,151 @@ fun FmVoiceRecordTrackContent(
         0f
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .padding(
-                start = if (phase == VoiceCapturePhase.HOLDING) 18.dp else 4.dp,
-                end = if (phase == VoiceCapturePhase.HOLDING) 76.dp else 60.dp
-            )
-            .testTag("voice_record_track"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Delete button visible once locked or paused
-        if (phase == VoiceCapturePhase.LOCKED || phase == VoiceCapturePhase.PAUSED) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        role = Role.Button,
-                        onClick = onDeleteClick
-                    )
-                    .testTag("voice_delete_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = FmIcons.Delete,
-                    contentDescription = strings.delete,
-                    tint = FmColors.TextSecondary.copy(alpha = 0.88f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        } else {
-            // Pulsing warm antique-gold indicator dot during hold-to-record
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .alpha(dotAlpha)
-                    .clip(CircleShape)
-                    .background(Color(0xFFE5B85A))
-            )
-            Spacer(Modifier.width(9.dp))
-        }
-
-        // Live elapsed timer (+ closed gold lock badge when hands-free locked)
-        if (phase == VoiceCapturePhase.LOCKED || phase == VoiceCapturePhase.PAUSED) {
-            Icon(
-                imageVector = FmIcons.LockFilled,
-                contentDescription = strings.voiceLockedLabel,
-                tint = FmColors.GoldPrimary.copy(alpha = if (phase == VoiceCapturePhase.LOCKED) 0.95f else 0.55f),
-                modifier = Modifier
-                    .size(13.dp)
-                    .testTag("voice_locked_badge")
-            )
-            Spacer(Modifier.width(5.dp))
-        }
-        Text(
-            text = formatVoiceDuration(elapsedMs),
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.4.sp,
-                fontFeatureSettings = "tnum"
-            ),
-            color = if (phase == VoiceCapturePhase.PAUSED) {
-                FmColors.TextSecondary
+    AnimatedContent(
+        targetState = phase == VoiceCapturePhase.HOLDING,
+        transitionSpec = {
+            if (reducedMotion) {
+                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
             } else {
-                FmColors.GoldLight
-            },
-            maxLines = 1
-        )
+                fadeIn(tween(180, easing = FmMotion.EaseOutElegant)) togetherWith
+                    fadeOut(tween(130, easing = FmMotion.EaseOutElegant))
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = "voice_track_mode_morph"
+    ) { isHoldingMode ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(
+                    start = if (isHoldingMode) 18.dp else 4.dp,
+                    end = if (isHoldingMode) 76.dp else 60.dp
+                )
+                .testTag("voice_record_track"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!isHoldingMode) {
+                // Delete button visible once locked or paused
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = onDeleteClick
+                        )
+                        .testTag("voice_delete_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = FmIcons.Delete,
+                        contentDescription = strings.delete,
+                        tint = palette.textSecondary.copy(alpha = 0.88f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            } else {
+                // Pulsing accent indicator dot during hold-to-record
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .alpha(dotAlpha)
+                        .clip(CircleShape)
+                        .background(palette.accentPrimary)
+                )
+                Spacer(Modifier.width(9.dp))
+            }
 
-        Spacer(Modifier.width(10.dp))
+            // Live elapsed timer (+ closed lock badge when hands-free locked)
+            if (!isHoldingMode) {
+                Icon(
+                    imageVector = FmIcons.LockFilled,
+                    contentDescription = strings.voiceLockedLabel,
+                    tint = palette.accentPrimary.copy(alpha = if (phase == VoiceCapturePhase.LOCKED) 0.95f else 0.55f),
+                    modifier = Modifier
+                        .size(13.dp)
+                        .testTag("voice_locked_badge")
+                )
+                Spacer(Modifier.width(5.dp))
+            }
+            Text(
+                text = formatVoiceDuration(elapsedMsProvider()),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.4.sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = if (phase == VoiceCapturePhase.PAUSED) {
+                    palette.textSecondary
+                } else {
+                    palette.accentLight
+                },
+                maxLines = 1
+            )
 
-        if (phase == VoiceCapturePhase.HOLDING) {
-            // Delicate live gold waveform + subtle WhatsApp-style slide-to-cancel hint
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .offset { IntOffset(slideHintOffsetPx.roundToInt(), 0) }
-                    .alpha((1f - cancelProgress * 0.72f).coerceIn(0.28f, 1f)),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
-            ) {
-                FmMiniGoldWaveform(
-                    amplitudes = amplitudes,
-                    active = true,
+            Spacer(Modifier.width(10.dp))
+
+            if (isHoldingMode) {
+                // Delicate live waveform + subtle WhatsApp-style slide-to-cancel hint
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(22.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = if (isRtl) "${strings.voiceSlideToCancel} ›" else "‹ ${strings.voiceSlideToCancel}",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.2.sp
-                    ),
-                    color = FmColors.TextSecondary.copy(alpha = 0.80f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        } else {
-            // Locked/Paused full live waveform + pause/resume control
-            FmMiniGoldWaveform(
-                amplitudes = amplitudes,
-                active = phase == VoiceCapturePhase.LOCKED,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(24.dp)
-            )
-            Spacer(Modifier.width(2.dp))
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        role = Role.Button,
-                        onClick = onTogglePauseClick
+                        .fillMaxHeight()
+                        .offset { IntOffset(slideHintOffsetPx.roundToInt(), 0) }
+                        .alpha((1f - cancelProgress * 0.72f).coerceIn(0.28f, 1f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    FmMiniGoldWaveform(
+                        amplitudesProvider = amplitudesProvider,
+                        active = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(22.dp)
                     )
-                    .testTag("voice_pause_resume_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (phase == VoiceCapturePhase.PAUSED) FmIcons.MicFilled else FmIcons.Pause,
-                    contentDescription = if (phase == VoiceCapturePhase.PAUSED) strings.voiceResume else strings.voicePause,
-                    tint = FmColors.GoldLight,
-                    modifier = Modifier.size(20.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (isRtl) "${strings.voiceSlideToCancel} ›" else "‹ ${strings.voiceSlideToCancel}",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            letterSpacing = 0.2.sp
+                        ),
+                        color = palette.textSecondary.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                // Locked/Paused full live waveform + pause/resume control
+                FmMiniGoldWaveform(
+                    amplitudesProvider = amplitudesProvider,
+                    active = phase == VoiceCapturePhase.LOCKED,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(24.dp)
                 )
+                Spacer(Modifier.width(2.dp))
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = onTogglePauseClick
+                        )
+                        .testTag("voice_pause_resume_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (phase == VoiceCapturePhase.PAUSED) FmIcons.MicFilled else FmIcons.Pause,
+                        contentDescription = if (phase == VoiceCapturePhase.PAUSED) strings.voiceResume else strings.voicePause,
+                        tint = palette.accentLight,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -366,11 +391,13 @@ fun FmVoiceRecordTrackContent(
 
 @Composable
 private fun FmMiniGoldWaveform(
-    amplitudes: List<Float>,
+    amplitudesProvider: () -> List<Float>,
     active: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalFmPalette.current
     Canvas(modifier = modifier) {
+        val amplitudes = amplitudesProvider()
         val barCount = 22
         val w = size.width
         val h = size.height
@@ -380,8 +407,8 @@ private fun FmMiniGoldWaveform(
         val totalGaps = gap * (barCount - 1)
         val barWidth = ((w - totalGaps) / barCount).coerceAtLeast(1.8.dp.toPx())
         val cy = h / 2f
-        val baseColor = if (active) FmColors.GoldPrimary else FmColors.GoldMuted.copy(alpha = 0.55f)
-        val peakColor = if (active) FmColors.GoldLight else FmColors.GoldMuted.copy(alpha = 0.65f)
+        val baseColor = if (active) palette.accentPrimary else palette.accentMuted.copy(alpha = 0.55f)
+        val peakColor = if (active) palette.accentLight else palette.accentMuted.copy(alpha = 0.65f)
 
         for (i in 0 until barCount) {
             val sampleIdx = amplitudes.size - barCount + i

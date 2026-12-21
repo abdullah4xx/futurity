@@ -19,6 +19,7 @@ class FmVoiceRecorder(private val context: Context) {
     var isPaused: Boolean = false
         private set
 
+    @Synchronized
     fun start(): Boolean {
         cancelAndDelete()
         val file = File(context.cacheDir, "futureme_voice_${System.currentTimeMillis()}.m4a")
@@ -54,6 +55,7 @@ class FmVoiceRecorder(private val context: Context) {
         }
     }
 
+    @Synchronized
     fun pause(): Boolean {
         if (!isRecording || isPaused) return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -69,6 +71,7 @@ class FmVoiceRecorder(private val context: Context) {
         }
     }
 
+    @Synchronized
     fun resume(): Boolean {
         if (!isRecording || !isPaused) return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -85,6 +88,7 @@ class FmVoiceRecorder(private val context: Context) {
     }
 
     /** Normalized [0f..1f] live microphone amplitude with perceptual sqrt curve. */
+    @Synchronized
     fun readAmplitude(): Float {
         if (!isRecording || isPaused) return 0f
         return try {
@@ -96,6 +100,7 @@ class FmVoiceRecorder(private val context: Context) {
         }
     }
 
+    @Synchronized
     fun stopAndKeep(): File? {
         val file = outputFile
         if (isRecording) {
@@ -118,6 +123,7 @@ class FmVoiceRecorder(private val context: Context) {
         return if (file != null && file.exists() && file.length() > 0L) file else null
     }
 
+    @Synchronized
     fun cancelAndDelete() {
         val file = outputFile
         if (isRecording) {

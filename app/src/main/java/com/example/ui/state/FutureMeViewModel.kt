@@ -9,6 +9,7 @@ import com.example.data.mock.LocalMockDataStore
 import com.example.data.mock.SharedPrefsKeyValueStore
 import com.example.data.model.AccountStatus
 import com.example.data.model.AppPreferences
+import com.example.data.model.AppThemeStyle
 import com.example.data.model.CapsuleMessage
 import com.example.data.model.CapsuleStatistics
 import com.example.data.model.DeliveryStatus
@@ -357,6 +358,10 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     // --- Preferences ---
     fun updateLanguage(language: AppLanguage) {
         updatePrefs { it.copy(language = language) }
+    }
+
+    fun setThemeStyle(themeStyle: AppThemeStyle) {
+        updatePrefs { it.copy(themeStyle = themeStyle) }
     }
 
     fun setGoldenRainEnabled(enabled: Boolean) {

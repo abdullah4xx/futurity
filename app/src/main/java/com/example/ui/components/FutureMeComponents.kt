@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -97,6 +98,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.R
@@ -120,13 +122,14 @@ import com.example.core.localization.LocalAppLanguage
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalReducedMotion
 import com.example.data.model.DeliveryStatus
+import com.example.ui.theme.ArefRuqaaFamily
+import com.example.ui.theme.CaveatFamily
 import com.example.ui.theme.FmColors
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmRadius
 import com.example.ui.theme.FmSpacing
-import com.example.ui.theme.IbmPlexArabicFamily
-import com.example.ui.theme.LoraFamily
+import com.example.ui.theme.LocalFmPalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -139,9 +142,10 @@ import kotlin.math.sin
 fun FmSunburstIcon(
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
-    tint: Color = FmColors.GoldLight,
+    tint: Color = LocalFmPalette.current.accentLight,
     softGlow: Boolean = true
 ) {
+    val palette = LocalFmPalette.current
     Canvas(modifier = modifier.size(size)) {
         val cx = this.size.width / 2f
         val cy = this.size.height / 2f
@@ -184,7 +188,7 @@ fun FmSunburstIcon(
             path.close()
         }
         drawPath(path = path, color = tint)
-        drawCircle(color = FmColors.TextPrimary.copy(alpha = 0.96f), radius = innerR * 1.15f, center = Offset(cx, cy))
+        drawCircle(color = palette.textPrimary.copy(alpha = 0.96f), radius = innerR * 1.15f, center = Offset(cx, cy))
     }
 }
 
@@ -198,18 +202,19 @@ fun FmStackedBrandTitle(
     fontSize: TextUnit = 17.sp
 ) {
     val language = LocalAppLanguage.current
-    val family = if (language == AppLanguage.AR) IbmPlexArabicFamily else LoraFamily
-    val lineHeight = if (language == AppLanguage.AR) (fontSize.value * 1.25f).sp else (fontSize.value * 1.06f).sp
+    val palette = LocalFmPalette.current
+    val family = if (language == AppLanguage.AR) ArefRuqaaFamily else CaveatFamily
+    val lineHeight = if (language == AppLanguage.AR) (fontSize.value * 1.35f).sp else (fontSize.value * 1.12f).sp
 
     val text = buildAnnotatedString {
         if (language == AppLanguage.AR) {
-            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("رسائلك\n") }
-            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("الخاصة\n") }
-            withStyle(SpanStyle(color = FmColors.GoldPrimary)) { append("للمستقبل") }
+            withStyle(SpanStyle(color = palette.textPrimary)) { append("رسائلك\n") }
+            withStyle(SpanStyle(color = palette.textPrimary)) { append("الخاصة\n") }
+            withStyle(SpanStyle(color = palette.accentPrimary)) { append("للمستقبل") }
         } else {
-            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("Your\n") }
-            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("Future\n") }
-            withStyle(SpanStyle(color = FmColors.GoldPrimary)) { append("Me") }
+            withStyle(SpanStyle(color = palette.textPrimary)) { append("Your\n") }
+            withStyle(SpanStyle(color = palette.textPrimary)) { append("Future\n") }
+            withStyle(SpanStyle(color = palette.accentPrimary)) { append("Me") }
         }
     }
     Text(
@@ -218,31 +223,32 @@ fun FmStackedBrandTitle(
             fontFamily = family,
             fontSize = fontSize,
             lineHeight = lineHeight,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = if (language == AppLanguage.AR) 0.sp else 0.1.sp
+            fontWeight = FontWeight.Normal,
+            letterSpacing = if (language == AppLanguage.AR) 0.sp else 0.15.sp
         ),
         modifier = modifier
     )
 }
 
 /**
- * Single-line inline FutureMe wordmark: "Future" in warm matte white, "Me" in antique gold.
+ * Single-line inline FutureMe wordmark: "Future" in warm matte white, "Me" in accent tint.
  */
 @Composable
 fun FmWordmark(
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 20.sp,
+    fontSize: TextUnit = 22.sp,
     letterSpacing: TextUnit = 0.2.sp
 ) {
+    val palette = LocalFmPalette.current
     Text(
         text = buildAnnotatedString {
-            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("Future") }
-            withStyle(SpanStyle(color = FmColors.GoldPrimary)) { append("Me") }
+            withStyle(SpanStyle(color = palette.textPrimary)) { append("Future") }
+            withStyle(SpanStyle(color = palette.accentPrimary)) { append("Me") }
         },
         style = MaterialTheme.typography.headlineMedium.copy(
-            fontFamily = LoraFamily,
+            fontFamily = CaveatFamily,
             fontSize = fontSize,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Normal,
             letterSpacing = letterSpacing
         ),
         maxLines = 1,
@@ -260,6 +266,7 @@ fun FmReferenceIndicators(
     currentPage: Int,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalFmPalette.current
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -273,12 +280,12 @@ fun FmReferenceIndicators(
                 label = "ref_ind_w"
             )
             val fillColor by animateColorAsState(
-                targetValue = if (selected) FmColors.GoldPrimary.copy(alpha = 0.85f) else Color.Transparent,
+                targetValue = if (selected) palette.accentPrimary.copy(alpha = 0.85f) else Color.Transparent,
                 animationSpec = FmMotion.smoothTween(FmMotion.NormalMs),
                 label = "ref_ind_fill"
             )
             val strokeColor by animateColorAsState(
-                targetValue = if (selected) FmColors.GoldPrimary.copy(alpha = 0.85f) else Color(0xFF5D5B56),
+                targetValue = if (selected) palette.accentPrimary.copy(alpha = 0.85f) else palette.textMuted,
                 animationSpec = FmMotion.smoothTween(FmMotion.NormalMs),
                 label = "ref_ind_stroke"
             )
@@ -330,16 +337,17 @@ fun FmPillArrowButton(
         label = "pill_gold_alpha"
     )
 
-    val pillDim = Color(0xFF534733).copy(alpha = 0.68f * goldAlpha + 0.16f)
-    val pillMid = Color(0xFF836C42).copy(alpha = 0.82f * goldAlpha + 0.12f)
-    val pillBright = FmColors.GoldPrimary.copy(alpha = 0.82f * goldAlpha)
-    val capHighlight = FmColors.GoldLight.copy(alpha = 0.92f * goldAlpha)
-    val capMid = FmColors.GoldPrimary.copy(alpha = 0.74f * goldAlpha)
-    val capShadow = Color(0xFF6B5836).copy(alpha = 0.80f * goldAlpha)
-    val disabledColor = FmColors.Divider
-    val trackFill = Color(0xFF0C0B0A).copy(alpha = 0.88f)
-    val capTopFill = Color(0xFF1A1713).copy(alpha = 0.96f)
-    val capBotFill = Color(0xFF0D0C0A).copy(alpha = 0.98f)
+    val palette = LocalFmPalette.current
+    val pillDim = palette.pillBorderDim.copy(alpha = 0.68f * goldAlpha + 0.24f)
+    val pillMid = palette.pillBorderMid.copy(alpha = 0.84f * goldAlpha + 0.12f)
+    val pillBright = palette.pillBorderBright.copy(alpha = 0.86f * goldAlpha + 0.08f)
+    val capHighlight = palette.accentLight.copy(alpha = 0.92f * goldAlpha)
+    val capMid = palette.accentPrimary.copy(alpha = 0.78f * goldAlpha)
+    val capShadow = palette.accentMuted.copy(alpha = 0.82f * goldAlpha)
+    val disabledColor = palette.divider
+    val trackFill = palette.pillTrackFill
+    val capTopFill = palette.pillCapTopFill
+    val capBotFill = palette.pillCapBotFill
 
     Box(
         modifier = modifier
@@ -351,7 +359,7 @@ fun FmPillArrowButton(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(
                     bounded = true,
-                    color = FmColors.GoldPrimary.copy(alpha = 0.18f)
+                    color = palette.accentPrimary.copy(alpha = 0.18f)
                 ),
                 role = Role.Button,
                 onClick = { if (!loading) onClick() }
@@ -463,12 +471,12 @@ fun FmPillArrowButton(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
 
-            // Subtle ambient gold whisper around the circular cap
+            // Subtle ambient metallic whisper around the circular cap
             if (enabled) {
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            FmColors.GoldLight.copy(alpha = if (pressed) 0.14f else 0.065f),
+                            palette.accentLight.copy(alpha = if (pressed) 0.14f else 0.065f),
                             Color.Transparent
                         ),
                         center = Offset(capCx, cy),
@@ -519,7 +527,7 @@ fun FmPillArrowButton(
                 CircularProgressIndicator(
                     modifier = Modifier.size(15.dp),
                     strokeWidth = 1.5.dp,
-                    color = FmColors.GoldPrimary
+                    color = palette.accentPrimary
                 )
                 Spacer(Modifier.width(FmSpacing.Sm))
             }
@@ -530,7 +538,7 @@ fun FmPillArrowButton(
                     fontWeight = FontWeight.Normal,
                     letterSpacing = 0.2.sp
                 ),
-                color = if (enabled) FmColors.TextPrimary.copy(alpha = 0.90f) else FmColors.TextMuted,
+                color = if (enabled) palette.textPrimary.copy(alpha = 0.90f) else palette.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -574,6 +582,8 @@ fun FmPillInputBar(
     sendTestTag: String? = null,
     onEmptyCapToggle: ((showMic: Boolean) -> Unit)? = null,
     voicePhase: VoiceCapturePhase = VoiceCapturePhase.IDLE,
+    voiceElapsedMsProvider: () -> Long = { 0L },
+    voiceAmplitudesProvider: () -> List<Float> = { emptyList() },
     voiceElapsedMs: Long = 0L,
     voiceAmplitudes: List<Float> = emptyList(),
     onVoiceHoldStart: () -> Boolean = { false },
@@ -590,6 +600,7 @@ fun FmPillInputBar(
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
     val strings = LocalAppStrings.current
+    val palette = LocalFmPalette.current
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     var isFocused by remember { mutableStateOf(false) }
@@ -600,21 +611,10 @@ fun FmPillInputBar(
     var rawDragX by remember { mutableFloatStateOf(0f) }
     var rawDragY by remember { mutableFloatStateOf(0f) }
 
-    // Track brief locked confirmation snap so user sees the padlock close when cap lifts into it
-    var justLockedSnap by remember { mutableStateOf(false) }
-    LaunchedEffect(voicePhase) {
-        if (voicePhase == VoiceCapturePhase.LOCKED) {
-            justLockedSnap = true
-            delay(420L)
-            justLockedSnap = false
-        } else {
-            justLockedSnap = false
-        }
-    }
-
     val lockThresholdPx = with(density) { 82.dp.toPx() }
     val cancelThresholdPx = with(density) { 104.dp.toPx() }
     val maxLiftPx = with(density) { 82.dp.toPx() }
+    val maxSlideXPx = with(density) { 48.dp.toPx() }
 
     val hasText = value.isNotBlank()
     val isRecordingAny = voicePhase != VoiceCapturePhase.IDLE
@@ -634,36 +634,38 @@ fun FmPillInputBar(
         0f
     }
 
-    // Pixel-for-pixel direct thumb tracking while dragging upward so the mic visibly rises all the way into the Lock Capsule
-    val cancelAxisBlend = (1f - lockProgress * 2f).coerceIn(0f, 1f)
-    val directDragX = if (voicePhase == VoiceCapturePhase.HOLDING) {
-        val dirClamped = if (isRtl) {
-            rawDragX.coerceIn(0f, with(density) { 48.dp.toPx() })
-        } else {
-            rawDragX.coerceIn(-with(density) { 48.dp.toPx() }, 0f)
+    // Track brief locked confirmation snap synchronously so AnimatedVisibility never flickers for 1 frame
+    var justLockedSnap by remember { mutableStateOf(false) }
+    LaunchedEffect(voicePhase) {
+        if (voicePhase == VoiceCapturePhase.LOCKED) {
+            justLockedSnap = true
+            delay(340L)
+            justLockedSnap = false
+        } else if (voicePhase != VoiceCapturePhase.HOLDING) {
+            justLockedSnap = false
         }
-        dirClamped * 0.45f * cancelAxisBlend
-    } else {
-        0f
-    }
-    val directDragY = if (voicePhase == VoiceCapturePhase.HOLDING) {
-        rawDragY.coerceIn(-maxLiftPx, 0f)
-    } else {
-        0f
     }
 
-    val settledCapX by animateFloatAsState(
-        targetValue = 0f,
-        animationSpec = FmMotion.pressSpring(),
-        label = "cap_settled_x"
+    // Single continuous Animatable pair for BOTH live 1:1 dragging and smooth spring return — zero mid-animation jumps
+    val capAnimX = remember { Animatable(0f) }
+    val capAnimY = remember { Animatable(0f) }
+
+    LaunchedEffect(voicePhase) {
+        if (voicePhase != VoiceCapturePhase.HOLDING) {
+            // Seamlessly settle from exact current lifted position back down to resting dock (0f)
+            val settleSpec = spring<Float>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+            launch { capAnimX.animateTo(0f, animationSpec = settleSpec) }
+            launch { capAnimY.animateTo(0f, animationSpec = settleSpec) }
+        }
+    }
+
+    val detachedThresholdPx = with(density) { 8.dp.toPx() }
+    val shouldSeparateCap = voicePhase == VoiceCapturePhase.HOLDING || (-capAnimY.value) > detachedThresholdPx
+    val detachedGapFraction by animateFloatAsState(
+        targetValue = if (shouldSeparateCap) 1f else 0f,
+        animationSpec = tween(durationMillis = 160, easing = FmMotion.EaseOutElegant),
+        label = "pill_detached_gap"
     )
-    val settledCapY by animateFloatAsState(
-        targetValue = if (justLockedSnap) -maxLiftPx * 0.45f else 0f,
-        animationSpec = FmMotion.pressSpring(),
-        label = "cap_settled_y"
-    )
-    val capTranslationX = if (voicePhase == VoiceCapturePhase.HOLDING) directDragX else settledCapX
-    val capTranslationY = if (voicePhase == VoiceCapturePhase.HOLDING) directDragY else settledCapY
 
     val sendScale by animateFloatAsState(
         targetValue = when {
@@ -697,15 +699,15 @@ fun FmPillInputBar(
     val currentOnVoiceReleaseFinish by rememberUpdatedState(onVoiceReleaseFinish)
     val currentOnVoiceSendClick by rememberUpdatedState(onVoiceSendClick)
 
-    val pillDim = Color(0xFF534733).copy(alpha = 0.68f * goldAlpha + 0.16f)
-    val pillMid = Color(0xFF836C42).copy(alpha = 0.82f * goldAlpha + 0.12f)
-    val pillBright = FmColors.GoldPrimary.copy(alpha = 0.86f * goldAlpha)
-    val capHighlight = FmColors.GoldLight.copy(alpha = 0.95f * goldAlpha)
-    val capMid = FmColors.GoldPrimary.copy(alpha = 0.78f * goldAlpha)
-    val capShadow = Color(0xFF6B5836).copy(alpha = 0.82f * goldAlpha)
-    val trackFill = Color(0xFF0C0B0A).copy(alpha = 0.90f)
-    val capTopFill = Color(0xFF1A1713).copy(alpha = 0.97f)
-    val capBotFill = Color(0xFF0D0C0A).copy(alpha = 0.99f)
+    val pillDim = palette.pillBorderDim.copy(alpha = 0.68f * goldAlpha + 0.24f)
+    val pillMid = palette.pillBorderMid.copy(alpha = 0.84f * goldAlpha + 0.12f)
+    val pillBright = palette.pillBorderBright.copy(alpha = 0.90f * goldAlpha + 0.08f)
+    val capHighlight = palette.accentLight.copy(alpha = 0.95f * goldAlpha)
+    val capMid = palette.accentPrimary.copy(alpha = 0.82f * goldAlpha)
+    val capShadow = palette.accentMuted.copy(alpha = 0.82f * goldAlpha)
+    val trackFill = palette.pillTrackFill
+    val capTopFill = palette.pillCapTopFill
+    val capBotFill = palette.pillCapBotFill
 
     Box(modifier = modifier.fillMaxWidth()) {
         // Floating WhatsApp-style Lock Capsule positioned with zero layout footprint (layout(0, 0))
@@ -766,15 +768,17 @@ fun FmPillInputBar(
                     Brush.horizontalGradient(0.0f to pillDim, 0.64f to pillMid, 1.0f to pillBright)
                 }
 
-                // During HOLDING, shorten the recording pill cleanly to leave a 12dp breathing gap before the mic circle
-                val isCapLifted = voicePhase == VoiceCapturePhase.HOLDING
+                // During HOLDING, smoothly close the pill right edge to leave a 12dp breathing gap before the mic circle
+                val isCapLifted = detachedGapFraction > 0.02f
                 val detachedGapEnd = 64.dp.toPx()
+                val currentEndSpan = capCx + (w - detachedGapEnd - capCx) * detachedGapFraction
+                val currentStartSpanRtl = capCx + (detachedGapEnd - capCx) * detachedGapFraction
                 val pillFillPath = Path().apply {
                     val left = if (isCapLifted) {
-                        if (isRtl) detachedGapEnd else inset
+                        if (isRtl) currentStartSpanRtl else inset
                     } else if (isRtl) capCx else pillOuterX
                     val right = if (isCapLifted) {
-                        if (isRtl) w - inset else w - detachedGapEnd
+                        if (isRtl) w - inset else currentEndSpan
                     } else if (isRtl) pillOuterX else capCx
                     addRoundRect(
                         androidx.compose.ui.geometry.RoundRect(
@@ -795,9 +799,9 @@ fun FmPillInputBar(
                     if (isCapLifted) {
                         addRoundRect(
                             androidx.compose.ui.geometry.RoundRect(
-                                left = if (isRtl) detachedGapEnd else inset,
+                                left = if (isRtl) currentStartSpanRtl else inset,
                                 top = trackTopY,
-                                right = if (isRtl) w - inset else w - detachedGapEnd,
+                                right = if (isRtl) w - inset else currentEndSpan,
                                 bottom = trackBotY,
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackCornerR)
                             )
@@ -851,8 +855,14 @@ fun FmPillInputBar(
         if (isRecordingAny) {
             FmVoiceRecordTrackContent(
                 phase = voicePhase,
-                elapsedMs = voiceElapsedMs,
-                amplitudes = voiceAmplitudes,
+                elapsedMsProvider = {
+                    val provided = voiceElapsedMsProvider()
+                    if (provided > 0L) provided else voiceElapsedMs
+                },
+                amplitudesProvider = {
+                    val provided = voiceAmplitudesProvider()
+                    if (provided.isNotEmpty()) provided else voiceAmplitudes
+                },
                 cancelProgress = cancelProgress,
                 isRtl = isRtl,
                 onDeleteClick = onVoiceDeleteClick,
@@ -870,19 +880,21 @@ fun FmPillInputBar(
                         indication = null,
                         onClick = { focusRequester.requestFocus() }
                     )
-                    .padding(start = 22.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
+                    .padding(start = 22.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
+                val isAr = LocalAppLanguage.current == AppLanguage.AR
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
                     textStyle = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 14.sp,
+                        fontSize = if (isAr) 16.sp else 18.sp,
+                        lineHeight = if (isAr) 22.sp else 22.sp,
                         fontWeight = FontWeight.Normal,
-                        letterSpacing = 0.15.sp,
-                        color = FmColors.TextPrimary.copy(alpha = 0.94f)
+                        letterSpacing = if (isAr) 0.sp else 0.15.sp,
+                        color = palette.textPrimary.copy(alpha = 0.94f)
                     ),
-                    cursorBrush = SolidColor(FmColors.GoldPrimary),
+                    cursorBrush = SolidColor(palette.accentPrimary),
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(
@@ -902,11 +914,12 @@ fun FmPillInputBar(
                                 Text(
                                     text = placeholder,
                                     style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = 13.5.sp,
+                                        fontSize = if (isAr) 15.sp else 17.sp,
+                                        lineHeight = if (isAr) 21.sp else 21.sp,
                                         fontWeight = FontWeight.Normal,
-                                        letterSpacing = 0.2.sp
+                                        letterSpacing = if (isAr) 0.sp else 0.2.sp
                                     ),
-                                    color = FmColors.TextPrimary.copy(alpha = 0.55f),
+                                    color = palette.textPrimary.copy(alpha = 0.56f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1002,8 +1015,23 @@ fun FmPillInputBar(
                             }
 
                             if (startedHold && !lockedInGesture && !cancelledInGesture) {
+                                val lp = ((-rawDragY) / lockThresholdPx).coerceIn(0f, 1f)
+                                val blend = (1f - lp * 2f).coerceIn(0f, 1f)
+                                val clampedX = if (currentIsRtl) {
+                                    rawDragX.coerceIn(0f, maxSlideXPx)
+                                } else {
+                                    rawDragX.coerceIn(-maxSlideXPx, 0f)
+                                }
+                                val targetX = clampedX * 0.45f * blend
+                                val targetY = rawDragY.coerceIn(-maxLiftPx, 0f)
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                    capAnimX.snapTo(targetX)
+                                    capAnimY.snapTo(targetY)
+                                }
+
                                 if (-rawDragY >= lockThresholdPx) {
                                     lockedInGesture = true
+                                    justLockedSnap = true
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     currentOnVoiceLock()
                                 } else {
@@ -1057,12 +1085,13 @@ fun FmPillInputBar(
             contentAlignment = Alignment.Center
         ) {
             // Visual translated circular gold cap following the thumb 1:1 upward into the Lock capsule
+            // Reads capAnimX/capAnimY strictly in graphicsLayer for uninterrupted smooth motion
             Box(
                 modifier = Modifier
                     .size(52.dp)
                     .graphicsLayer {
-                        translationX = capTranslationX
-                        translationY = capTranslationY
+                        translationX = capAnimX.value
+                        translationY = capAnimY.value
                         scaleX = sendScale
                         scaleY = sendScale
                     }
@@ -1185,16 +1214,9 @@ fun FmShinyGoldSendCapIcon(
         )
     }
 
-    val goldSweepColors = remember {
-        listOf(
-            Color(0xFF9C762F),
-            Color(0xFFD9B262),
-            Color(0xFFFFF1C2), // specular liquid gold sheen
-            Color(0xFFE7C574),
-            Color(0xFF9A732E)
-        )
-    }
-    val disabledColors = remember { listOf(FmColors.TextMuted, FmColors.TextMuted) }
+    val palette = LocalFmPalette.current
+    val sweepColors = palette.metallicSweep
+    val disabledColors = remember(palette.textMuted) { listOf(palette.textMuted, palette.textMuted) }
 
     val transition = if (!reducedMotion && enabled) {
         rememberInfiniteTransition(label = "gold_cap_fx")
@@ -1232,8 +1254,8 @@ fun FmShinyGoldSendCapIcon(
                 val w = size.width
                 val h = size.height
 
-                val sparkleBase = Color(0xFFFFF3CC)
-                val dustBase = Color(0xFFF3D487)
+                val sparkleBase = palette.accentSpecular
+                val dustBase = palette.accentLight
                 val strokePx = 0.9.dp.toPx()
 
                 for (i in particles.indices) {
@@ -1251,7 +1273,7 @@ fun FmShinyGoldSendCapIcon(
                         val sparkleColor = sparkleBase.copy(alpha = alpha)
                         drawLine(sparkleColor, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), strokeWidth = strokePx, cap = StrokeCap.Round)
                         drawLine(sparkleColor, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), strokeWidth = strokePx, cap = StrokeCap.Round)
-                        drawCircle(Color.White.copy(alpha = alpha * 0.95f), radius = rPx * 0.55f, center = center)
+                        drawCircle(palette.accentSpecular.copy(alpha = alpha * 0.95f), radius = rPx * 0.55f, center = center)
                     } else {
                         drawCircle(
                             color = dustBase.copy(alpha = alpha),
@@ -1296,7 +1318,7 @@ fun FmShinyGoldSendCapIcon(
                         val sh = size.height
                         val offset = shimmerProgress * (sw + sh)
                         Brush.linearGradient(
-                            colors = goldSweepColors,
+                            colors = sweepColors,
                             start = Offset(offset - sw * 0.95f, sh - offset * 0.55f),
                             end = Offset(offset + sw * 0.25f, -sh * 0.25f + offset * 0.2f)
                         )
@@ -1329,12 +1351,121 @@ fun FmShinyGoldSendCapIcon(
     }
 }
 
+/**
+ * Renders the user-provided starburst Settings emblem (R.drawable.ic_settings_starburst)
+ * masked with the same sweeping liquid metallic gold gradient used on the bottom send/mic cap,
+ * keeping all animation reads strictly inside DrawScope.
+ */
+@Composable
+fun FmShinyGoldStarburstIcon(
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 25.dp,
+    pressed: Boolean = false,
+    contentDescription: String? = null
+) {
+    FmShinyGoldDrawableIcon(
+        drawableResId = R.drawable.ic_settings_starburst,
+        iconSize = iconSize,
+        pressed = pressed,
+        mirrorHorizontally = false,
+        contentDescription = contentDescription,
+        testTag = "home_settings_starburst_icon",
+        modifier = modifier
+    )
+}
+
+/**
+ * Renders the user-provided directional dart Back emblem (R.drawable.ic_settings_back)
+ * masked in sweeping liquid metallic gold, automatically pointing back toward the edge
+ * (mirrored leftward in LTR, rightward in RTL).
+ */
+@Composable
+fun FmShinyGoldBackIcon(
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 21.dp,
+    pressed: Boolean = false,
+    contentDescription: String? = null
+) {
+    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    FmShinyGoldDrawableIcon(
+        drawableResId = R.drawable.ic_settings_back,
+        iconSize = iconSize,
+        pressed = pressed,
+        mirrorHorizontally = !isRtl,
+        contentDescription = contentDescription,
+        testTag = "settings_back_gold_icon",
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun FmShinyGoldDrawableIcon(
+    drawableResId: Int,
+    iconSize: Dp,
+    pressed: Boolean,
+    mirrorHorizontally: Boolean,
+    contentDescription: String?,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val palette = LocalFmPalette.current
+    val sweepColors = palette.metallicSweep
+
+    val sweepState = if (!reducedMotion) {
+        rememberInfiniteTransition(label = "${testTag}_gold_fx").animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 5200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "${testTag}_gold_sweep"
+        )
+    } else {
+        null
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.90f else 1f,
+        animationSpec = FmMotion.pressSpring(),
+        label = "${testTag}_scale"
+    )
+
+    Image(
+        painter = painterResource(id = drawableResId),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .size(iconSize)
+            .graphicsLayer {
+                scaleX = if (mirrorHorizontally) -scale else scale
+                scaleY = scale
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .drawWithContent {
+                drawContent()
+                val shimmerProgress = sweepState?.value ?: 0.5f
+                val sw = size.width
+                val sh = size.height
+                val offset = shimmerProgress * (sw + sh)
+                val brush = Brush.linearGradient(
+                    colors = sweepColors,
+                    start = Offset(offset - sw * 0.95f, sh - offset * 0.55f),
+                    end = Offset(offset + sw * 0.25f, -sh * 0.25f + offset * 0.2f)
+                )
+                drawRect(brush = brush, blendMode = BlendMode.SrcIn)
+            }
+            .testTag(testTag)
+    )
+}
+
 /** Kept as alias for secondary contexts so all branding feels cohesive. */
 @Composable
 fun FmBrandMark(
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
-    tint: Color = FmColors.GoldPrimary
+    tint: Color = LocalFmPalette.current.accentPrimary
 ) {
     FmSunburstIcon(modifier = modifier, size = size, tint = tint, softGlow = false)
 }
@@ -1350,6 +1481,7 @@ fun FmPrimaryButton(
     testTag: String? = null
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val palette = LocalFmPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -1359,9 +1491,9 @@ fun FmPrimaryButton(
     )
     val borderColor by animateColorAsState(
         targetValue = when {
-            !enabled -> FmColors.Divider
-            pressed -> FmColors.GoldLight
-            else -> FmColors.GoldBorder
+            !enabled -> palette.divider
+            pressed -> palette.accentLight
+            else -> palette.accentBorder
         },
         animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
         label = "btn_border"
@@ -1374,10 +1506,10 @@ fun FmPrimaryButton(
         shape = RoundedCornerShape(FmRadius.Pill),
         border = BorderStroke(1.dp, borderColor),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (enabled) FmColors.GoldContainer else Color.Transparent,
-            contentColor = FmColors.TextPrimary,
+            containerColor = if (enabled) palette.accentContainer else Color.Transparent,
+            contentColor = palette.textPrimary,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = FmColors.TextMuted
+            disabledContentColor = palette.textMuted
         ),
         contentPadding = PaddingValues(horizontal = FmSpacing.Lg, vertical = FmSpacing.Sm),
         modifier = modifier
@@ -1389,14 +1521,14 @@ fun FmPrimaryButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 1.5.dp,
-                color = FmColors.GoldPrimary
+                color = palette.accentPrimary
             )
             Spacer(Modifier.width(FmSpacing.Xs))
         } else if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = if (enabled) FmColors.GoldPrimary else FmColors.TextMuted,
+                tint = if (enabled) palette.accentPrimary else palette.textMuted,
                 modifier = Modifier.size(17.dp)
             )
             Spacer(Modifier.width(FmSpacing.Xs))
@@ -1421,6 +1553,7 @@ fun FmSecondaryButton(
     testTag: String? = null
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val palette = LocalFmPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -1430,10 +1563,10 @@ fun FmSecondaryButton(
     )
     val borderColor by animateColorAsState(
         targetValue = when {
-            !enabled -> FmColors.Divider
-            goldOutline -> Color(0xFF6B5D42)
-            pressed -> FmColors.GoldMuted
-            else -> FmColors.Divider
+            !enabled -> palette.divider
+            goldOutline -> palette.accentBorder
+            pressed -> palette.accentMuted
+            else -> palette.divider
         },
         animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
         label = "sec_btn_border"
@@ -1447,9 +1580,9 @@ fun FmSecondaryButton(
         border = BorderStroke(1.dp, borderColor),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.Transparent,
-            contentColor = if (goldOutline) FmColors.GoldLight else FmColors.TextPrimary,
+            contentColor = if (goldOutline) palette.accentLight else palette.textPrimary,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = FmColors.TextMuted
+            disabledContentColor = palette.textMuted
         ),
         contentPadding = PaddingValues(horizontal = FmSpacing.Md, vertical = FmSpacing.Sm),
         modifier = modifier
@@ -1461,7 +1594,7 @@ fun FmSecondaryButton(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = if (goldOutline) FmColors.GoldPrimary else FmColors.TextSecondary,
+                tint = if (goldOutline) palette.accentPrimary else palette.textSecondary,
                 modifier = Modifier.size(17.dp)
             )
             Spacer(Modifier.width(FmSpacing.Xs))
@@ -1494,12 +1627,13 @@ fun FmTextField(
     enabled: Boolean = true,
     testTag: String? = null
 ) {
+    val palette = LocalFmPalette.current
     Column(modifier = modifier) {
         if (label.isNotEmpty()) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (errorText != null) FmColors.Error else FmColors.TextSecondary,
+                color = if (errorText != null) palette.error else palette.textSecondary,
                 modifier = Modifier.padding(bottom = 6.dp)
             )
         }
@@ -1514,12 +1648,12 @@ fun FmTextField(
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = FmColors.TextPrimary),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.textPrimary),
             placeholder = {
                 Text(
                     text = placeholder,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = FmColors.TextMuted
+                    color = palette.textMuted
                 )
             },
             leadingIcon = leadingIcon?.let {
@@ -1527,7 +1661,7 @@ fun FmTextField(
                     Icon(
                         imageVector = it,
                         contentDescription = null,
-                        tint = FmColors.TextMuted,
+                        tint = palette.textMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1535,16 +1669,16 @@ fun FmTextField(
             trailingIcon = trailingContent,
             shape = RoundedCornerShape(FmRadius.Input),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color(0xFF0E0D0B),
+                focusedContainerColor = palette.surfacePrimary,
                 unfocusedContainerColor = Color.Transparent,
-                disabledContainerColor = FmColors.BackgroundSecondary,
+                disabledContainerColor = palette.backgroundSecondary,
                 errorContainerColor = Color.Transparent,
-                focusedBorderColor = FmColors.GoldBorder,
-                unfocusedBorderColor = FmColors.Divider,
-                errorBorderColor = FmColors.Error,
-                cursorColor = FmColors.GoldPrimary,
-                focusedTextColor = FmColors.TextPrimary,
-                unfocusedTextColor = FmColors.TextPrimary
+                focusedBorderColor = palette.accentBorder,
+                unfocusedBorderColor = palette.divider,
+                errorBorderColor = palette.error,
+                cursorColor = palette.accentPrimary,
+                focusedTextColor = palette.textPrimary,
+                unfocusedTextColor = palette.textPrimary
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1554,7 +1688,7 @@ fun FmTextField(
             Text(
                 text = errorText,
                 style = MaterialTheme.typography.bodySmall,
-                color = FmColors.Error,
+                color = palette.error,
                 modifier = Modifier.padding(top = 6.dp, start = 4.dp)
             )
         }
@@ -1570,8 +1704,9 @@ fun FmCard(
     contentPadding: PaddingValues = PaddingValues(FmSpacing.Md),
     content: @Composable () -> Unit
 ) {
-    val bg = if (elevated) FmColors.SurfacePrimary else FmColors.BackgroundSecondary
-    val border = BorderStroke(1.dp, if (goldBorder) FmColors.GoldBorder else FmColors.Divider)
+    val palette = LocalFmPalette.current
+    val bg = if (elevated) palette.surfacePrimary else palette.backgroundSecondary
+    val border = BorderStroke(1.dp, if (goldBorder) palette.accentBorder else palette.divider)
     val shape = RoundedCornerShape(FmRadius.Card)
 
     if (onClick != null) {
@@ -1606,10 +1741,11 @@ fun FmStatusPill(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val palette = LocalFmPalette.current
     val (label, textColor, borderColor) = when (status) {
-        DeliveryStatus.UPCOMING -> Triple(strings.statusUpcoming, FmColors.GoldPrimary, FmColors.GoldBorder.copy(alpha = 0.6f))
+        DeliveryStatus.UPCOMING -> Triple(strings.statusUpcoming, palette.accentPrimary, palette.accentBorder.copy(alpha = 0.6f))
         DeliveryStatus.DELIVERED -> Triple(strings.statusDelivered, FmColors.Success, FmColors.Success.copy(alpha = 0.4f))
-        DeliveryStatus.DRAFT -> Triple(strings.statusDraft, FmColors.TextSecondary, FmColors.Divider)
+        DeliveryStatus.DRAFT -> Triple(strings.statusDraft, palette.textSecondary, palette.divider)
     }
     Box(
         modifier = modifier
@@ -1635,6 +1771,7 @@ fun FmTopBar(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
+    val palette = LocalFmPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1649,7 +1786,7 @@ fun FmTopBar(
                 Icon(
                     imageVector = FmIcons.Back,
                     contentDescription = strings.back,
-                    tint = FmColors.TextPrimary,
+                    tint = palette.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1660,7 +1797,7 @@ fun FmTopBar(
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineMedium,
-                color = FmColors.TextPrimary,
+                color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1668,7 +1805,7 @@ fun FmTopBar(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = FmColors.TextSecondary,
+                    color = palette.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1691,6 +1828,7 @@ fun FmEmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
+    val palette = LocalFmPalette.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1702,13 +1840,13 @@ fun FmEmptyState(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .border(1.dp, FmColors.Divider, CircleShape),
+                .border(1.dp, palette.divider, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = FmColors.GoldMuted,
+                tint = palette.accentMuted,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -1716,14 +1854,14 @@ fun FmEmptyState(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            color = FmColors.TextPrimary,
+            color = palette.textPrimary,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(FmSpacing.Xs))
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
-            color = FmColors.TextSecondary,
+            color = palette.textSecondary,
             textAlign = TextAlign.Center
         )
         if (actionLabel != null && onAction != null) {
@@ -1750,12 +1888,13 @@ fun FmConfirmDialog(
     secondaryActionText: String? = null,
     onSecondaryAction: (() -> Unit)? = null
 ) {
+    val palette = LocalFmPalette.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = FmColors.SurfaceElevated,
+        containerColor = palette.surfaceElevated,
         shape = RoundedCornerShape(FmRadius.Dialog),
-        titleContentColor = FmColors.TextPrimary,
-        textContentColor = FmColors.TextSecondary,
+        titleContentColor = palette.textPrimary,
+        textContentColor = palette.textSecondary,
         title = {
             Text(text = title, style = MaterialTheme.typography.headlineMedium)
         },
@@ -1783,7 +1922,7 @@ fun FmConfirmDialog(
                 Text(
                     text = confirmText,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = if (destructive) FmColors.Error else FmColors.GoldPrimary
+                    color = if (destructive) palette.error else palette.accentPrimary
                 )
             }
         },
@@ -1797,7 +1936,7 @@ fun FmConfirmDialog(
                 Text(
                     text = dismissText,
                     style = MaterialTheme.typography.labelLarge,
-                    color = FmColors.TextSecondary
+                    color = palette.textSecondary
                 )
             }
         }
@@ -1806,10 +1945,11 @@ fun FmConfirmDialog(
 
 @Composable
 fun FmSectionDivider(modifier: Modifier = Modifier) {
+    val palette = LocalFmPalette.current
     HorizontalDivider(
         modifier = modifier,
         thickness = 1.dp,
-        color = FmColors.Divider
+        color = palette.divider
     )
 }
 
@@ -1817,13 +1957,14 @@ fun FmSectionDivider(modifier: Modifier = Modifier) {
 fun FmNoticeBanner(
     text: String,
     icon: ImageVector = FmIcons.Offline,
-    accentColor: Color = FmColors.GoldMuted,
+    accentColor: Color = LocalFmPalette.current.accentMuted,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalFmPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, FmColors.Divider, RoundedCornerShape(FmRadius.Input))
+            .border(1.dp, palette.divider, RoundedCornerShape(FmRadius.Input))
             .padding(horizontal = FmSpacing.Sm, vertical = FmSpacing.Sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1837,7 +1978,7 @@ fun FmNoticeBanner(
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = FmColors.TextSecondary
+            color = palette.textSecondary
         )
     }
 }
@@ -1850,8 +1991,9 @@ fun FmFilterChip(
     modifier: Modifier = Modifier,
     testTag: String? = null
 ) {
+    val palette = LocalFmPalette.current
     val border by animateColorAsState(
-        targetValue = if (selected) FmColors.GoldBorder else FmColors.Divider,
+        targetValue = if (selected) palette.accentBorder else palette.divider,
         animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
         label = "chip_border"
     )
@@ -1873,7 +2015,7 @@ fun FmFilterChip(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) FmColors.GoldPrimary else FmColors.TextSecondary,
+                color = if (selected) palette.accentPrimary else palette.textSecondary,
                 maxLines = 1
             )
         }

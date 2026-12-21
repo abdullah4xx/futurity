@@ -10,15 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalFmPalette
 import kotlin.random.Random
 
 /**
- * Pure serene matte obsidian backdrop:
- * - Deep velvet black (#0A0A09 -> #020202) with zero corner glow behind the Settings icon
- * - Cached GPU-friendly film grain drawn in a single batched drawPoints call (zero lag/overdraw)
+ * Theme-aware atmospheric canvas backdrop (obsidian matte black or warm/pearl silk white)
+ * with subtle cached film grain drawn in a single batched drawPoints call.
  */
 @Composable
 fun FmAtmosphericBackdrop(
@@ -26,6 +25,7 @@ fun FmAtmosphericBackdrop(
     strongLightBeam: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val palette = LocalFmPalette.current
     val grainNormalized = remember {
         val rng = Random(20261221L)
         FloatArray(960) { rng.nextFloat() }
@@ -34,16 +34,16 @@ fun FmAtmosphericBackdrop(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF050505))
+            .background(palette.backgroundPrimary)
             .drawWithCache {
                 val w = size.width
                 val h = size.height
                 val bgBrush = Brush.verticalGradient(
-                    0.0f to Color(0xFF0A0A09),
-                    0.45f to Color(0xFF050505),
-                    1.0f to Color(0xFF020202)
+                    0.0f to palette.backdropTop,
+                    0.45f to palette.backdropMid,
+                    1.0f to palette.backdropBottom
                 )
-                val grainColor = Color(0xFFF2F0EA).copy(alpha = 0.024f)
+                val grainColor = palette.grainTint
                 val pointStrokePx = (1.dp.toPx() * 0.85f).coerceAtLeast(1f)
                 val points = ArrayList<Offset>(grainNormalized.size / 2)
                 var i = 0

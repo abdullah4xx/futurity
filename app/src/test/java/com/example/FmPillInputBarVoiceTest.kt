@@ -30,6 +30,7 @@ import com.example.core.localization.LocalReducedMotion
 import com.example.ui.components.FmPillInputBar
 import com.example.ui.components.VoiceCapturePhase
 import com.example.ui.components.formatVoiceDuration
+import com.example.ui.screens.HomeScreen
 import com.example.ui.theme.FutureMeTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -478,5 +479,143 @@ class FmPillInputBarVoiceTest {
         }
         composeTestRule.waitForIdle()
         assertEquals("Hello future me", sentMessage)
+    }
+
+    @Test
+    fun `locking recording settles mic cap monotonically from lifted top without teleport or capsule flicker`() {
+        var locked = false
+
+        composeTestRule.setContent {
+            FutureMeTheme {
+                CompositionLocalProvider(
+                    LocalAppLanguage provides AppLanguage.EN,
+                    LocalAppStrings provides EnglishStrings,
+                    LocalReducedMotion provides false
+                ) {
+                    var text by remember { mutableStateOf("") }
+                    var phase by remember { mutableStateOf(VoiceCapturePhase.IDLE) }
+                    Box(Modifier.fillMaxWidth().padding(top = 180.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                        FmPillInputBar(
+                            value = text,
+                            onValueChange = { text = it },
+                            placeholder = EnglishStrings.newMessage,
+                            onSendClick = {},
+                            voicePhase = phase,
+                            voiceElapsedMsProvider = { 1_500L },
+                            onVoiceHoldStart = {
+                                phase = VoiceCapturePhase.HOLDING
+                                true
+                            },
+                            onVoiceLock = {
+                                locked = true
+                                phase = VoiceCapturePhase.LOCKED
+                            },
+                            inputTestTag = "bottom_send_input",
+                            sendTestTag = "bottom_send_pill"
+                        )
+                    }
+                }
+            }
+        }
+
+        // Switch empty cap into mic mode
+        composeTestRule.onNodeWithTag("bottom_send_pill").performTouchInput {
+            down(center)
+            advanceEventTime(40L)
+            up()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("gold_cap_mic_icon", useUnmergedTree = true).assertIsDisplayed()
+
+        val density = composeTestRule.density
+        val restingBarBounds = composeTestRule.onNodeWithTag("pill_bar_surface").fetchSemanticsNode().boundsInRoot
+        val restingCapBounds = composeTestRule.onNodeWithTag("gold_cap_visual").fetchSemanticsNode().boundsInRoot
+        val restingCapTop = restingCapBounds.top
+
+        // Pause clock so we inspect exact frame-by-frame positions across HOLDING -> LOCKED
+        composeTestRule.mainClock.autoAdvance = false
+
+        val dragPastLockPx = with(density) { 86.dp.toPx() }
+        composeTestRule.onNodeWithTag("bottom_send_pill").performTouchInput {
+            down(center)
+            advanceEventTime(60L)
+            moveBy(Offset(0f, -dragPastLockPx))
+        }
+        // Advance a single UI frame for lock state & AnimatedVisibility start
+        composeTestRule.mainClock.advanceTimeByFrame()
+
+        assertTrue("Expected upward drag beyond threshold to lock", locked)
+        composeTestRule.onNodeWithTag("voice_lock_capsule").assertIsDisplayed()
+
+        // Measure lift immediately after lock (t = 16ms): cap MUST still be lifted near top, NOT teleported to 0dp!
+        val liftAtLockDp = with(density) {
+            (restingCapTop - composeTestRule.onNodeWithTag("gold_cap_visual").fetchSemanticsNode().boundsInRoot.top).toDp().value
+        }
+        assertTrue("Expected cap to stay lifted >= 60dp right after lock (no teleport), got ${liftAtLockDp}dp", liftAtLockDp >= 60f)
+
+        // Advance mid-return (~160ms): capsule remains visible smoothly, cap descends smoothly partway down
+        composeTestRule.mainClock.advanceTimeBy(160L)
+        composeTestRule.onNodeWithTag("voice_lock_capsule").assertIsDisplayed()
+        val liftMidReturnDp = with(density) {
+            (restingCapTop - composeTestRule.onNodeWithTag("gold_cap_visual").fetchSemanticsNode().boundsInRoot.top).toDp().value
+        }
+        assertTrue(
+            "Expected smooth monotonic descent mid-animation (atLock=${liftAtLockDp}dp, mid=${liftMidReturnDp}dp)",
+            liftMidReturnDp < liftAtLockDp && liftMidReturnDp > 4f
+        )
+
+        // Advance clock cleanly for the remaining spring return and release finger
+        composeTestRule.mainClock.advanceTimeBy(600L)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.onNodeWithTag("bottom_send_pill").performTouchInput { up() }
+        composeTestRule.waitForIdle()
+
+        val settledBarBounds = composeTestRule.onNodeWithTag("pill_bar_surface").fetchSemanticsNode().boundsInRoot
+        val settledCapBounds = composeTestRule.onNodeWithTag("gold_cap_visual").fetchSemanticsNode().boundsInRoot
+        val liftSettledDp = with(density) {
+            kotlin.math.abs(restingCapTop - settledCapBounds.top).toDp().value
+        }
+        assertTrue(
+            "Expected cap to return cleanly to resting dock (offset=${liftSettledDp}dp, " +
+                "restBar=$restingBarBounds, settledBar=$settledBarBounds, " +
+                "restCap=$restingCapBounds, settledCap=$settledCapBounds, " +
+                "atLock=$liftAtLockDp, mid=$liftMidReturnDp)",
+            liftSettledDp <= 1.5f
+        )
+        composeTestRule.onNodeWithTag("gold_cap_plane_icon", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `home settings starburst button displays with 48dp touch target and triggers click`() {
+        var clicked = false
+
+        composeTestRule.setContent {
+            FutureMeTheme {
+                CompositionLocalProvider(
+                    LocalAppLanguage provides AppLanguage.AR,
+                    LocalAppStrings provides ArabicStrings,
+                    LocalReducedMotion provides true
+                ) {
+                    HomeScreen(
+                        onSettingsClick = { clicked = true }
+                    )
+                }
+            }
+        }
+
+        val buttonNode = composeTestRule.onNodeWithTag("home_settings_button")
+        buttonNode.assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_settings_starburst_icon", useUnmergedTree = true).assertIsDisplayed()
+
+        val density = composeTestRule.density
+        val bounds = buttonNode.fetchSemanticsNode().touchBoundsInRoot
+        val widthDp = with(density) { bounds.width.toDp().value }
+        val heightDp = with(density) { bounds.height.toDp().value }
+        assertTrue("Expected >= 48dp touch width, got ${widthDp}dp", widthDp >= 47.5f)
+        assertTrue("Expected >= 48dp touch height, got ${heightDp}dp", heightDp >= 47.5f)
+
+        buttonNode.performClick()
+        composeTestRule.waitForIdle()
+        assertTrue("Expected tapping settings starburst button to trigger onSettingsClick", clicked)
     }
 }

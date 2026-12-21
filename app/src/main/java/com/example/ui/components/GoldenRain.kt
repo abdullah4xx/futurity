@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.example.core.localization.LocalReducedMotion
 import com.example.data.model.RainIntensity
 import com.example.ui.theme.FmColors
+import com.example.ui.theme.LocalFmPalette
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
@@ -294,18 +295,20 @@ private val CrystalGoldShades = arrayOf(
 fun GoldenRainCascadeOverlay(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    maxHeightFraction: Float = 0.50f
+    maxHeightFraction: Float = 0.50f,
+    intensity: RainIntensity = RainIntensity.BALANCED
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val palette = LocalFmPalette.current
     if (!enabled) return
 
     val flakes = remember {
         val rng = Random(20261223L)
-        val totalCount = 124
+        val totalCount = 156
         Array(totalCount) { i ->
             val layer = when {
-                i < 72 -> 0 // whisper-fine silk gold dust
-                i < 113 -> 1 // slowly tumbling diamond gold-leaf facets
+                i < 92 -> 0 // whisper-fine silk gold dust
+                i < 142 -> 1 // slowly tumbling diamond gold-leaf facets
                 else -> 2   // rare soft out-of-focus macro bokeh orbs
             }
             val sizeDp = when (layer) {
@@ -347,11 +350,17 @@ fun GoldenRainCascadeOverlay(
         }
     }
 
+    val activeCount = when (intensity) {
+        RainIntensity.SUBTLE -> 68
+        RainIntensity.BALANCED -> 124
+        RainIntensity.EXPRESSIVE -> flakes.size
+    }
+
     val frameTick = remember { mutableLongStateOf(0L) }
     val facetPath = remember { androidx.compose.ui.graphics.Path() }
 
     if (!reducedMotion) {
-        LaunchedEffect(enabled, maxHeightFraction) {
+        LaunchedEffect(enabled, maxHeightFraction, activeCount) {
             var lastNanos = 0L
             while (true) {
                 withFrameNanos { nanos ->
@@ -362,7 +371,7 @@ fun GoldenRainCascadeOverlay(
                     val dt = ((nanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                     lastNanos = nanos
                     val wrapLimit = maxHeightFraction + 0.025f
-                    for (i in flakes.indices) {
+                    for (i in 0 until activeCount) {
                         val f = flakes[i]
                         f.y += f.speedY * dt
                         if (f.y > wrapLimit) {
@@ -388,10 +397,11 @@ fun GoldenRainCascadeOverlay(
         val endFadeStart = maxHeightFraction * 0.42f
         val endFadeRange = (maxHeightFraction - endFadeStart).coerceAtLeast(0.01f)
         val piOver180 = PI / 180.0
-        val sparkleHalo = CrystalGoldShades[2]
-        val specularTint = CrystalGoldShades[3]
+        val shades = palette.rainShades
+        val sparkleHalo = shades[2]
+        val specularTint = shades[3]
 
-        for (i in flakes.indices) {
+        for (i in 0 until activeCount) {
             val f = flakes[i]
             if (f.y < -0.02f || f.y >= maxHeightFraction) continue
 
@@ -415,7 +425,7 @@ fun GoldenRainCascadeOverlay(
             val cx = ((f.x + sway) % 1f + 1f) % 1f * w
             val cy = f.y * h
             val r = f.sizeDp * density
-            val baseShade = CrystalGoldShades[f.shadeIdx]
+            val baseShade = shades[f.shadeIdx.coerceIn(0, shades.lastIndex)]
             val tint = if (wave > 0.82f && f.layer == 1) specularTint else baseShade
             val center = Offset(cx, cy)
 

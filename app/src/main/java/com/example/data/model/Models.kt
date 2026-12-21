@@ -24,6 +24,13 @@ enum class RainIntensity(val particleFactor: Float) {
     EXPRESSIVE(1.55f)
 }
 
+enum class AppThemeStyle(val testKey: String) {
+    BLACK_GOLD("black_gold"),
+    WHITE_GOLD("white_gold"),
+    SILVER_BLACK("silver_black"),
+    WHITE_SILVER("white_silver")
+}
+
 enum class StatsRange(val days: Int?) {
     ALL_TIME(null),
     YEAR(365),
@@ -101,6 +108,7 @@ data class MonthlyActivityPoint(
 
 data class AppPreferences(
     val language: AppLanguage = AppLanguage.EN,
+    val themeStyle: AppThemeStyle = AppThemeStyle.BLACK_GOLD,
     val goldenRainEnabled: Boolean = true,
     val rainIntensity: RainIntensity = RainIntensity.BALANCED,
     val reducedMotion: Boolean = false,

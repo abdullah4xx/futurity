@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.core.localization.AppLanguage
 import com.example.data.model.AccountStatus
 import com.example.data.model.AppPreferences
+import com.example.data.model.AppThemeStyle
 import com.example.data.model.CapsuleMessage
 import com.example.data.model.CapsuleStatistics
 import com.example.data.model.DeliveryStatus
@@ -201,6 +202,9 @@ class LocalMockDataStore(
             val obj = JSONObject(raw)
             AppPreferences(
                 language = if (obj.optString("language") == "ar") AppLanguage.AR else AppLanguage.EN,
+                themeStyle = runCatching {
+                    AppThemeStyle.valueOf(obj.optString("themeStyle", AppThemeStyle.BLACK_GOLD.name))
+                }.getOrDefault(AppThemeStyle.BLACK_GOLD),
                 goldenRainEnabled = obj.optBoolean("goldenRainEnabled", true),
                 rainIntensity = runCatching {
                     RainIntensity.valueOf(obj.optString("rainIntensity", "BALANCED"))
@@ -217,6 +221,7 @@ class LocalMockDataStore(
         prefs = preferences
         val obj = JSONObject().apply {
             put("language", preferences.language.code)
+            put("themeStyle", preferences.themeStyle.name)
             put("goldenRainEnabled", preferences.goldenRainEnabled)
             put("rainIntensity", preferences.rainIntensity.name)
             put("reducedMotion", preferences.reducedMotion)

@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,13 +31,16 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.core.audio.FmVoiceRecorder
 import com.example.core.localization.LocalAppStrings
+import com.example.core.util.DateUtils
 import com.example.data.model.RainIntensity
 import com.example.ui.components.FmAtmosphericBackdrop
 import com.example.ui.components.FmPillInputBar
@@ -70,6 +76,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Calendar
+
+
 
 /**
  * Clean single starting screen:
@@ -83,8 +92,8 @@ import java.io.File
 @Composable
 fun HomeScreen(
     onSettingsClick: () -> Unit = {},
-    onSendMessage: (String) -> Unit = {},
-    onVoiceRecorded: (File, Long) -> Unit = { _, _ -> },
+    onSendMessage: (String, Long) -> Unit = { _, _ -> },
+    onVoiceRecorded: (File, Long, Long) -> Unit = { _, _, _ -> },
     goldenRainEnabled: Boolean = true,
     rainIntensity: RainIntensity = RainIntensity.BALANCED
 ) {
@@ -186,7 +195,7 @@ fun HomeScreen(
         }
     }
 
-    fun finishAndSaveRecording(minDurationMs: Long = 800L) {
+    fun finishAndSaveRecording(minDurationMs: Long = 800L, deliveryAtMillis: Long) {
         val duration = voiceElapsedMs
         if (duration < minDurationMs) {
             cancelRecording()
@@ -199,7 +208,7 @@ fun HomeScreen(
         scope.launch {
             val file = withContext(Dispatchers.IO) { voiceRecorder.stopAndKeep() }
             if (file != null) {
-                onVoiceRecorded(file, duration)
+                onVoiceRecorded(file, duration, deliveryAtMillis)
                 statusNotice = "${strings.voiceSavedStatus} • ${formatVoiceDuration(duration)}"
             }
         }
@@ -288,6 +297,218 @@ fun HomeScreen(
                     }
                 }
 
+                var showSchedulePicker by rememberSaveable { mutableStateOf(false) }
+                val defaultFutureCal = remember { Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 30) } }
+                var targetYear by rememberSaveable { mutableIntStateOf(defaultFutureCal.get(Calendar.YEAR)) }
+                var targetMonth by rememberSaveable { mutableIntStateOf(defaultFutureCal.get(Calendar.MONTH) + 1) }
+                var targetDay by rememberSaveable { mutableIntStateOf(defaultFutureCal.get(Calendar.DAY_OF_MONTH)) }
+                var targetHour by rememberSaveable { mutableIntStateOf(defaultFutureCal.get(Calendar.HOUR_OF_DAY)) }
+                var targetMinute by rememberSaveable { mutableIntStateOf(defaultFutureCal.get(Calendar.MINUTE)) }
+
+                val deliveryAtMillis = remember(targetYear, targetMonth, targetDay, targetHour, targetMinute) {
+                    DateUtils.combineDateAndTime(targetYear, targetMonth - 1, targetDay, targetHour, targetMinute)
+                }
+                val daysRemainingCount = DateUtils.daysUntil(deliveryAtMillis)
+
+                AnimatedVisibility(
+                    visible = (draftText.isNotBlank() || voicePhase != VoiceCapturePhase.IDLE) && !showSchedulePicker,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 12.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(palette.surfaceElevated.copy(alpha = 0.95f))
+                            .border(
+                                width = 1.dp,
+                                color = palette.accentBorder.copy(alpha = 0.6f),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            .clickable { showSchedulePicker = true }
+                            .padding(horizontal = 18.dp, vertical = 12.dp)
+                            .testTag("schedule_preview_pill")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = com.example.ui.theme.FmIcons.Calendar,
+                                contentDescription = null,
+                                tint = palette.accentPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = strings.deliveryDateLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                                Text(
+                                    text = "${DateUtils.formatDate(deliveryAtMillis, strings)} • ${DateUtils.formatTime(deliveryAtMillis)}",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
+                                    color = palette.accentLight
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = showSchedulePicker,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 12.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(palette.surfaceElevated.copy(alpha = 0.97f))
+                            .border(
+                                width = 1.2.dp,
+                                color = palette.accentPrimary,
+                                shape = RoundedCornerShape(22.dp)
+                            )
+                            .padding(16.dp)
+                            .testTag("schedule_picker_panel")
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = strings.deliveryDateLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary
+                            )
+
+                            // Quick preset pills
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(7L to "7d", 30L to "30d", 90L to "3m", 365L to "1y").forEach { (days, label) ->
+                                    val isSelected = daysRemainingCount == days
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (isSelected) palette.accentContainer else palette.surfaceMuted)
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (isSelected) palette.accentPrimary else palette.divider,
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable {
+                                                val c = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, days.toInt()) }
+                                                targetYear = c.get(Calendar.YEAR)
+                                                targetMonth = c.get(Calendar.MONTH) + 1
+                                                targetDay = c.get(Calendar.DAY_OF_MONTH)
+                                                targetHour = c.get(Calendar.HOUR_OF_DAY)
+                                                targetMinute = c.get(Calendar.MINUTE)
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (isSelected) palette.accentLight else palette.textSecondary
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Manual Date & Time adjustment steppers (Year, Month, Day, Time)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.surfaceMuted.copy(alpha = 0.6f))
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Year
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(text = "Year", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        IconButton(onClick = { targetYear = (targetYear - 1).coerceAtLeast(Calendar.getInstance().get(Calendar.YEAR)) }, modifier = Modifier.size(30.dp)) {
+                                            Text("-", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                        Text(text = "$targetYear", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                                        IconButton(onClick = { targetYear += 1 }, modifier = Modifier.size(30.dp)) {
+                                            Text("+", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                    }
+                                    // Month
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(text = "Month", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        IconButton(onClick = { targetMonth = if (targetMonth > 1) targetMonth - 1 else 12 }, modifier = Modifier.size(30.dp)) {
+                                            Text("-", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                        val mName = strings.months.getOrNull(targetMonth - 1)?.take(3) ?: "$targetMonth"
+                                        Text(text = mName, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                                        IconButton(onClick = { targetMonth = if (targetMonth < 12) targetMonth + 1 else 1 }, modifier = Modifier.size(30.dp)) {
+                                            Text("+", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Day
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(text = "Day", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        IconButton(onClick = { targetDay = (targetDay - 1).coerceAtLeast(1) }, modifier = Modifier.size(30.dp)) {
+                                            Text("-", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                        Text(text = "%02d".format(targetDay), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                                        IconButton(onClick = { targetDay = (targetDay + 1).coerceAtMost(31) }, modifier = Modifier.size(30.dp)) {
+                                            Text("+", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                    }
+                                    // Time (Hour:Minute)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(text = "Time", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        IconButton(onClick = {
+                                            if (targetMinute >= 15) targetMinute -= 15
+                                            else { targetMinute = 45; targetHour = if (targetHour > 0) targetHour - 1 else 23 }
+                                        }, modifier = Modifier.size(30.dp)) {
+                                            Text("-", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                        Text(text = "%02d:%02d".format(targetHour, targetMinute), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                                        IconButton(onClick = {
+                                            if (targetMinute <= 45) targetMinute += 15
+                                            else { targetMinute = 0; targetHour = if (targetHour < 23) targetHour + 1 else 0 }
+                                        }, modifier = Modifier.size(30.dp)) {
+                                            Text("+", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)
+                                        }
+                                    }
+                                }
+                            }
+
+                            TextButton(
+                                onClick = { showSchedulePicker = false }
+                            ) {
+                                Text(
+                                    text = strings.confirm,
+                                    color = palette.accentPrimary,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                }
+
                 FmPillInputBar(
                     value = draftText,
                     onValueChange = { draftText = it },
@@ -295,8 +516,9 @@ fun HomeScreen(
                     onSendClick = {
                         val trimmed = draftText.trim()
                         if (trimmed.isNotEmpty()) {
-                            onSendMessage(trimmed)
+                            onSendMessage(trimmed, deliveryAtMillis)
                             draftText = ""
+                            showSchedulePicker = false
                             focusManager.clearFocus()
                         }
                     },
@@ -310,8 +532,8 @@ fun HomeScreen(
                         }
                     },
                     onVoiceCancel = { cancelRecording() },
-                    onVoiceReleaseFinish = { finishAndSaveRecording(minDurationMs = 800L) },
-                    onVoiceSendClick = { finishAndSaveRecording(minDurationMs = 300L) },
+                    onVoiceReleaseFinish = { finishAndSaveRecording(minDurationMs = 800L, deliveryAtMillis = deliveryAtMillis) },
+                    onVoiceSendClick = { finishAndSaveRecording(minDurationMs = 300L, deliveryAtMillis = deliveryAtMillis) },
                     onVoiceDeleteClick = { cancelRecording() },
                     onVoiceTogglePauseClick = {
                         if (voicePhase == VoiceCapturePhase.LOCKED) {

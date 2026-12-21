@@ -168,7 +168,27 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                     } else {
                         HomeScreen(
                             onSettingsClick = { showSettings = true },
-                            onSendMessage = {},
+                            onSendMessage = { text, deliveryAt ->
+                                viewModel.saveTextMessage(
+                                    existingId = null,
+                                    title = "",
+                                    content = text,
+                                    deliveryAtMillis = deliveryAt,
+                                    recipientId = null,
+                                    recipientName = null,
+                                    asDraft = false
+                                )
+                            },
+                            onVoiceRecorded = { file, durationMs, deliveryAt ->
+                                viewModel.saveVoiceMessage(
+                                    title = "",
+                                    durationSeconds = (durationMs / 1000).toInt(),
+                                    localFilePath = file.absolutePath,
+                                    isSimulated = false,
+                                    waveformPeaks = emptyList(),
+                                    deliveryAtMillis = deliveryAt
+                                )
+                            },
                             goldenRainEnabled = state.preferences.goldenRainEnabled,
                             rainIntensity = state.preferences.rainIntensity
                         )

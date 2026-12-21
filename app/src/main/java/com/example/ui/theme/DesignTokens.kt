@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreVert
@@ -152,6 +154,8 @@ object FmIcons {
     val Calendar = Icons.Outlined.CalendarMonth
     val Schedule = Icons.Outlined.Schedule
     val Lock = Icons.Outlined.Lock
+    val LockFilled = Icons.Filled.Lock
+    val LockOpen = Icons.Outlined.LockOpen
     val Draft = Icons.Outlined.Drafts
     val Delivered = Icons.Outlined.MarkEmailRead
     val Check = Icons.Filled.CheckCircle

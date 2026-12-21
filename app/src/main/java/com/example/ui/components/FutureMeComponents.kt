@@ -1,12 +1,30 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,15 +36,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -40,27 +59,64 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.example.R
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.example.core.localization.AppLanguage
+import com.example.core.localization.LocalAppLanguage
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalReducedMotion
 import com.example.data.model.DeliveryStatus
@@ -69,44 +125,1218 @@ import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmRadius
 import com.example.ui.theme.FmSpacing
+import com.example.ui.theme.IbmPlexArabicFamily
+import com.example.ui.theme.LoraFamily
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
-/** Minimalist geometric FutureMe monogram: refined hourglass sealed with a gold spark. */
+/**
+ * Signature 16-ray sharp sunburst emblem directly mirroring the top-right star in the reference image.
+ */
+@Composable
+fun FmSunburstIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+    tint: Color = FmColors.GoldLight,
+    softGlow: Boolean = true
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val outerLong = this.size.minDimension * 0.48f
+        val outerShort = this.size.minDimension * 0.34f
+        val innerR = this.size.minDimension * 0.16f
+
+        if (softGlow) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        tint.copy(alpha = 0.28f),
+                        tint.copy(alpha = 0.06f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = this.size.minDimension * 0.50f
+                ),
+                center = Offset(cx, cy),
+                radius = this.size.minDimension * 0.50f
+            )
+        }
+
+        val rayCount = 18
+        val step = (2.0 * PI) / rayCount
+        val halfBase = step * 0.26
+        val path = Path()
+        for (i in 0 until rayCount) {
+            val angle = i * step - PI / 2.0
+            val tipR = if (i % 2 == 0) outerLong else outerShort
+            val tipX = cx + (cos(angle) * tipR).toFloat()
+            val tipY = cy + (sin(angle) * tipR).toFloat()
+            val leftX = cx + (cos(angle - halfBase) * innerR).toFloat()
+            val leftY = cy + (sin(angle - halfBase) * innerR).toFloat()
+            val rightX = cx + (cos(angle + halfBase) * innerR).toFloat()
+            val rightY = cy + (sin(angle + halfBase) * innerR).toFloat()
+            path.moveTo(leftX, leftY)
+            path.lineTo(tipX, tipY)
+            path.lineTo(rightX, rightY)
+            path.close()
+        }
+        drawPath(path = path, color = tint)
+        drawCircle(color = FmColors.TextPrimary.copy(alpha = 0.96f), radius = innerR * 1.15f, center = Offset(cx, cy))
+    }
+}
+
+/**
+ * Stacked 3-line editorial brand mark matching the exact top-left cadence of the reference
+ * ("Your / Daily / Journal" -> "Your / Future / Me").
+ */
+@Composable
+fun FmStackedBrandTitle(
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 17.sp
+) {
+    val language = LocalAppLanguage.current
+    val family = if (language == AppLanguage.AR) IbmPlexArabicFamily else LoraFamily
+    val lineHeight = if (language == AppLanguage.AR) (fontSize.value * 1.25f).sp else (fontSize.value * 1.06f).sp
+
+    val text = buildAnnotatedString {
+        if (language == AppLanguage.AR) {
+            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("رسائلك\n") }
+            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("الخاصة\n") }
+            withStyle(SpanStyle(color = FmColors.GoldPrimary)) { append("للمستقبل") }
+        } else {
+            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("Your\n") }
+            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("Future\n") }
+            withStyle(SpanStyle(color = FmColors.GoldPrimary)) { append("Me") }
+        }
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontFamily = family,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = if (language == AppLanguage.AR) 0.sp else 0.1.sp
+        ),
+        modifier = modifier
+    )
+}
+
+/**
+ * Single-line inline FutureMe wordmark: "Future" in warm matte white, "Me" in antique gold.
+ */
+@Composable
+fun FmWordmark(
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 20.sp,
+    letterSpacing: TextUnit = 0.2.sp
+) {
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(color = FmColors.TextPrimary)) { append("Future") }
+            withStyle(SpanStyle(color = FmColors.GoldPrimary)) { append("Me") }
+        },
+        style = MaterialTheme.typography.headlineMedium.copy(
+            fontFamily = LoraFamily,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = letterSpacing
+        ),
+        maxLines = 1,
+        modifier = modifier
+    )
+}
+
+/**
+ * Exact reference pagination indicators:
+ * Left/start-aligned, active elongated muted pill bar + inactive tiny HOLLOW outlined circles.
+ */
+@Composable
+fun FmReferenceIndicators(
+    pageCount: Int,
+    currentPage: Int,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(pageCount) { index ->
+            val selected = index == currentPage
+            val width by animateDpAsState(
+                targetValue = if (selected) 18.dp else 5.5.dp,
+                animationSpec = FmMotion.smoothTween(FmMotion.NormalMs),
+                label = "ref_ind_w"
+            )
+            val fillColor by animateColorAsState(
+                targetValue = if (selected) FmColors.GoldPrimary.copy(alpha = 0.85f) else Color.Transparent,
+                animationSpec = FmMotion.smoothTween(FmMotion.NormalMs),
+                label = "ref_ind_fill"
+            )
+            val strokeColor by animateColorAsState(
+                targetValue = if (selected) FmColors.GoldPrimary.copy(alpha = 0.85f) else Color(0xFF5D5B56),
+                animationSpec = FmMotion.smoothTween(FmMotion.NormalMs),
+                label = "ref_ind_stroke"
+            )
+            Box(
+                modifier = Modifier
+                    .height(if (selected) 4.dp else 5.5.dp)
+                    .width(width)
+                    .clip(CircleShape)
+                    .background(fillColor)
+                    .border(width = 1.dp, color = strokeColor, shape = CircleShape)
+            )
+        }
+    }
+}
+
+/**
+ * Reference-exact bottom send pill rectangle with a subtle antique gold touch:
+ * - Sleek 46dp matte obsidian capsule with crisp 1dp gold-tinted gradient outline
+ * - Full-height 52dp flush circular arrow cap at the trailing end (exact +3dp crest top & bottom)
+ *   joined mathematically at the exact circle-rail intersection with zero clipping or double borders
+ * - Refined start-aligned 13.5sp sans-serif label and delicate 16dp centered arrow
+ * - Fully mirrored for Arabic RTL layouts
+ */
+@Composable
+fun FmPillArrowButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    testTag: String? = null
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion && enabled && !loading) 0.986f else 1f,
+        animationSpec = FmMotion.pressSpring(),
+        label = "pill_scale"
+    )
+    val goldAlpha by animateFloatAsState(
+        targetValue = when {
+            !enabled -> 0.24f
+            pressed -> 1f
+            else -> 0.88f
+        },
+        animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
+        label = "pill_gold_alpha"
+    )
+
+    val pillDim = Color(0xFF534733).copy(alpha = 0.68f * goldAlpha + 0.16f)
+    val pillMid = Color(0xFF836C42).copy(alpha = 0.82f * goldAlpha + 0.12f)
+    val pillBright = FmColors.GoldPrimary.copy(alpha = 0.82f * goldAlpha)
+    val capHighlight = FmColors.GoldLight.copy(alpha = 0.92f * goldAlpha)
+    val capMid = FmColors.GoldPrimary.copy(alpha = 0.74f * goldAlpha)
+    val capShadow = Color(0xFF6B5836).copy(alpha = 0.80f * goldAlpha)
+    val disabledColor = FmColors.Divider
+    val trackFill = Color(0xFF0C0B0A).copy(alpha = 0.88f)
+    val capTopFill = Color(0xFF1A1713).copy(alpha = 0.96f)
+    val capBotFill = Color(0xFF0D0C0A).copy(alpha = 0.98f)
+
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .height(52.dp)
+            .clip(RoundedCornerShape(FmRadius.Pill))
+            .clickable(
+                enabled = enabled && !loading,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(
+                    bounded = true,
+                    color = FmColors.GoldPrimary.copy(alpha = 0.18f)
+                ),
+                role = Role.Button,
+                onClick = { if (!loading) onClick() }
+            )
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            val w = size.width
+            val h = size.height
+            val cy = h / 2f
+            val strokePx = 1.dp.toPx()
+            val inset = strokePx / 2f + 0.5.dp.toPx()
+
+            // Exact reference geometry: sleek 46dp track + 52dp flush cap
+            val capR = (h / 2f) - inset
+            val trackR = (46.dp.toPx() / 2f) - (strokePx / 2f)
+            val dxJoin = kotlin.math.sqrt((capR * capR - trackR * trackR).coerceAtLeast(0f))
+
+            val capCx = if (isRtl) inset + capR else w - inset - capR
+            val pillEndCx = if (isRtl) w - inset - trackR else inset + trackR
+            val topY = cy - trackR
+            val botY = cy + trackR
+
+            // Horizontal gold gradient intensifying toward the circular arrow cap
+            val trackBrush = if (!enabled) {
+                Brush.horizontalGradient(listOf(disabledColor, disabledColor))
+            } else if (isRtl) {
+                Brush.horizontalGradient(0.0f to pillBright, 0.36f to pillMid, 1.0f to pillDim)
+            } else {
+                Brush.horizontalGradient(0.0f to pillDim, 0.64f to pillMid, 1.0f to pillBright)
+            }
+
+            // Fill + seamless open-ended rail path joining exactly at the circle edge
+            val pillFillPath = Path()
+            val pillStrokePath = Path()
+            if (!isRtl) {
+                val joinX = capCx - dxJoin
+                pillFillPath.moveTo(joinX, topY)
+                pillFillPath.lineTo(pillEndCx, topY)
+                pillFillPath.arcTo(
+                    rect = androidx.compose.ui.geometry.Rect(
+                        left = pillEndCx - trackR,
+                        top = topY,
+                        right = pillEndCx + trackR,
+                        bottom = botY
+                    ),
+                    startAngleDegrees = -90f,
+                    sweepAngleDegrees = -180f,
+                    forceMoveTo = false
+                )
+                pillFillPath.lineTo(capCx, botY)
+                pillFillPath.lineTo(capCx, topY)
+                pillFillPath.close()
+
+                pillStrokePath.moveTo(joinX, topY)
+                pillStrokePath.lineTo(pillEndCx, topY)
+                pillStrokePath.arcTo(
+                    rect = androidx.compose.ui.geometry.Rect(
+                        left = pillEndCx - trackR,
+                        top = topY,
+                        right = pillEndCx + trackR,
+                        bottom = botY
+                    ),
+                    startAngleDegrees = -90f,
+                    sweepAngleDegrees = -180f,
+                    forceMoveTo = false
+                )
+                pillStrokePath.lineTo(joinX, botY)
+            } else {
+                val joinX = capCx + dxJoin
+                pillFillPath.moveTo(joinX, topY)
+                pillFillPath.lineTo(pillEndCx, topY)
+                pillFillPath.arcTo(
+                    rect = androidx.compose.ui.geometry.Rect(
+                        left = pillEndCx - trackR,
+                        top = topY,
+                        right = pillEndCx + trackR,
+                        bottom = botY
+                    ),
+                    startAngleDegrees = -90f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false
+                )
+                pillFillPath.lineTo(capCx, botY)
+                pillFillPath.lineTo(capCx, topY)
+                pillFillPath.close()
+
+                pillStrokePath.moveTo(joinX, topY)
+                pillStrokePath.lineTo(pillEndCx, topY)
+                pillStrokePath.arcTo(
+                    rect = androidx.compose.ui.geometry.Rect(
+                        left = pillEndCx - trackR,
+                        top = topY,
+                        right = pillEndCx + trackR,
+                        bottom = botY
+                    ),
+                    startAngleDegrees = -90f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false
+                )
+                pillStrokePath.lineTo(joinX, botY)
+            }
+
+            drawPath(path = pillFillPath, color = trackFill)
+            drawPath(
+                path = pillStrokePath,
+                brush = trackBrush,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+
+            // Subtle ambient gold whisper around the circular cap
+            if (enabled) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            FmColors.GoldLight.copy(alpha = if (pressed) 0.14f else 0.065f),
+                            Color.Transparent
+                        ),
+                        center = Offset(capCx, cy),
+                        radius = capR + 4.dp.toPx()
+                    ),
+                    center = Offset(capCx, cy),
+                    radius = capR + 4.dp.toPx()
+                )
+            }
+
+            // Flush circular arrow cap fill
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(capTopFill, capBotFill),
+                    startY = cy - capR,
+                    endY = cy + capR
+                ),
+                center = Offset(capCx, cy),
+                radius = capR
+            )
+
+            // Flush circular arrow cap crisp gold rim
+            val capBorderBrush = if (!enabled) {
+                Brush.linearGradient(listOf(disabledColor, disabledColor))
+            } else {
+                Brush.linearGradient(
+                    colors = listOf(capHighlight, capMid, capShadow),
+                    start = Offset(capCx - capR * 0.5f, cy - capR),
+                    end = Offset(capCx + capR * 0.5f, cy + capR)
+                )
+            }
+            drawCircle(
+                brush = capBorderBrush,
+                center = Offset(capCx, cy),
+                radius = capR,
+                style = Stroke(width = strokePx)
+            )
+        }
+
+        // Start-aligned delicate label
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 22.dp, end = 64.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    strokeWidth = 1.5.dp,
+                    color = FmColors.GoldPrimary
+                )
+                Spacer(Modifier.width(FmSpacing.Sm))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 0.2.sp
+                ),
+                color = if (enabled) FmColors.TextPrimary.copy(alpha = 0.90f) else FmColors.TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        // Centered shiny metallic gold paper plane icon with animated particles inside the circular cap
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(52.dp)
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            FmShinyGoldSendPlane(
+                iconSize = 21.dp,
+                containerSize = 52.dp,
+                enabled = enabled,
+                pressed = pressed,
+                mirrorForRtl = isRtl
+            )
+        }
+    }
+}
+
+/**
+ * Editable version of the reference bottom send pill rectangle:
+ * - Same exact 46dp matte obsidian capsule with thin 1dp gold-tinted gradient outline
+ * - Same exact 52dp flush circular cap with the animated shiny gold paper plane icon
+ * - Tapping anywhere on the capsule focuses the BasicTextField and opens the keyboard
+ * - Smoothly expands up to 4 lines if the user writes a longer message while keeping the cap anchored bottom-end
+ * - Fully mirrored for Arabic RTL layouts
+ */
+@Composable
+fun FmPillInputBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    onSendClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    inputTestTag: String? = null,
+    sendTestTag: String? = null,
+    onEmptyCapToggle: ((showMic: Boolean) -> Unit)? = null,
+    voicePhase: VoiceCapturePhase = VoiceCapturePhase.IDLE,
+    voiceElapsedMs: Long = 0L,
+    voiceAmplitudes: List<Float> = emptyList(),
+    onVoiceHoldStart: () -> Boolean = { false },
+    onVoiceLock: () -> Unit = {},
+    onVoiceCancel: () -> Unit = {},
+    onVoiceReleaseFinish: () -> Unit = {},
+    onVoiceSendClick: () -> Unit = {},
+    onVoiceDeleteClick: () -> Unit = {},
+    onVoiceTogglePauseClick: () -> Unit = {}
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
+    val strings = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+    var showMicWhenEmpty by rememberSaveable { mutableStateOf(false) }
+
+    // Continuous finger tracking offsets (kept outside hit box so touch coords never jitter)
+    var capPressed by remember { mutableStateOf(false) }
+    var rawDragX by remember { mutableFloatStateOf(0f) }
+    var rawDragY by remember { mutableFloatStateOf(0f) }
+
+    // Track brief locked confirmation snap so user sees the padlock close when cap lifts into it
+    var justLockedSnap by remember { mutableStateOf(false) }
+    LaunchedEffect(voicePhase) {
+        if (voicePhase == VoiceCapturePhase.LOCKED) {
+            justLockedSnap = true
+            delay(420L)
+            justLockedSnap = false
+        } else {
+            justLockedSnap = false
+        }
+    }
+
+    val lockThresholdPx = with(density) { 82.dp.toPx() }
+    val cancelThresholdPx = with(density) { 104.dp.toPx() }
+    val maxLiftPx = with(density) { 82.dp.toPx() }
+
+    val hasText = value.isNotBlank()
+    val isRecordingAny = voicePhase != VoiceCapturePhase.IDLE
+    val isRecordingLockedOrPaused = voicePhase == VoiceCapturePhase.LOCKED || voicePhase == VoiceCapturePhase.PAUSED
+    // Show gold paper plane when user has text OR when recording is locked/paused (acts as Send)
+    val showingMic = !hasText && !isRecordingLockedOrPaused && (showMicWhenEmpty || voicePhase == VoiceCapturePhase.HOLDING)
+
+    val lockProgress = if (voicePhase == VoiceCapturePhase.HOLDING) {
+        ((-rawDragY) / lockThresholdPx).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val cancelProgress = if (voicePhase == VoiceCapturePhase.HOLDING) {
+        val dirDelta = if (isRtl) rawDragX else -rawDragX
+        (dirDelta / cancelThresholdPx).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    // Pixel-for-pixel direct thumb tracking while dragging upward so the mic visibly rises all the way into the Lock Capsule
+    val cancelAxisBlend = (1f - lockProgress * 2f).coerceIn(0f, 1f)
+    val directDragX = if (voicePhase == VoiceCapturePhase.HOLDING) {
+        val dirClamped = if (isRtl) {
+            rawDragX.coerceIn(0f, with(density) { 48.dp.toPx() })
+        } else {
+            rawDragX.coerceIn(-with(density) { 48.dp.toPx() }, 0f)
+        }
+        dirClamped * 0.45f * cancelAxisBlend
+    } else {
+        0f
+    }
+    val directDragY = if (voicePhase == VoiceCapturePhase.HOLDING) {
+        rawDragY.coerceIn(-maxLiftPx, 0f)
+    } else {
+        0f
+    }
+
+    val settledCapX by animateFloatAsState(
+        targetValue = 0f,
+        animationSpec = FmMotion.pressSpring(),
+        label = "cap_settled_x"
+    )
+    val settledCapY by animateFloatAsState(
+        targetValue = if (justLockedSnap) -maxLiftPx * 0.45f else 0f,
+        animationSpec = FmMotion.pressSpring(),
+        label = "cap_settled_y"
+    )
+    val capTranslationX = if (voicePhase == VoiceCapturePhase.HOLDING) directDragX else settledCapX
+    val capTranslationY = if (voicePhase == VoiceCapturePhase.HOLDING) directDragY else settledCapY
+
+    val sendScale by animateFloatAsState(
+        targetValue = when {
+            voicePhase == VoiceCapturePhase.HOLDING -> 1.08f
+            capPressed && !reducedMotion -> 0.92f
+            else -> 1f
+        },
+        animationSpec = FmMotion.pressSpring(),
+        label = "pill_input_send_scale"
+    )
+    val goldAlpha by animateFloatAsState(
+        targetValue = when {
+            capPressed || isRecordingAny -> 1f
+            isFocused || hasText || showingMic -> 0.98f
+            else -> 0.84f
+        },
+        animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
+        label = "pill_input_gold_alpha"
+    )
+
+    // Keep latest state inside persistent pointerInput(Unit) so drag gesture never drops mid-hold
+    val currentHasText by rememberUpdatedState(hasText)
+    val currentShowMic by rememberUpdatedState(showMicWhenEmpty)
+    val currentVoicePhase by rememberUpdatedState(voicePhase)
+    val currentIsRtl by rememberUpdatedState(isRtl)
+    val currentOnSendClick by rememberUpdatedState(onSendClick)
+    val currentOnEmptyToggle by rememberUpdatedState(onEmptyCapToggle)
+    val currentOnVoiceHoldStart by rememberUpdatedState(onVoiceHoldStart)
+    val currentOnVoiceLock by rememberUpdatedState(onVoiceLock)
+    val currentOnVoiceCancel by rememberUpdatedState(onVoiceCancel)
+    val currentOnVoiceReleaseFinish by rememberUpdatedState(onVoiceReleaseFinish)
+    val currentOnVoiceSendClick by rememberUpdatedState(onVoiceSendClick)
+
+    val pillDim = Color(0xFF534733).copy(alpha = 0.68f * goldAlpha + 0.16f)
+    val pillMid = Color(0xFF836C42).copy(alpha = 0.82f * goldAlpha + 0.12f)
+    val pillBright = FmColors.GoldPrimary.copy(alpha = 0.86f * goldAlpha)
+    val capHighlight = FmColors.GoldLight.copy(alpha = 0.95f * goldAlpha)
+    val capMid = FmColors.GoldPrimary.copy(alpha = 0.78f * goldAlpha)
+    val capShadow = Color(0xFF6B5836).copy(alpha = 0.82f * goldAlpha)
+    val trackFill = Color(0xFF0C0B0A).copy(alpha = 0.90f)
+    val capTopFill = Color(0xFF1A1713).copy(alpha = 0.97f)
+    val capBotFill = Color(0xFF0D0C0A).copy(alpha = 0.99f)
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        // Floating WhatsApp-style Lock Capsule positioned with zero layout footprint (layout(0, 0))
+        // so FmPillInputBar ALWAYS stays 52dp tall with zero layout jump when holding starts.
+        // Stationary at 84.dp above bottom (32dp clearance above bar); rising mic cap travels up to 82dp right into it.
+        FmVoiceLockCapsule(
+            visible = voicePhase == VoiceCapturePhase.HOLDING || justLockedSnap,
+            lockProgress = if (justLockedSnap) 1f else lockProgress,
+            locked = justLockedSnap,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(0, 0) {
+                        val endMarginPx = 4.dp.roundToPx()
+                        val bottomAnchorPx = 84.dp.roundToPx()
+                        placeable.placeRelative(
+                            x = -placeable.width - endMarginPx,
+                            y = -bottomAnchorPx - placeable.height
+                        )
+                    }
+                }
+        )
+
+        // Strictly bounded bar container (52dp min height; expands only for multiline text)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .testTag("pill_bar_surface")
+        ) {
+            // Vector background & seamless pill track border
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                val strokePx = 1.dp.toPx()
+                val inset = strokePx / 2f + 0.5.dp.toPx()
+
+                val capR = (52.dp.toPx() / 2f) - inset
+                val cy = h - 26.dp.toPx()
+                val trackTopY = 3.dp.toPx()
+                val trackBotY = h - 3.dp.toPx()
+                val trackCornerR = (46.dp.toPx() / 2f) - (strokePx / 2f)
+
+                val dyJoin = (capR * capR - (trackBotY - cy) * (trackBotY - cy)).coerceAtLeast(0f)
+                val dxJoin = kotlin.math.sqrt(dyJoin)
+
+                val capCx = if (isRtl) inset + capR else w - inset - capR
+                val pillOuterX = if (isRtl) w - inset else inset
+                val pillCornerLeft = if (isRtl) pillOuterX - trackCornerR * 2f else pillOuterX
+                val pillCornerRight = if (isRtl) pillOuterX else pillOuterX + trackCornerR * 2f
+                val joinX = if (isRtl) capCx + dxJoin else capCx - dxJoin
+
+                val trackBrush = if (isRtl) {
+                    Brush.horizontalGradient(0.0f to pillBright, 0.36f to pillMid, 1.0f to pillDim)
+                } else {
+                    Brush.horizontalGradient(0.0f to pillDim, 0.64f to pillMid, 1.0f to pillBright)
+                }
+
+                // During HOLDING, shorten the recording pill cleanly to leave a 12dp breathing gap before the mic circle
+                val isCapLifted = voicePhase == VoiceCapturePhase.HOLDING
+                val detachedGapEnd = 64.dp.toPx()
+                val pillFillPath = Path().apply {
+                    val left = if (isCapLifted) {
+                        if (isRtl) detachedGapEnd else inset
+                    } else if (isRtl) capCx else pillOuterX
+                    val right = if (isCapLifted) {
+                        if (isRtl) w - inset else w - detachedGapEnd
+                    } else if (isRtl) pillOuterX else capCx
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            left = left,
+                            top = trackTopY,
+                            right = right,
+                            bottom = trackBotY,
+                            topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(if (isCapLifted || !isRtl) trackCornerR else 0f),
+                            bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(if (isCapLifted || !isRtl) trackCornerR else 0f),
+                            topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(if (isCapLifted || isRtl) trackCornerR else 0f),
+                            bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(if (isCapLifted || isRtl) trackCornerR else 0f)
+                        )
+                    )
+                }
+                drawPath(path = pillFillPath, color = trackFill)
+
+                val pillStrokePath = Path().apply {
+                    if (isCapLifted) {
+                        addRoundRect(
+                            androidx.compose.ui.geometry.RoundRect(
+                                left = if (isRtl) detachedGapEnd else inset,
+                                top = trackTopY,
+                                right = if (isRtl) w - inset else w - detachedGapEnd,
+                                bottom = trackBotY,
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackCornerR)
+                            )
+                        )
+                    } else if (!isRtl) {
+                    val topMeetX = if (h <= 53.dp.toPx()) joinX else capCx
+                    moveTo(topMeetX, trackTopY)
+                    lineTo(pillCornerLeft + trackCornerR, trackTopY)
+                    arcTo(
+                        rect = androidx.compose.ui.geometry.Rect(pillCornerLeft, trackTopY, pillCornerRight, trackTopY + trackCornerR * 2f),
+                        startAngleDegrees = -90f,
+                        sweepAngleDegrees = -90f,
+                        forceMoveTo = false
+                    )
+                    lineTo(pillCornerLeft, trackBotY - trackCornerR)
+                    arcTo(
+                        rect = androidx.compose.ui.geometry.Rect(pillCornerLeft, trackBotY - trackCornerR * 2f, pillCornerRight, trackBotY),
+                        startAngleDegrees = 180f,
+                        sweepAngleDegrees = -90f,
+                        forceMoveTo = false
+                    )
+                    lineTo(joinX, trackBotY)
+                } else {
+                    val topMeetX = if (h <= 53.dp.toPx()) joinX else capCx
+                    moveTo(topMeetX, trackTopY)
+                    lineTo(pillCornerRight - trackCornerR, trackTopY)
+                    arcTo(
+                        rect = androidx.compose.ui.geometry.Rect(pillCornerLeft, trackTopY, pillCornerRight, trackTopY + trackCornerR * 2f),
+                        startAngleDegrees = -90f,
+                        sweepAngleDegrees = 90f,
+                        forceMoveTo = false
+                    )
+                    lineTo(pillCornerRight, trackBotY - trackCornerR)
+                    arcTo(
+                        rect = androidx.compose.ui.geometry.Rect(pillCornerLeft, trackBotY - trackCornerR * 2f, pillCornerRight, trackBotY),
+                        startAngleDegrees = 0f,
+                        sweepAngleDegrees = 90f,
+                        forceMoveTo = false
+                    )
+                    lineTo(joinX, trackBotY)
+                }
+            }
+            drawPath(
+                path = pillStrokePath,
+                brush = trackBrush,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+
+        // Track interior: smoothly switches between editable text field and live voice recording bar
+        if (isRecordingAny) {
+            FmVoiceRecordTrackContent(
+                phase = voicePhase,
+                elapsedMs = voiceElapsedMs,
+                amplitudes = voiceAmplitudes,
+                cancelProgress = cancelProgress,
+                isRtl = isRtl,
+                onDeleteClick = onVoiceDeleteClick,
+                onTogglePauseClick = onVoiceTogglePauseClick,
+                modifier = Modifier.align(Alignment.BottomStart)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(end = 60.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { focusRequester.requestFocus() }
+                    )
+                    .padding(start = 22.dp, end = 4.dp, top = 15.dp, bottom = 15.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    textStyle = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.15.sp,
+                        color = FmColors.TextPrimary.copy(alpha = 0.94f)
+                    ),
+                    cursorBrush = SolidColor(FmColors.GoldPrimary),
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (hasText) {
+                                showMicWhenEmpty = false
+                                onSendClick()
+                            }
+                        }
+                    ),
+                    decorationBox = { innerTextField ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    text = placeholder,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        letterSpacing = 0.2.sp
+                                    ),
+                                    color = FmColors.TextPrimary.copy(alpha = 0.55f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { isFocused = it.isFocused }
+                        .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier)
+                )
+            }
+        }
+
+        // Fixed persistent 52dp touch receiver — never translates so pointer coordinates stay rock-solid
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(52.dp)
+                .pointerInput(Unit) {
+                    val touchSlopPx = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        val downTimeMs = down.uptimeMillis
+                        var lastUpTimeMs = downTimeMs
+                        var totalMovePx = 0f
+
+                        capPressed = true
+                        rawDragX = 0f
+                        rawDragY = 0f
+
+                        var startedHold = false
+                        var attemptedHold = false
+                        var lockedInGesture = false
+                        var cancelledInGesture = false
+                        var streamCanceled = false
+
+                        val canHoldMic = !currentHasText &&
+                            currentShowMic &&
+                            currentVoicePhase == VoiceCapturePhase.IDLE
+
+                        val holdJob = if (canHoldMic) {
+                            scope.launch {
+                                delay(120L)
+                                if (!startedHold && !attemptedHold && !lockedInGesture && !cancelledInGesture) {
+                                    attemptedHold = true
+                                    focusManager.clearFocus()
+                                    val ok = currentOnVoiceHoldStart()
+                                    if (ok) {
+                                        startedHold = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                }
+                            }
+                        } else {
+                            null
+                        }
+
+                        var pointerDown = true
+                        while (pointerDown) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                streamCanceled = true
+                                pointerDown = false
+                                break
+                            }
+                            if (!change.pressed) {
+                                lastUpTimeMs = change.uptimeMillis
+                                change.consume()
+                                pointerDown = false
+                                break
+                            }
+                            val delta = change.positionChange()
+                            rawDragX += delta.x
+                            rawDragY += delta.y
+                            totalMovePx += kotlin.math.hypot(delta.x, delta.y)
+                            change.consume()
+
+                            // Instant hold trigger on quick upward swipe so fast slide-to-lock feels effortless
+                            if (canHoldMic && !startedHold && !attemptedHold && !lockedInGesture && !cancelledInGesture && rawDragY < -14f) {
+                                holdJob?.cancel()
+                                attemptedHold = true
+                                focusManager.clearFocus()
+                                val ok = currentOnVoiceHoldStart()
+                                if (ok) {
+                                    startedHold = true
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                            }
+
+                            if (startedHold && !lockedInGesture && !cancelledInGesture) {
+                                if (-rawDragY >= lockThresholdPx) {
+                                    lockedInGesture = true
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    currentOnVoiceLock()
+                                } else {
+                                    val cancelDist = if (currentIsRtl) rawDragX else -rawDragX
+                                    if (cancelDist >= cancelThresholdPx) {
+                                        cancelledInGesture = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnVoiceCancel()
+                                    }
+                                }
+                            }
+                        }
+
+                        holdJob?.cancel()
+                        capPressed = false
+                        rawDragX = 0f
+                        rawDragY = 0f
+
+                        if (startedHold) {
+                            if (!lockedInGesture && !cancelledInGesture) {
+                                currentOnVoiceReleaseFinish()
+                            }
+                        } else if (!attemptedHold && !streamCanceled) {
+                            val pressDurationMs = lastUpTimeMs - downTimeMs
+                            val isCleanShortTap = pressDurationMs < 260L && totalMovePx < touchSlopPx.coerceAtLeast(18f)
+                            if (isCleanShortTap) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                when {
+                                    currentVoicePhase == VoiceCapturePhase.LOCKED ||
+                                        currentVoicePhase == VoiceCapturePhase.PAUSED -> {
+                                        showMicWhenEmpty = false
+                                        currentOnVoiceSendClick()
+                                    }
+                                    currentHasText -> {
+                                        showMicWhenEmpty = false
+                                        currentOnSendClick()
+                                    }
+                                    else -> {
+                                        val nextMic = !currentShowMic
+                                        showMicWhenEmpty = nextMic
+                                        // Always dismiss keyboard when entering mic mode so tapping never opens typing
+                                        if (nextMic) focusManager.clearFocus()
+                                        currentOnEmptyToggle?.invoke(nextMic)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .then(if (sendTestTag != null) Modifier.testTag(sendTestTag) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            // Visual translated circular gold cap following the thumb 1:1 upward into the Lock capsule
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .graphicsLayer {
+                        translationX = capTranslationX
+                        translationY = capTranslationY
+                        scaleX = sendScale
+                        scaleY = sendScale
+                    }
+                    .testTag("gold_cap_visual"),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(52.dp)) {
+                    val strokePx = 1.dp.toPx()
+                    val inset = strokePx / 2f + 0.5.dp.toPx()
+                    val capR = (52.dp.toPx() / 2f) - inset
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+
+                    // Flush circular cap body
+                    drawCircle(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(capTopFill, capBotFill),
+                            startY = cy - capR,
+                            endY = cy + capR
+                        ),
+                        center = Offset(cx, cy),
+                        radius = capR
+                    )
+
+                    // Flush circular cap gold rim
+                    drawCircle(
+                        brush = Brush.linearGradient(
+                            colors = listOf(capHighlight, capMid, capShadow),
+                            start = Offset(cx - capR * 0.5f, cy - capR),
+                            end = Offset(cx + capR * 0.5f, cy + capR)
+                        ),
+                        center = Offset(cx, cy),
+                        radius = capR,
+                        style = Stroke(width = strokePx)
+                    )
+                }
+
+                FmShinyGoldSendCapIcon(
+                    showMic = showingMic,
+                    containerSize = 52.dp,
+                    enabled = true,
+                    pressed = capPressed || hasText || showingMic || isRecordingAny,
+                    mirrorForRtl = isRtl,
+                    contentDescription = if (showingMic) strings.recordVoice else strings.newMessage
+                )
+            }
+        }
+        } // end strictly bounded 52dp pill_bar_surface Box
+    }
+}
+
+private data class PlaneParticle(
+    val baseX: Float,
+    val baseY: Float,
+    val driftX: Float,
+    val driftY: Float,
+    val radiusDp: Float,
+    val phaseOffset: Float,
+    val isSparkle: Boolean
+)
+
+/**
+ * Renders the user's attached paper plane send icon (R.drawable.ic_send_plane) masked with a
+ * rich, sweeping metallic gold shimmer gradient, soft warm ambient glow, and tiny animated
+ * drifting/twinkling gold particles strictly confined to the circular badge.
+ */
+@Composable
+fun FmShinyGoldSendPlane(
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 21.dp,
+    containerSize: Dp = 52.dp,
+    enabled: Boolean = true,
+    pressed: Boolean = false,
+    mirrorForRtl: Boolean = false
+) {
+    FmShinyGoldSendCapIcon(
+        showMic = false,
+        modifier = modifier,
+        planeIconSize = iconSize,
+        containerSize = containerSize,
+        enabled = enabled,
+        pressed = pressed,
+        mirrorForRtl = mirrorForRtl,
+        contentDescription = null
+    )
+}
+
+/**
+ * Shared shiny liquid metallic gold badge icon container powering both the paper-plane send icon
+ * and the empty-state microphone icon with identical warm halo, animated drifting/twinkling gold
+ * micro-particles, and sweeping specular liquid gold gradient mask.
+ */
+@Composable
+fun FmShinyGoldSendCapIcon(
+    showMic: Boolean,
+    modifier: Modifier = Modifier,
+    planeIconSize: Dp = 21.dp,
+    micIconSize: Dp = 23.dp,
+    containerSize: Dp = 52.dp,
+    enabled: Boolean = true,
+    pressed: Boolean = false,
+    mirrorForRtl: Boolean = false,
+    contentDescription: String? = null
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val particles = remember {
+        listOf(
+            // Trailing stardust drifting gently around the badge icon
+            PlaneParticle(0.24f, 0.72f, -0.08f, 0.12f, 1.35f, 0.00f, true),
+            PlaneParticle(0.32f, 0.64f, -0.10f, 0.09f, 1.00f, 0.18f, false),
+            PlaneParticle(0.19f, 0.56f, -0.07f, 0.08f, 0.90f, 0.37f, false),
+            PlaneParticle(0.40f, 0.78f, -0.09f, 0.10f, 1.05f, 0.52f, false),
+            PlaneParticle(0.28f, 0.44f, -0.06f, -0.06f, 0.85f, 0.67f, false),
+            // Delicate leading highlights shimmering near the upper rim & accents
+            PlaneParticle(0.76f, 0.24f, 0.07f, -0.08f, 1.45f, 0.28f, true),
+            PlaneParticle(0.68f, 0.34f, 0.05f, -0.07f, 0.90f, 0.81f, false),
+            PlaneParticle(0.78f, 0.56f, 0.06f, -0.06f, 0.95f, 0.44f, false),
+            PlaneParticle(0.56f, 0.18f, 0.04f, -0.07f, 0.80f, 0.12f, false),
+            PlaneParticle(0.60f, 0.78f, -0.05f, 0.08f, 0.85f, 0.92f, false)
+        )
+    }
+
+    val goldSweepColors = remember {
+        listOf(
+            Color(0xFF9C762F),
+            Color(0xFFD9B262),
+            Color(0xFFFFF1C2), // specular liquid gold sheen
+            Color(0xFFE7C574),
+            Color(0xFF9A732E)
+        )
+    }
+    val disabledColors = remember { listOf(FmColors.TextMuted, FmColors.TextMuted) }
+
+    val transition = if (!reducedMotion && enabled) {
+        rememberInfiniteTransition(label = "gold_cap_fx")
+    } else {
+        null
+    }
+    val sweepState = transition?.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "gold_cap_sweep"
+    )
+    val driftState = transition?.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "gold_cap_particles"
+    )
+
+    Box(
+        modifier = modifier.size(containerSize),
+        contentAlignment = Alignment.Center
+    ) {
+        // Animated drifting/twinkling gold micro-particles inside the cap
+        // Reads driftState exclusively in DrawScope so composition NEVER reruns per frame
+        if (enabled) {
+            Canvas(modifier = Modifier.size(containerSize)) {
+                val particlePhase = driftState?.value ?: 0.25f
+                val w = size.width
+                val h = size.height
+
+                val sparkleBase = Color(0xFFFFF3CC)
+                val dustBase = Color(0xFFF3D487)
+                val strokePx = 0.9.dp.toPx()
+
+                for (i in particles.indices) {
+                    val p = particles[i]
+                    val life = (particlePhase + p.phaseOffset) % 1f
+                    val lifeWave = sin(life * PI).toFloat().coerceIn(0f, 1f)
+                    val alpha = lifeWave * (if (p.isSparkle) 0.92f else 0.72f)
+                    val pxNorm = if (mirrorForRtl && !showMic) 1f - (p.baseX + p.driftX * life) else (p.baseX + p.driftX * life)
+                    val pyNorm = p.baseY + p.driftY * life
+                    val center = Offset(pxNorm * w, pyNorm * h)
+                    val rPx = p.radiusDp.dp.toPx() * (0.65f + 0.45f * lifeWave)
+
+                    if (p.isSparkle) {
+                        val arm = rPx * 2.1f
+                        val sparkleColor = sparkleBase.copy(alpha = alpha)
+                        drawLine(sparkleColor, Offset(center.x - arm, center.y), Offset(center.x + arm, center.y), strokeWidth = strokePx, cap = StrokeCap.Round)
+                        drawLine(sparkleColor, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), strokeWidth = strokePx, cap = StrokeCap.Round)
+                        drawCircle(Color.White.copy(alpha = alpha * 0.95f), radius = rPx * 0.55f, center = center)
+                    } else {
+                        drawCircle(
+                            color = dustBase.copy(alpha = alpha),
+                            radius = rPx,
+                            center = center
+                        )
+                    }
+                }
+            }
+        }
+
+        // Smooth morph between the paper plane send silhouette and the bold microphone silhouette,
+        // both masked with the exact same sweeping liquid metallic gold gradient
+        AnimatedContent(
+            targetState = showMic,
+            contentAlignment = Alignment.Center,
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    (fadeIn(tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant)) +
+                        scaleIn(initialScale = 0.68f, animationSpec = tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant))) togetherWith
+                        (fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)) +
+                            scaleOut(targetScale = 0.68f, animationSpec = tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
+                }
+            },
+            label = "gold_cap_icon_morph"
+        ) { isMic ->
+            val goldMaskModifier = Modifier
+                .graphicsLayer {
+                    scaleX = if (!isMic && mirrorForRtl) -1f else 1f
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    // Read sweepState exclusively in DrawScope so AnimatedContent never recomposes per frame
+                    val shimmerProgress = sweepState?.value ?: 0.5f
+                    val brush = if (!enabled) {
+                        Brush.linearGradient(disabledColors)
+                    } else {
+                        val sw = size.width
+                        val sh = size.height
+                        val offset = shimmerProgress * (sw + sh)
+                        Brush.linearGradient(
+                            colors = goldSweepColors,
+                            start = Offset(offset - sw * 0.95f, sh - offset * 0.55f),
+                            end = Offset(offset + sw * 0.25f, -sh * 0.25f + offset * 0.2f)
+                        )
+                    }
+                    drawRect(brush = brush, blendMode = BlendMode.SrcIn)
+                }
+
+            if (isMic) {
+                Icon(
+                    imageVector = FmIcons.MicFilled,
+                    contentDescription = contentDescription,
+                    tint = Color.Black,
+                    modifier = Modifier
+                        .size(micIconSize)
+                        .testTag("gold_cap_mic_icon")
+                        .then(goldMaskModifier)
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_send_plane),
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(planeIconSize)
+                        .testTag("gold_cap_plane_icon")
+                        .then(goldMaskModifier)
+                )
+            }
+        }
+    }
+}
+
+/** Kept as alias for secondary contexts so all branding feels cohesive. */
 @Composable
 fun FmBrandMark(
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 28.dp,
     tint: Color = FmColors.GoldPrimary
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val stroke = Stroke(width = w * 0.048f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val padX = w * 0.22f
-        val padY = h * 0.14f
-
-        // Top & bottom cap lines
-        drawLine(tint, Offset(padX, padY), Offset(w - padX, padY), strokeWidth = stroke.width, cap = StrokeCap.Round)
-        drawLine(tint, Offset(padX, h - padY), Offset(w - padX, h - padY), strokeWidth = stroke.width, cap = StrokeCap.Round)
-
-        // Hourglass silhouette
-        val path = Path().apply {
-            moveTo(padX + w * 0.04f, padY)
-            cubicTo(padX + w * 0.04f, h * 0.36f, w * 0.48f, h * 0.46f, w * 0.5f, h * 0.5f)
-            cubicTo(w * 0.52f, h * 0.54f, w - padX - w * 0.04f, h * 0.64f, w - padX - w * 0.04f, h - padY)
-        }
-        val pathMirror = Path().apply {
-            moveTo(w - padX - w * 0.04f, padY)
-            cubicTo(w - padX - w * 0.04f, h * 0.36f, w * 0.52f, h * 0.46f, w * 0.5f, h * 0.5f)
-            cubicTo(w * 0.48f, h * 0.54f, padX + w * 0.04f, h * 0.64f, padX + w * 0.04f, h - padY)
-        }
-        drawPath(path, tint, style = stroke)
-        drawPath(pathMirror, tint, style = stroke)
-
-        // Center gold spark
-        drawCircle(FmColors.GoldLight, radius = w * 0.045f, center = Offset(w * 0.5f, h * 0.5f))
-        // Subtle settled sand dot
-        drawCircle(tint.copy(alpha = 0.7f), radius = w * 0.025f, center = Offset(w * 0.5f, h * 0.76f))
-    }
+    FmSunburstIcon(modifier = modifier, size = size, tint = tint, softGlow = false)
 }
 
 @Composable
@@ -123,46 +1353,57 @@ fun FmPrimaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reducedMotion && enabled && !loading) 0.98f else 1f,
+        targetValue = if (pressed && !reducedMotion && enabled && !loading) 0.985f else 1f,
         animationSpec = FmMotion.pressSpring(),
         label = "btn_scale"
     )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> FmColors.Divider
+            pressed -> FmColors.GoldLight
+            else -> FmColors.GoldBorder
+        },
+        animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
+        label = "btn_border"
+    )
 
-    Button(
+    OutlinedButton(
         onClick = { if (!loading) onClick() },
         enabled = enabled && !loading,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(FmRadius.Button),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = FmColors.GoldPrimary,
-            contentColor = FmColors.OnGold,
-            disabledContainerColor = FmColors.SurfaceMuted,
+        shape = RoundedCornerShape(FmRadius.Pill),
+        border = BorderStroke(1.dp, borderColor),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (enabled) FmColors.GoldContainer else Color.Transparent,
+            contentColor = FmColors.TextPrimary,
+            disabledContainerColor = Color.Transparent,
             disabledContentColor = FmColors.TextMuted
         ),
         contentPadding = PaddingValues(horizontal = FmSpacing.Lg, vertical = FmSpacing.Sm),
         modifier = modifier
             .scale(scale)
-            .heightIn(min = 52.dp)
+            .heightIn(min = 50.dp)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
     ) {
         if (loading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = FmColors.OnGold
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 1.5.dp,
+                color = FmColors.GoldPrimary
             )
             Spacer(Modifier.width(FmSpacing.Xs))
         } else if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                tint = if (enabled) FmColors.GoldPrimary else FmColors.TextMuted,
+                modifier = Modifier.size(17.dp)
             )
             Spacer(Modifier.width(FmSpacing.Xs))
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -183,14 +1424,14 @@ fun FmSecondaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reducedMotion && enabled) 0.98f else 1f,
+        targetValue = if (pressed && !reducedMotion && enabled) 0.985f else 1f,
         animationSpec = FmMotion.pressSpring(),
         label = "sec_btn_scale"
     )
     val borderColor by animateColorAsState(
         targetValue = when {
             !enabled -> FmColors.Divider
-            goldOutline -> FmColors.GoldBorder
+            goldOutline -> Color(0xFF6B5D42)
             pressed -> FmColors.GoldMuted
             else -> FmColors.Divider
         },
@@ -202,12 +1443,12 @@ fun FmSecondaryButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(FmRadius.Button),
+        shape = RoundedCornerShape(FmRadius.Pill),
         border = BorderStroke(1.dp, borderColor),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = FmColors.SurfacePrimary,
+            containerColor = Color.Transparent,
             contentColor = if (goldOutline) FmColors.GoldLight else FmColors.TextPrimary,
-            disabledContainerColor = FmColors.BackgroundSecondary,
+            disabledContainerColor = Color.Transparent,
             disabledContentColor = FmColors.TextMuted
         ),
         contentPadding = PaddingValues(horizontal = FmSpacing.Md, vertical = FmSpacing.Sm),
@@ -221,7 +1462,7 @@ fun FmSecondaryButton(
                 imageVector = leadingIcon,
                 contentDescription = null,
                 tint = if (goldOutline) FmColors.GoldPrimary else FmColors.TextSecondary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
             Spacer(Modifier.width(FmSpacing.Xs))
         }
@@ -254,12 +1495,14 @@ fun FmTextField(
     testTag: String? = null
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (errorText != null) FmColors.Error else FmColors.TextSecondary,
-            modifier = Modifier.padding(bottom = 6.dp)
-        )
+        if (label.isNotEmpty()) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (errorText != null) FmColors.Error else FmColors.TextSecondary,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -284,7 +1527,7 @@ fun FmTextField(
                     Icon(
                         imageVector = it,
                         contentDescription = null,
-                        tint = FmColors.TextSecondary,
+                        tint = FmColors.TextMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -292,10 +1535,10 @@ fun FmTextField(
             trailingIcon = trailingContent,
             shape = RoundedCornerShape(FmRadius.Input),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = FmColors.SurfacePrimary,
-                unfocusedContainerColor = FmColors.SurfacePrimary,
+                focusedContainerColor = Color(0xFF0E0D0B),
+                unfocusedContainerColor = Color.Transparent,
                 disabledContainerColor = FmColors.BackgroundSecondary,
-                errorContainerColor = FmColors.SurfacePrimary,
+                errorContainerColor = Color.Transparent,
                 focusedBorderColor = FmColors.GoldBorder,
                 unfocusedBorderColor = FmColors.Divider,
                 errorBorderColor = FmColors.Error,
@@ -327,7 +1570,7 @@ fun FmCard(
     contentPadding: PaddingValues = PaddingValues(FmSpacing.Md),
     content: @Composable () -> Unit
 ) {
-    val bg = if (elevated) FmColors.SurfaceElevated else FmColors.SurfacePrimary
+    val bg = if (elevated) FmColors.SurfacePrimary else FmColors.BackgroundSecondary
     val border = BorderStroke(1.dp, if (goldBorder) FmColors.GoldBorder else FmColors.Divider)
     val shape = RoundedCornerShape(FmRadius.Card)
 
@@ -363,17 +1606,16 @@ fun FmStatusPill(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
-    val (label, textColor, bgColor, borderColor) = when (status) {
-        DeliveryStatus.UPCOMING -> Quad(strings.statusUpcoming, FmColors.GoldLight, FmColors.GoldContainer, FmColors.GoldBorder.copy(alpha = 0.5f))
-        DeliveryStatus.DELIVERED -> Quad(strings.statusDelivered, FmColors.Success, FmColors.SuccessContainer, FmColors.Success.copy(alpha = 0.35f))
-        DeliveryStatus.DRAFT -> Quad(strings.statusDraft, FmColors.TextSecondary, FmColors.SurfaceMuted, FmColors.Divider)
+    val (label, textColor, borderColor) = when (status) {
+        DeliveryStatus.UPCOMING -> Triple(strings.statusUpcoming, FmColors.GoldPrimary, FmColors.GoldBorder.copy(alpha = 0.6f))
+        DeliveryStatus.DELIVERED -> Triple(strings.statusDelivered, FmColors.Success, FmColors.Success.copy(alpha = 0.4f))
+        DeliveryStatus.DRAFT -> Triple(strings.statusDraft, FmColors.TextSecondary, FmColors.Divider)
     }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(FmRadius.Pill))
-            .background(bgColor)
             .border(1.dp, borderColor, RoundedCornerShape(FmRadius.Pill))
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 9.dp, vertical = 3.dp)
     ) {
         Text(
             text = label,
@@ -383,8 +1625,6 @@ fun FmStatusPill(
         )
     }
 }
-
-private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 @Composable
 fun FmTopBar(
@@ -410,7 +1650,7 @@ fun FmTopBar(
                     imageVector = FmIcons.Back,
                     contentDescription = strings.back,
                     tint = FmColors.TextPrimary,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         } else {
@@ -460,9 +1700,8 @@ fun FmEmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(FmColors.SurfacePrimary)
                 .border(1.dp, FmColors.Divider, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -470,7 +1709,7 @@ fun FmEmptyState(
                 imageVector = icon,
                 contentDescription = null,
                 tint = FmColors.GoldMuted,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         Spacer(Modifier.height(FmSpacing.Md))
@@ -489,9 +1728,10 @@ fun FmEmptyState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(FmSpacing.Lg))
-            FmPrimaryButton(
+            FmPillArrowButton(
                 text = actionLabel,
                 onClick = onAction,
+                modifier = Modifier.fillMaxWidth(0.84f),
                 testTag = "empty_state_action"
             )
         }
@@ -542,7 +1782,7 @@ fun FmConfirmDialog(
             ) {
                 Text(
                     text = confirmText,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                     color = if (destructive) FmColors.Error else FmColors.GoldPrimary
                 )
             }
@@ -583,8 +1823,6 @@ fun FmNoticeBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(FmRadius.Input))
-            .background(FmColors.BackgroundSecondary)
             .border(1.dp, FmColors.Divider, RoundedCornerShape(FmRadius.Input))
             .padding(horizontal = FmSpacing.Sm, vertical = FmSpacing.Sm),
         verticalAlignment = Alignment.CenterVertically
@@ -593,7 +1831,7 @@ fun FmNoticeBanner(
             imageVector = icon,
             contentDescription = null,
             tint = accentColor,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(15.dp)
         )
         Spacer(Modifier.width(FmSpacing.Xs))
         Text(
@@ -612,11 +1850,6 @@ fun FmFilterChip(
     modifier: Modifier = Modifier,
     testTag: String? = null
 ) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) FmColors.GoldContainer else FmColors.SurfacePrimary,
-        animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
-        label = "chip_bg"
-    )
     val border by animateColorAsState(
         targetValue = if (selected) FmColors.GoldBorder else FmColors.Divider,
         animationSpec = FmMotion.smoothTween(FmMotion.FastMs),
@@ -633,15 +1866,14 @@ fun FmFilterChip(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(FmRadius.Pill))
-                .background(bg)
                 .border(1.dp, border, RoundedCornerShape(FmRadius.Pill))
-                .padding(horizontal = FmSpacing.Md, vertical = 8.dp),
+                .padding(horizontal = FmSpacing.Md, vertical = 7.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) FmColors.GoldLight else FmColors.TextSecondary,
+                color = if (selected) FmColors.GoldPrimary else FmColors.TextSecondary,
                 maxLines = 1
             )
         }

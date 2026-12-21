@@ -78,7 +78,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
-            delay(1150) // brief refined logo presence
+            delay(650) // brief refined wordmark entrance
             val prefs = dataStore.loadPreferences()
             val active = dataStore.getActiveAccount()
             val startRoute = when {

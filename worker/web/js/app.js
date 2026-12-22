@@ -44,7 +44,7 @@ const say = (error) => ERRORS[error && error.code] || ERRORS[(error && error.mes
 /* ── views ─────────────────────────────────────────────────────────── */
 
 function show(view) {
-  for (const id of ["view-auth", "view-signup", "view-unlock", "view-vault"]) $(id).hidden = id !== view;
+  for (const id of ["view-auth", "view-signup", "view-unlock", "view-vault", "view-settings"]) $(id).hidden = id !== view;
   window.scrollTo(0, 0);
 }
 
@@ -369,6 +369,12 @@ function bindVault() {
     if (button) button.addEventListener("click", openCompose);
   }
   $("fab").addEventListener("click", openCompose);
+  $("rail-settings").addEventListener("click", openSettings);
+  $("settings-back").addEventListener("click", () => {
+    show("view-vault");
+    render();
+  });
+  $("settings-signout").addEventListener("click", () => $("signout").click());
   $("signout").addEventListener("click", () => {
     confirmDialog({
       title: "Sign out?",
@@ -381,6 +387,19 @@ function bindVault() {
       },
     });
   });
+}
+
+function openSettings() {
+  const user = state.user || {};
+  $("settings-initial").textContent = String(user.displayName || user.username || "F").trim().charAt(0).toUpperCase();
+  $("settings-name").textContent = user.displayName || user.username || "—";
+  $("settings-username").textContent = user.username ? `@${user.username}` : "—";
+  const sealed = state.letters.filter(isUpcoming).length;
+  const opened = state.letters.length - sealed;
+  $("settings-count").textContent = state.letters.length
+    ? `${sealed} sealed, ${opened} opened`
+    : "Nothing sealed yet";
+  show("view-settings");
 }
 
 async function loadLetters() {
@@ -430,14 +449,9 @@ function render() {
   const upcoming = state.letters.filter(isUpcoming).sort((a, b) => a.deliveryAt - b.deliveryAt);
   const delivered = state.letters.filter((m) => !isUpcoming(m)).sort((a, b) => b.deliveryAt - a.deliveryAt);
 
-  $("vault-sub").textContent =
-    upcoming.length === 0
-      ? delivered.length
-        ? "Nothing sealed. Everything that arrived rests below."
-        : "No sealed capsules yet"
-      : upcoming.length === 1
-        ? "1 capsule awaiting its moment"
-        : `${upcoming.length} capsules awaiting their moment`;
+  const sub = upcoming.length ? `${upcoming.length} sealed` : delivered.length ? `${delivered.length} opened` : "";
+  $("vault-sub").textContent = sub;
+  $("vault-sub").hidden = !sub;
 
   renderFilters(upcoming.length, delivered.length);
 
@@ -458,7 +472,7 @@ function render() {
     ? `${upcoming.length} sealed · ${delivered.length} opened`
     : delivered.length
       ? `${delivered.length} opened`
-      : "Nothing sealed yet";
+      : "";
 }
 
 function renderFilters(upcomingCount, deliveredCount) {

@@ -35,18 +35,10 @@
       <div class="auth__brand">
         <svg class="mark mark--lg" aria-hidden="true"><use href="#sunburst"/></svg>
         <h1 class="wordmark"><span>Futur</span><em>ity</em></h1>
-        <p class="auth__tagline">Write it. Feel it.<br>Let it go.</p>
-        <p class="auth__sub">Sealed now. Opened in time.</p>
-        <ul class="auth__notes">
-          <li>Invitation only</li>
-          <li>Sealed on your device</li>
-          <li>No reset, no recovery</li>
-        </ul>
       </div>
       <div class="auth__panel">
         <form id="form-login" class="form" novalidate>
           <h2 class="form__title">Welcome back</h2>
-          <p class="form__sub">Your letters are still sealed. Open the vault to read what has arrived.</p>
           <label class="field">
             <span class="field__label">Username</span>
             <input id="login-username" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
@@ -134,6 +126,42 @@
   </section>
 
   <!-- ── the vault ──────────────────────────────────────────────────── -->
+  <section id="view-settings" class="view" hidden>
+    <div class="settings">
+      <header class="settings__bar">
+        <button id="settings-back" class="signup__back" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
+          <span>Vault</span>
+        </button>
+        <svg class="mark" aria-hidden="true"><use href="#sunburst"/></svg>
+      </header>
+
+      <h1 class="settings__title">Settings</h1>
+
+      <div class="settings__group">
+        <div class="settings__row">
+          <div class="avatar" id="settings-initial">F</div>
+          <div class="rail__who">
+            <span id="settings-name">—</span>
+            <span class="rail__handle" id="settings-username">@—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings__group">
+        <h2 class="settings__label">Your key</h2>
+        <p class="settings__body">Your password is the only key. Nobody, not even the server, can open your letters without it. No reset, no recovery.</p>
+      </div>
+
+      <div class="settings__group">
+        <h2 class="settings__label">Letters</h2>
+        <p class="settings__body" id="settings-count">—</p>
+      </div>
+
+      <button id="settings-signout" class="btn btn--block" type="button">Sign out</button>
+    </div>
+  </section>
+
   <section id="view-vault" class="view" hidden>
     <div class="app">
       <aside class="rail">
@@ -141,7 +169,6 @@
           <svg class="mark" aria-hidden="true"><use href="#sunburst"/></svg>
           <span class="wordmark wordmark--sm"><span>Futur</span><em>ity</em></span>
         </div>
-        <button id="rail-new" class="btn btn--primary btn--block rail__new" type="button">Write a letter</button>
         <nav class="filters" id="filters" aria-label="Filter letters"></nav>
         <div class="rail__account">
           <div class="avatar" id="account-initial">F</div>
@@ -149,6 +176,9 @@
             <span id="account-name">—</span>
             <span id="account-username" class="rail__handle">@—</span>
           </div>
+          <button id="rail-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg>
+          </button>
           <button id="signout" class="icon-btn" type="button" aria-label="Sign out" title="Sign out">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg>
           </button>
@@ -166,8 +196,6 @@
         <div class="empty" id="vault-empty" hidden>
           <svg class="mark mark--lg" aria-hidden="true"><use href="#sunburst"/></svg>
           <h2>Your vault is quiet</h2>
-          <p>Write a thought today and seal it with a countdown. It opens when its moment comes.</p>
-          <button class="btn btn--primary" id="empty-new" type="button">Write your first letter</button>
         </div>
       </main>
 
@@ -182,11 +210,11 @@
           <div class="compose-card">
           <form id="form-compose" class="form form--tight" novalidate>
             <label class="field">
-              <span class="field__label">Title (optional)</span>
+              <span class="field__label">Title</span>
               <input id="compose-title" type="text" maxlength="120" dir="auto" placeholder="Give this moment a name">
             </label>
             <label class="field field--grow">
-              <span class="field__label">Your letter</span>
+              <span class="field__label">Letter</span>
               <textarea id="compose-body" rows="9" dir="auto" placeholder="Write honestly to the person you are becoming…"></textarea>
             </label>
             <div class="compose__when">
@@ -206,9 +234,8 @@
             </div>
             <div class="compose__foot">
               <span class="compose__count" id="compose-count">0 characters</span>
-              <button id="compose-submit" class="btn btn--primary btn--send" type="submit">
+              <button id="compose-submit" class="btn btn--primary" type="submit">
                 <span>Seal &amp; schedule</span>
-                <svg class="btn__cap" aria-hidden="true"><use href="#plane"/></svg>
               </button>
             </div>
             <p class="form__note" id="compose-note" role="alert"></p>
@@ -216,7 +243,6 @@
           </div>
           <div class="panel__foot">
             <span class="panel__rule"></span>
-            <p class="panel__note">Sealed now. Opened in time.</p>
             <p class="panel__stat" id="panel-stat"></p>
           </div>
         </div>

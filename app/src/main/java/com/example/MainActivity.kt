@@ -239,7 +239,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                         viewModel.navigateTo(AppRoute.Vault)
                                     }
                                 },
-                                sealedCount = state.messages.count { isLetterLocked(it, System.currentTimeMillis()) },
+                                sealedCount = state.messages.count { !it.pendingSeal && isLetterLocked(it, System.currentTimeMillis()) },
                                 onSendMessage = { text, deliveryAt, done ->
                                     viewModel.saveTextMessage(
                                         existingId = null,
@@ -318,7 +318,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                             HomeScreen(
                                 onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
                                 onVaultClick = { viewModel.navigateTo(AppRoute.Vault) },
-                                sealedCount = state.messages.count { isLetterLocked(it, System.currentTimeMillis()) },
+                                sealedCount = state.messages.count { !it.pendingSeal && isLetterLocked(it, System.currentTimeMillis()) },
                                 onSendMessage = { _, _, done -> done(false) },
                                 onVoiceRecorded = { _, _, _, done -> done(false) },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,

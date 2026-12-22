@@ -943,6 +943,7 @@ private fun SealedEnvelopeCard(
             val sealNotice = when {
                 message.notSealed -> strings.vaultNotSealedNotice
                 message.unsynced -> strings.vaultUnsyncedNotice
+                message.pendingSeal -> strings.vaultPendingSealNotice
                 else -> null
             }
             if (sealNotice != null) {

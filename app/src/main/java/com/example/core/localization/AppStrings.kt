@@ -558,6 +558,13 @@ class AppStrings(
             "Require fingerprint or device lock when opening your sealed vault."
         }
 
+    val vaultPendingSealNotice: String
+        get() = if (language == AppLanguage.AR) {
+            "لم تصل هذه الرسالة إلى الخدمة بعد. هي محفوظة على هذا الهاتف وستُختم عندما يتاح الاتصال."
+        } else {
+            "This letter has not reached the service yet. It is saved on this phone and will be sealed as soon as the connection allows."
+        }
+
     val vaultUnsyncedNotice: String
         get() = if (language == AppLanguage.AR) {
             "لم تصل هذه الرسالة إلى الخدمة، ونسختها الوحيدة على هذا الهاتف. كلماتك محفوظة هنا."

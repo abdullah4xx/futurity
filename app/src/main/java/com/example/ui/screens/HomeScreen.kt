@@ -566,8 +566,10 @@ fun HomeScreen(
                             // Same rule as a written letter: the recording is only announced once it
                             // is actually saved, so a failed save cannot pass for a sealed capsule.
                             onVoiceRecorded(file, dur, deliveryAtMillis) { saved ->
-                                if (saved) {
-                                    statusNotice = "${strings.voiceSavedStatus} • ${formatVoiceDuration(dur)}"
+                                statusNotice = if (saved) {
+                                    "${strings.voiceSavedStatus} • ${formatVoiceDuration(dur)}"
+                                } else {
+                                    strings.voiceSaveFailedStatus
                                 }
                             }
                         }
@@ -580,6 +582,8 @@ fun HomeScreen(
                                 if (saved) {
                                     draftText = ""
                                     statusNotice = strings.vaultSealedToast
+                                } else {
+                                    statusNotice = strings.saveFailedStatus
                                 }
                             }
                         }

@@ -558,6 +558,20 @@ class AppStrings(
             "Require fingerprint or device lock when opening your sealed vault."
         }
 
+    val saveFailedStatus: String
+        get() = if (language == AppLanguage.AR) {
+            "لم يتم الحفظ. ما كتبته ما زال هنا."
+        } else {
+            "Couldn't save. Your words are still here."
+        }
+
+    val voiceSaveFailedStatus: String
+        get() = if (language == AppLanguage.AR) {
+            "لم يتم حفظ التسجيل. حاول مرة أخرى."
+        } else {
+            "Couldn't save the recording. Try again."
+        }
+
     val accountPasswordOnlyKeyNote: String
         get() = if (language == AppLanguage.AR) {
             "كلمة المرور هي مفتاحك الوحيد. لا يمكن استعادتها."

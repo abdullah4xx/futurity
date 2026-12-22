@@ -1,0 +1,14 @@
+name = "futureme"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "futureme-db"
+database_id = "d1d9fcda-2ab5-4edf-92e6-541ee7ea8f26"
+migrations_dir = "migrations"
+
+[vars]
+PBKDF2_ITER = "100000"
+PRIVATE_BASE_URL = "https://futureme-private.abdullah684u.workers.dev"
+MIN_APP_VERSION = "1.0.0"

@@ -1,0 +1,17 @@
+{
+  "name": "futureme",
+  "private": true,
+  "version": "1.0.0",
+  "description": "FutureMe accounts worker: identity, sessions, invite codes, preferences, key envelopes",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/",
+    "migrate:local": "wrangler d1 migrations apply futureme-db --local",
+    "migrate:remote": "wrangler d1 migrations apply futureme-db --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

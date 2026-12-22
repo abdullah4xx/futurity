@@ -148,3 +148,28 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// Robolectric fetches its android-all jar from Maven Central the first time a test runs on a
+// machine. CI caches ~/.gradle but not ~/.m2, so that fetch happens on every run, and a single
+// failed download fails the whole build with "Failed to fetch maven artifact
+// org.robolectric:android-all-instrumented:16-robolectric-13921718-i7". Resolving the same
+// artifact through Gradle instead puts it in the Gradle cache (which CI keeps) and lets
+// Robolectric run offline against a local directory, so no test run depends on that download.
+val robolectricJarDir = layout.buildDirectory.dir("robolectric-deps")
+val robolectricAndroidAll: Configuration by configurations.creating {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+}
+dependencies {
+  robolectricAndroidAll("org.robolectric:android-all-instrumented:16-robolectric-13921718-i7")
+}
+val stageRobolectricJars by tasks.registering(Sync::class) {
+  description = "Copies the Robolectric android-all jar where the offline resolver expects it."
+  from(robolectricAndroidAll)
+  into(robolectricJarDir)
+}
+tasks.withType<Test>().configureEach {
+  dependsOn(stageRobolectricJars)
+  systemProperty("robolectric.offline", "true")
+  systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+}

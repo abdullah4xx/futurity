@@ -683,7 +683,6 @@ private fun TelegramDissolveContainer(
     }
 }
 
-@Composable
 /**
  * A letter is only held shut while it is genuinely waiting for its own date. Once the date has
  * passed, or the service refused to seal it, the words must be readable: a card that can never
@@ -694,6 +693,7 @@ internal fun isLetterLocked(message: CapsuleMessage, nowMillis: Long): Boolean =
         !message.notSealed &&
         message.deliveryAtMillis > nowMillis
 
+@Composable
 private fun SealedEnvelopeCard(
     message: CapsuleMessage,
     isLocked: Boolean,

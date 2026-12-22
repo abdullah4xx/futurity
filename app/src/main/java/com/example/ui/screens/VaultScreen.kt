@@ -417,9 +417,7 @@ fun VaultScreen(
                             // A letter opens when the service has delivered it, when its own date has
                             // passed, or when the service refused it outright — the words are the
                             // person's either way, and a card that can never open is silent data loss.
-                            val isLocked = msg.status != DeliveryStatus.DELIVERED &&
-                                !msg.notSealed &&
-                                msg.deliveryAtMillis > System.currentTimeMillis()
+                            val isLocked = isLetterLocked(msg, System.currentTimeMillis())
                             val isDissolving = msg.id in dissolvingIds
                             TelegramDissolveContainer(
                                 seed = msg.id.hashCode(),
@@ -434,7 +432,7 @@ fun VaultScreen(
                                     strings = strings,
                                     isPlaying = activePlayingId == msg.id,
                                     onTogglePlayVoice = { if (!isDissolving) togglePlayVoice(msg) },
-                                    onQuickDeleteTap = { if (!isDissolving) statusNotice = strings.vaultHoldToDeleteHint },
+                                    onQuickDeleteTap = { if (!isDissolving) requestVerifiedDelete(msg.id) },
                                     onRequestVerifiedDelete = { if (!isDissolving) requestVerifiedDelete(msg.id) }
                                 )
                             }
@@ -686,6 +684,16 @@ private fun TelegramDissolveContainer(
 }
 
 @Composable
+/**
+ * A letter is only held shut while it is genuinely waiting for its own date. Once the date has
+ * passed, or the service refused to seal it, the words must be readable: a card that can never
+ * open is silent data loss.
+ */
+internal fun isLetterLocked(message: CapsuleMessage, nowMillis: Long): Boolean =
+    message.status != DeliveryStatus.DELIVERED &&
+        !message.notSealed &&
+        message.deliveryAtMillis > nowMillis
+
 private fun SealedEnvelopeCard(
     message: CapsuleMessage,
     isLocked: Boolean,
@@ -891,11 +899,13 @@ private fun SealedEnvelopeCard(
                                     )
                                 }
 
-                                waitForUpOrCancellation()
+                                val released = waitForUpOrCancellation()
                                 if (!completed) {
                                     fillJob.cancel()
-                                    val wasQuickTap = holdDeleteProgress.value < 0.22f
-                                    if (wasQuickTap) {
+                                    // Any real release before the hold completes asks for the same
+                                    // verified delete. Previously a release between roughly 0.4s and
+                                    // 1.8s fell into a dead zone: no delete, no message, nothing.
+                                    if (released != null) {
                                         onQuickDeleteTap()
                                     }
                                     scope.launch {
@@ -915,7 +925,7 @@ private fun SealedEnvelopeCard(
                     val trashScale = 1f + 0.16f * danger + 0.18f * trashCatchPulse
                     Image(
                         painter = painterResource(id = R.drawable.ic_vault_trash),
-                        contentDescription = "${strings.delete} — ${strings.vaultHoldToDeleteHint}",
+                        contentDescription = strings.delete,
                         contentScale = ContentScale.Fit,
                         colorFilter = ColorFilter.tint(trashTint),
                         modifier = Modifier

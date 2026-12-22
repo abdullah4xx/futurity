@@ -1,0 +1,27 @@
+name: Feature request
+description: Something Futurity should do that it does not do yet.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard today
+      description: The situation you ran into, before any solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+      description: A sentence or two is enough. If it touches the encryption model, say so.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Android app
+        - Web vault
+        - The backend
+        - Not sure
+    validations:
+      required: true

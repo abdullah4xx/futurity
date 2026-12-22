@@ -242,6 +242,450 @@ account asking for another account's letter is `message_not_found`, a password
 change without an envelope is `key_envelope_required`, and the ninth wrong login
 in a row is `too_many_attempts`.
 
+### The real transcript
+
+Captured on 22 December 2026. The public half ran against the deployed worker
+(`futureme.abdullah684u.workers.dev`); the letters half ran against a local copy
+of the private worker whose `IDENTITY` binding reached that same deployment,
+with the content repository on a throwaway branch so `main` stayed empty. Ids,
+codes and ciphertext are from that run and are already spent.
+
+<details>
+<summary>The walkthrough, command by command</summary>
+
+```
+$ curl -s "$BASE/health"
+HTTP 200
+{
+  "ok": true,
+  "time": 1797951675535
+}
+$ curl -s "$PRIVATE_BASE/health"
+HTTP 200
+{
+  "ok": true,
+  "time": 1797951675509
+}
+$ curl -s -X POST "$BASE/admin/invites" -H "X-Admin-Token: $ADMIN_TOKEN" -H "content-type: application/json" -d '{"note":"first account"}'
+HTTP 201
+{
+  "invites": [
+    {
+      "id": "inv_b3e4c37a618e",
+      "code": "FM-4S1F-MEVS",
+      "note": "first account",
+      "expiresAt": 1800543675747
+    }
+  ]
+}
+$ curl -s -X POST "$BASE/auth/signup" -H "content-type: application/json" -d '{"username":"abdullahf1f5bb","password":"<a long password>","inviteCode":"FM-4S1F-MEVS","displayName":"Abdullah"}'
+HTTP 201
+{
+  "user": {
+    "id": "u_6b51ddc4ee2b22a9",
+    "username": "abdullahf1f5bb",
+    "displayName": "Abdullah",
+    "createdAt": 1797951676128
+  },
+  "token": "fm_i46msJ8bM…",
+  "keys": null,
+  "session": {
+    "createdAt": 1797951676327,
+    "expiresAt": 1800543676327,
+    "platform": "app"
+  }
+}
+$ curl -s "$BASE/auth/me" -H "Authorization: Bearer fm_<token>"
+HTTP 200
+{
+  "user": {
+    "id": "u_6b51ddc4ee2b22a9",
+    "username": "abdullahf1f5bb",
+    "displayName": "Abdullah",
+    "createdAt": 1797951676128
+  },
+  "keys": null,
+  "session": {
+    "createdAt": 1797951676327,
+    "expiresAt": 1800543676327,
+    "platform": "app"
+  }
+}
+$ curl -s "$BASE/settings" -H "Authorization: Bearer fm_<token>"
+HTTP 200
+{
+  "settings": {},
+  "version": 0,
+  "updatedAt": null
+}
+$ curl -s -X PUT "$BASE/settings" -H "Authorization: Bearer fm_<token>" -H "content-type: application/json" -d '{"settings":{"language":"ar","theme":"black_gold"},"ifVersion":0}'
+HTTP 200
+{
+  "ok": true,
+  "version": 1,
+  "updatedAt": 1797951677065
+}
+$ curl -s -X PUT "$PRIVATE_BASE/messages/msg_58A8573KP6BK30ENWGY7CH4ZD4" -H "Authorization: Bearer fm_<token>" -H "content-type: application/json" -d @message.json
+HTTP 201
+{
+  "id": "msg_58A8573KP6BK30ENWGY7CH4ZD4",
+  "type": "text",
+  "status": "upcoming",
+  "deliveryAt": 1801407677114,
+  "createdAt": 1797951677114,
+  "updatedAt": 1797951677656,
+  "rev": 1,
+  "repoPath": "users/u_6b51ddc4ee2b22a9/messages/2026/12/msg_58A8573KP6BK30ENWGY7CH4ZD4.json"
+}
+$ curl -s "$PRIVATE_BASE/sync?since=0" -H "Authorization: Bearer fm_<token>"
+HTTP 200
+{
+  "serverTime": 1797951680912,
+  "messages": [
+    {
+      "id": "msg_58A8573KP6BK30ENWGY7CH4ZD4",
+      "type": "text",
+      "status": "upcoming",
+      "deliveryAt": 1801407677114,
+      "deliveredAt": null,
+      "createdAt": 1797951677114,
+      "updatedAt": 1797951677656,
+      "rev": 1,
+      "deleted": false,
+      "voiceBytes": null,
+      "durationMs": null
+    }
+  ],
+  "nextSince": 1797951677656,
+  "hasMore": false
+}
+$ curl -s "$PRIVATE_BASE/messages/msg_58A8573KP6BK30ENWGY7CH4ZD4" -H "Authorization: Bearer fm_<token>"
+HTTP 200
+{
+  "id": "msg_58A8573KP6BK30ENWGY7CH4ZD4",
+  "type": "text",
+  "status": "upcoming",
+  "deliveryAt": 1801407677114,
+  "deliveredAt": null,
+  "createdAt": 1797951677114,
+  "updatedAt": 1797951677656,
+  "rev": 1,
+  "text": {
+    "v": 1,
+    "id": "msg_58A8573KP6BK30ENWGY7CH4ZD4",
+    "userId": "u_6b51ddc4ee2b22a9",
+    "type": "text",
+    "createdAt": 1797951677114,
+    "deliveryAt": 1801407677114,
+    "enc": {
+      "alg": "AES-256-GCM",
+      "salt": "KGDZGD7Hgg+TswME2OmN/Q==",
+      "iv": "S+IKzDsHgppKtmfe",
+      "ciphertext": "5oB1AUw2uYjZc/h85ZQAtKj6…",
+      "aad": "futureme-msg-v1|msg_58A8573KP6BK30ENWGY7CH4ZD4|u_6b51ddc4ee2b22a9"
+    },
+    "meta": {
+      "clientVersion": "1.0.0",
+      "sizeBytes": 108
+    }
+  },
+  "voice": null
+}
+$ curl -s -X PUT "$PRIVATE_BASE/messages/msg_P5VYJKM4VD3FKJ8DZ6TMED29SF/voice" -H "Authorization: Bearer fm_<token>" -H "content-type: application/octet-stream" -H "X-FutureMe-Meta: <base64url>" --data-binary @voice.enc
+{"id":"msg_P5VYJKM4VD3FKJ8DZ6TMED29SF","type":"voice","status":"upcoming","deliveryAt":1801407677114,"createdAt":1797951681354,"updatedAt":1797951681511,"rev":1,"repoPath":"users/u_6b51ddc4ee2b22a9/messages/2026/12/msg_P5VYJKM4VD3FKJ8DZ6TMED29SF.json","voicePath":"users/u_6b51ddc4ee2b22a9/voice/msg_P5VYJKM4VD3FKJ8DZ6TMED29SF.enc","voiceBytes":196,"durationMs":42000}
+HTTP 201
+$ curl -s -D - -o voice.enc "$PRIVATE_BASE/messages/msg_P5VYJKM4VD3FKJ8DZ6TMED29SF/voice" -H "Authorization: Bearer fm_<token>"
+HTTP/1.1 200 OK
+Content-Length: 196
+Content-Type: application/octet-stream
+Cache-Control: no-store
+ETag: "1689b5e69f44bfba8fdda63dcd0341db5ebeffde"
+bytes identical to the upload: True
+$ curl -s -X DELETE "$PRIVATE_BASE/messages/msg_58A8573KP6BK30ENWGY7CH4ZD4" -H "Authorization: Bearer fm_<token>"
+HTTP 200
+{
+  "ok": true,
+  "id": "msg_58A8573KP6BK30ENWGY7CH4ZD4",
+  "status": "deleted"
+}
+$ curl -s -X DELETE "$PRIVATE_BASE/messages/msg_P5VYJKM4VD3FKJ8DZ6TMED29SF" -H "Authorization: Bearer fm_<token>"
+HTTP 200
+{
+  "ok": true,
+  "id": "msg_P5VYJKM4VD3FKJ8DZ6TMED29SF",
+  "status": "deleted"
+}
+$ curl -s -X POST "$PRIVATE_BASE/telegram/link" -H "Authorization: Bearer fm_<token>"
+HTTP 201
+{
+  "code": "4WT71AQA",
+  "deepLink": "https://t.me/futureme_bot?start=4WT71AQA",
+  "expiresAt": 1797952290883
+}
+$ curl -s "$BASE/admin/users" -H "X-Admin-Token: $ADMIN_TOKEN"
+HTTP 200
+{
+  "users": [
+    {
+      "id": "u_6b51ddc4…",
+      "username": "abdullahf1f5bb",
+      "displayName": "Abdullah",
+      "createdAt": 1797951676128,
+      "lastLoginAt": 1797951676128,
+      "hasKeys": false,
+      "sessions": 1
+    },
+    {
+      "id": "u_aa896051…",
+      "username": "abdullah6c8b96",
+      "displayName": "Abdullah",
+      "createdAt": 1797951644381,
+      "lastLoginAt": 1797951644381,
+      "hasKeys": false,
+      "sessions": 1
+    },
+    {
+      "id": "u_9b340afe…",
+      "username": "pbytu7h3",
+      "displayName": "pbytu7h3",
+      "createdAt": 1797951406167,
+      "lastLoginAt": 1797951406167,
+      "hasKeys": false,
+      "sessions": 1
+    },
+    {
+      "id": "u_3b16c090…",
+      "username": "paytu7h3",
+      "displayName": "paytu7h3",
+      "createdAt": 1797951396061,
+      "lastLoginAt": 1797951396061,
+      "hasKeys": false,
+      "sessions": 1
+    },
+    {
+      "id": "u_4a680c02…",
+      "username": "payttzf4",
+      "displayName": "payttzf4",
+      "createdAt": 1797951385852,
+      "lastLoginAt": 1797951385852,
+      "hasKeys": false,
+      "sessions": 1
+    },
+    {
+      "id": "u_53b02956…",
+      "username": "throttleytrdpk",
+      "displayName": "throttleytrdpk",
+      "createdAt": 1797951269200,
+      "lastLoginAt": 1797951269200,
+      "hasKeys": false,
+      "sessions": 1
+    },
+    {
+      "id": "u_69987ac8…",
+      "username": "smokeytrdpk",
+      "displayName": "Smoke Test",
+      "createdAt": 1797951265462,
+      "lastLoginAt": 1797951267378,
+      "hasKeys": true,
+      "sessions": 2
+    }
+  ],
+  "count": 7
+}
+$ curl -s "$BASE/admin/invites" -H "X-Admin-Token: $ADMIN_TOKEN"
+HTTP 200
+{
+  "invites": [
+    {
+      "id": "inv_b3e4c…",
+      "hint": "FM-4S1F-****",
+      "note": "first account",
+      "maxUses": 1,
+      "uses": 1,
+      "usedBy": "u_6b51ddc4…",
+      "usedAt": 1797951676128,
+      "createdAt": 1797951675747,
+      "expiresAt": 1800543675747,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_ceced…",
+      "hint": "FM-AH0W-****",
+      "note": "first account",
+      "maxUses": 1,
+      "uses": 1,
+      "usedBy": "u_aa896051…",
+      "usedAt": 1797951644381,
+      "createdAt": 1797951643875,
+      "expiresAt": 1800543643875,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_30fb4…",
+      "hint": "FM-12A7-****",
+      "note": "probe",
+      "maxUses": 1,
+      "uses": 0,
+      "usedBy": "",
+      "usedAt": null,
+      "createdAt": 1797951625834,
+      "expiresAt": 1800543625834,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_0dcb3…",
+      "hint": "FM-49S5-****",
+      "note": "private smoke pb",
+      "maxUses": 1,
+      "uses": 1,
+      "usedBy": "u_9b340afe…",
+      "usedAt": 1797951406167,
+      "createdAt": 1797951405789,
+      "expiresAt": 1800543405789,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_41eed…",
+      "hint": "FM-GDTB-****",
+      "note": "private smoke pa",
+      "maxUses": 1,
+      "uses": 1,
+      "usedBy": "u_3b16c090…",
+      "usedAt": 1797951396061,
+      "createdAt": 1797951395649,
+      "expiresAt": 1800543395649,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_2fb6a…",
+      "hint": "FM-CNNT-****",
+      "note": "private smoke pa",
+      "maxUses": 1,
+      "uses": 1,
+      "usedBy": "u_4a680c02…",
+      "usedAt": 1797951385852,
+      "createdAt": 1797951385320,
+      "expiresAt": 1800543385320,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_77fde…",
+      "hint": "FM-7P9M-****",
+      "note": "",
+      "maxUses": 1,
+      "uses": 1,
+      "usedBy": "u_53b02956…",
+      "usedAt": 1797951269200,
+      "createdAt": 1797951264559,
+      "expiresAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_8ed82…",
+      "hint": "FM-DD0E-****",
+      "note": "",
+      "maxUses": 1,
+      "uses": 0,
+      "usedBy": "",
+      "usedAt": null,
+      "createdAt": 1797951264559,
+      "expiresAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "inv_2071c…",
+      "hint": "FM-SH4V-****",
+      "note": "smoke ytrdpk",
+      "maxUses": 1,
+      "uses": 1,
+      "usedBy": "u_69987ac8…",
+      "usedAt": 1797951265462,
+      "createdAt": 1797951264187,
+      "expiresAt": 1800543264187,
+      "revokedAt": null
+    }
+  ],
+  "count": 9
+}
+```
+
+</details>
+
+## 6b. The D1 schema, and what an operator does with it
+
+Two databases, one per worker, never joined across the network.
+
+**`futureme-db`** (public worker, `worker/migrations/0001_accounts.sql`)
+
+| Table | What it holds | Why it exists |
+|---|---|---|
+| `users` | id, username as typed, `username_lower` (the UNIQUE lookup key), display name, password verifier (hash, salt, `pbkdf2:<iters>:<pepper>`), the invite spent, timestamps, `disabled` | The only identity record. `disabled` is a kill switch with no endpoint: set it by SQL |
+| `invite_codes` | `code_hash`, `code_hint`, note, expiry, `max_uses`, `uses`, `used_by`, `revoked_at` | The only door in. The plaintext code is never stored |
+| `sessions` | `id` = SHA-256 of the token, user, expiry (sliding), platform, `revoked_at` | One row per device or browser. A database leak yields no usable session |
+| `user_keys` | the envelope JSON and `key_version` | The message key, wrapped with a key derived from the password. The server validates the shape and never opens it |
+| `user_settings` | one opaque JSON object and a `version` | Preferences come back on a new phone. Nothing private belongs here |
+| `auth_throttle` | per-key failure counts and `blocked_until` | Brute-force protection |
+| `activity` | append-only events | What the owner may need to explain later. `detail` never holds a secret |
+
+**`futureme-msg-db`** (private worker, `worker-private/migrations/0001_messages.sql`)
+
+| Table | What it holds | Why it exists |
+|---|---|---|
+| `messages` | owner, type, status, `delivery_at`, `delivered_at`, `created_at`, `rev`, repo paths and blob shas, `delete_pending` | The index. It answers "what does this person have", "what is due now" and "what changed since" without touching GitHub |
+| `telegram_links` | one chat per account, unique `chat_id` | Two accounts cannot claim the same chat |
+| `telegram_link_codes` | SHA-256 of a short single-use code | Linking without storing the code |
+| `notifications` | the outbox of content-free nudges, `sent_at`, `attempts`, `last_error` | A failed send is retried without ever re-delivering a letter |
+| `write_quota` | writes per account per hour | 60 writes an hour per account, so a looping client cannot burn the GitHub quota |
+| `storage_state` | one row, `github`: `blocked_until`, `last_error` | Every GitHub call checks it first, which is what stops a retry storm |
+
+Things an operator actually does:
+
+```bash
+# look at a table
+npx wrangler d1 execute futureme-db --remote --command "SELECT id, username, created_at FROM users"
+npx wrangler d1 execute futureme-msg-db --remote --command "SELECT status, count(*) FROM messages GROUP BY status"
+
+# disable an account (there is no endpoint for this on purpose)
+npx wrangler d1 execute futureme-db --remote --command "UPDATE users SET disabled = 1 WHERE username_lower = 'someone'"
+
+# is GitHub rate-limiting us, and until when?
+npx wrangler d1 execute futureme-msg-db --remote --command "SELECT * FROM storage_state"
+
+# a full backup, before anything risky
+npx wrangler d1 export futureme-db --remote --output accounts-backup.sql
+npx wrangler d1 export futureme-msg-db --remote --output messages-backup.sql
+
+# what the workers are doing right now
+npx wrangler tail futureme
+npx wrangler tail futureme-private
+
+# run the delivery tick on demand, locally
+npx wrangler dev --test-scheduled
+curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
+```
+
+The cron runs every minute and does four things in order: deliver what is due
+(a guarded update that rechecks `status = 'upcoming'` and `deleted_at IS NULL`,
+then a `notifications` row only when that update changed a row), send the
+unsent nudges, finish repository deletes left pending, then housekeeping
+(expired link codes, notifications older than 30 days, quota rows older than two
+hours). Running it twice in a minute delivers and announces nothing twice.
+
+Rotating a secret is `wrangler secret put <NAME>` and a deploy; no code change.
+`GITHUB_TOKEN` is scoped to the one repository, so rotating it costs nothing.
+
+## 6c. What is verified, and what is not
+
+Verified live, today: both workers deployed and answering, both databases
+created and migrated, the 31-check public smoke run, the 37-check private suite
+against real GitHub on a throwaway branch, and the walkthrough transcript above.
+
+Not yet verified, because the two secrets are still missing: the production
+`GITHUB_TOKEN` (so every message endpoint on the deployed private worker answers
+`500 storage_misconfigured` for now) and `TELEGRAM_BOT_TOKEN` (so the webhook is
+not registered and no nudge has ever been sent). Both are one `wrangler secret
+put` each, and the smoke script covers them the moment they exist.
+
 ## 7. What the server can see, and what it cannot
 
 On the device: the session token in `EncryptedSharedPreferences`, the message
@@ -401,3 +845,15 @@ PUBLIC_BASE=... PRIVATE_BASE=... ADMIN_TOKEN=... node worker/test/smoke.mjs
    استعادة. القفل مستند JSON واحد، فإضافة استعادة بعدين مش محتاجة migration.
 2. **صفحة لإدارة أكواد الدعوة:** اتبنت بدون صفحة. الأربع endpoints موجودة
    وأوامر curl فوق كفاية.
+
+## الجداول والنسخ الاحتياطي
+
+- `futureme-db`: `users` و`invite_codes` و`sessions` و`user_keys` و`user_settings`
+  و`auth_throttle` و`activity`.
+- `futureme-msg-db`: `messages` و`telegram_links` و`telegram_link_codes`
+  و`notifications` و`write_quota` و`storage_state`.
+- كل جدول ووظيفته بالتفصيل في القسم الإنجليزي `6b` فوق، ومعاه أوامر
+  `wrangler d1 execute` و`wrangler d1 export` و`wrangler tail`.
+- قفل حساب: `UPDATE users SET disabled = 1` — مفيش endpoint للنقطة دي عن قصد.
+- نسخة احتياطية قبل أي خطوة خطرة: `wrangler d1 export` للقاعدتين.
+- اللي اتأكد منه واللي لسه: القسم `6c` فوق.

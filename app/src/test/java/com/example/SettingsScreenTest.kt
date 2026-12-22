@@ -60,7 +60,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `app opens on his sign in screen when there is no session`() {
+    fun `app opens on his onboarding when there is no session`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = FutureMeViewModel(app).apply {
             setReducedMotion(true)
@@ -71,14 +71,11 @@ class SettingsScreenTest {
         }
         // The route settles after the repository starts, so wait for it rather than sampling one frame.
         composeTestRule.waitUntil(5_000) {
-            composeTestRule.onAllNodesWithTag("auth_username_input").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithTag("onboarding_next_button").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // The app used to open straight onto Home with a seeded mock account. It now waits for a real
-        // sign-in, so the entry point is his screen and Home is not reachable before a session exists.
-        composeTestRule.onNodeWithTag("auth_username_input").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("auth_password_input").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("auth_submit_button").assertIsDisplayed()
+        // A fresh install opens on his onboarding. Nothing behind a session is reachable yet.
+        composeTestRule.onNodeWithTag("onboarding_next_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_settings_button").assertDoesNotExist()
     }
 

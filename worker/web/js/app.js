@@ -397,10 +397,10 @@ function render() {
     list.append(card);
   });
   if (shown.length > 0 && shown.length < 5) list.append(ghostCard());
-  $("panel-stat").textContent = upcomingCount
-    ? `${upcomingCount} sealed · ${deliveredCount} opened`
-    : deliveredCount
-      ? `${deliveredCount} opened`
+  $("panel-stat").textContent = upcoming.length
+    ? `${upcoming.length} sealed · ${delivered.length} opened`
+    : delivered.length
+      ? `${delivered.length} opened`
       : "Nothing sealed yet";
 }
 

@@ -69,7 +69,10 @@ class SettingsScreenTest {
         composeTestRule.setContent {
             FutureMeApp(viewModel = vm)
         }
-        composeTestRule.waitForIdle()
+        // The route settles after the repository starts, so wait for it rather than sampling one frame.
+        composeTestRule.waitUntil(5_000) {
+            composeTestRule.onAllNodesWithTag("auth_username_input").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // The app used to open straight onto Home with a seeded mock account. It now waits for a real
         // sign-in, so the entry point is his screen and Home is not reachable before a session exists.

@@ -1,0 +1,776 @@
+// Futurity web: the vault on the public worker. Sign up with an invite,
+// sign in, seal a letter, watch the countdown, open what has arrived.
+import { api, ApiError, readToken, writeToken, readCachedUser, writeCachedUser } from "./api.js";
+import { createEnvelope, openEnvelope, newMek, sealText, openText, KdfUnsupported } from "./crypto.js";
+import { newMessageId } from "./ids.js";
+
+const $ = (id) => document.getElementById(id);
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const state = {
+  token: "",
+  user: null,
+  keys: null,
+  mek: null,
+  letters: [],
+  loaded: new Map(),
+  filter: "all",
+  busy: false,
+};
+
+const ERRORS = {
+  invalid_credentials: "Invalid username or password.",
+  invalid_invite: "That invitation code is not valid.",
+  invite_expired: "That invitation has expired.",
+  invite_exhausted: "That invitation has already been used.",
+  username_taken: "That username is taken.",
+  weak_password: "Use at least 8 characters, and not just your username.",
+  bad_request: "Something was missing. Check the fields and try again.",
+  bad_payload: "The letter could not be sealed. Try again.",
+  too_many_attempts: "Too many attempts. Wait a few minutes, then try again.",
+  delivery_in_past: "That moment has already passed. Choose a future date.",
+  not_editable: "This letter can no longer be changed.",
+  message_not_found: "That letter is not in your vault.",
+  unauthorized: "Your session has ended. Sign in again.",
+  csrf: "Your session ended. Sign in again.",
+  network: "No connection. Check your network and try again.",
+  internal_error: "Something went wrong on the server. Try again.",
+  storage_unavailable: "The vault is busy. Try again in a moment.",
+  payload_too_large: "This letter is too long to seal.",
+};
+
+const say = (error) => ERRORS[error && error.code] || ERRORS[(error && error.message) || ""] || "Something went wrong. Try again.";
+
+/* ── views ─────────────────────────────────────────────────────────── */
+
+function show(view) {
+  for (const id of ["view-auth", "view-unlock", "view-vault"]) $(id).hidden = id !== view;
+  window.scrollTo(0, 0);
+}
+
+function setNote(el, text) {
+  el.textContent = text || "";
+}
+
+function busy(button, on, label) {
+  if (!button.dataset.label) button.dataset.label = button.textContent;
+  button.disabled = on;
+  button.classList.toggle("btn--loading", on);
+  button.textContent = on && label ? label : button.dataset.label;
+}
+
+/* ── boot ──────────────────────────────────────────────────────────── */
+
+async function boot() {
+  paintGrain();
+  bindAuth();
+  bindVault();
+  bindPanel();
+
+  const token = readToken();
+  if (!token) {
+    show("view-auth");
+    $("login-username").focus();
+    return;
+  }
+  state.token = token;
+  try {
+    const res = await api.me(token);
+    state.user = res.user;
+    state.keys = res.keys;
+    writeCachedUser(res.user);
+    showUnlock();
+  } catch (e) {
+    writeToken("");
+    writeCachedUser(null);
+    show("view-auth");
+  }
+}
+
+function showUnlock() {
+  const name = (state.user && (state.user.displayName || state.user.username)) || "back";
+  $("unlock-hello").textContent = `Welcome back, ${name}`;
+  show("view-unlock");
+  $("unlock-password").value = "";
+  setNote($("unlock-note"), "");
+  $("unlock-password").focus();
+}
+
+/* ── auth ──────────────────────────────────────────────────────────── */
+
+function bindAuth() {
+  const tabs = document.querySelector(".tabs");
+  $("tab-login").addEventListener("click", () => switchTab("login"));
+  $("tab-signup").addEventListener("click", () => switchTab("signup"));
+  $("form-login").addEventListener("submit", onLogin);
+  $("form-signup").addEventListener("submit", onSignup);
+  $("form-unlock").addEventListener("submit", onUnlock);
+  $("unlock-switch").addEventListener("click", async () => {
+    await api.logout(state.token).catch(() => {});
+    forget();
+    show("view-auth");
+  });
+  function switchTab(which) {
+    const signup = which === "signup";
+    tabs.classList.toggle("is-signup", signup);
+    $("tab-login").classList.toggle("is-active", !signup);
+    $("tab-signup").classList.toggle("is-active", signup);
+    $("tab-login").setAttribute("aria-selected", String(!signup));
+    $("tab-signup").setAttribute("aria-selected", String(signup));
+    $("form-login").hidden = signup;
+    $("form-signup").hidden = !signup;
+    setNote($("login-note"), "");
+    setNote($("signup-note"), "");
+    (signup ? $("signup-name") : $("login-username")).focus();
+  }
+}
+
+async function onLogin(event) {
+  event.preventDefault();
+  const button = $("login-submit");
+  if (state.busy) return;
+  const username = $("login-username").value.trim();
+  const password = $("login-password").value;
+  if (!username || !password) {
+    setNote($("login-note"), "Please enter both your username and password.");
+    return;
+  }
+  state.busy = true;
+  busy(button, true, "Opening…");
+  setNote($("login-note"), "");
+  try {
+    const res = await api.login(username, password);
+    state.token = res.token;
+    state.user = res.user;
+    writeToken(res.token);
+    writeCachedUser(res.user);
+    await unlockWith(password, res.keys);
+    enterVault();
+  } catch (e) {
+    setNote($("login-note"), say(e));
+  } finally {
+    state.busy = false;
+    busy(button, false, "");
+  }
+}
+
+// Derives the KEK from the typed password, unwraps the MEK, and on a fresh
+// account builds the envelope once (the app has no signup screen; this is it).
+async function unlockWith(password, keys) {
+  const username = String(state.user.username || "").toLowerCase();
+  if (keys && keys.envelope) {
+    state.mek = await openEnvelope(keys.envelope, password, username);
+    return;
+  }
+  const fresh = await api.me(state.token);
+  if (fresh.keys && fresh.keys.envelope) {
+    state.mek = await openEnvelope(fresh.keys.envelope, password, username);
+    return;
+  }
+  const mek = newMek();
+  const envelope = await createEnvelope(password, username, mek);
+  await api.putKeys(state.token, password, envelope);
+  state.mek = mek;
+}
+
+async function onSignup(event) {
+  event.preventDefault();
+  const button = $("signup-submit");
+  if (state.busy) return;
+  const displayName = $("signup-name").value.trim();
+  const username = $("signup-username").value.trim();
+  const password = $("signup-password").value;
+  const inviteCode = $("signup-invite").value.trim();
+  if (!username || !password || !inviteCode) {
+    setNote($("signup-note"), "A username, a password and an invitation code are needed.");
+    return;
+  }
+  if (password.length < 8 || password.toLowerCase() === username.toLowerCase()) {
+    setNote($("signup-note"), "Use at least 8 characters, and not just your username.");
+    return;
+  }
+  state.busy = true;
+  busy(button, true, "Sealing…");
+  setNote($("signup-note"), "");
+  try {
+    const mek = newMek();
+    const envelope = await createEnvelope(password, username.toLowerCase(), mek);
+    const res = await api.signup({
+      username,
+      displayName: displayName || undefined,
+      password,
+      inviteCode,
+      keyEnvelope: envelope,
+    });
+    state.token = res.token;
+    state.user = res.user;
+    state.mek = mek;
+    writeToken(res.token);
+    writeCachedUser(res.user);
+    $("signup-password").value = "";
+    $("signup-invite").value = "";
+    toast("Your vault is open.");
+    enterVault();
+  } catch (e) {
+    setNote($("signup-note"), say(e));
+  } finally {
+    state.busy = false;
+    busy(button, false, "");
+  }
+}
+
+async function onUnlock(event) {
+  event.preventDefault();
+  const button = $("unlock-submit");
+  if (state.busy) return;
+  const password = $("unlock-password").value;
+  if (!password) {
+    setNote($("unlock-note"), "Enter your password.");
+    return;
+  }
+  state.busy = true;
+  busy(button, true, "Opening…");
+  setNote($("unlock-note"), "");
+  try {
+    await unlockWith(password, state.keys);
+    enterVault();
+  } catch (e) {
+    if (e instanceof KdfUnsupported) {
+      setNote($("unlock-note"), "This account's key was made on the phone with Argon2, which this page cannot open yet. Sign in on the app.");
+    } else if (e instanceof ApiError) {
+      setNote($("unlock-note"), say(e));
+    } else {
+      setNote($("unlock-note"), "That password does not open this vault.");
+    }
+  } finally {
+    state.busy = false;
+    busy(button, false, "");
+  }
+}
+
+function forget() {
+  state.token = "";
+  state.user = null;
+  state.keys = null;
+  state.mek = null;
+  state.letters = [];
+  state.loaded.clear();
+  writeToken("");
+  writeCachedUser(null);
+}
+
+function enterVault() {
+  $("unlock-password").value = "";
+  $("login-password").value = "";
+  const user = state.user || readCachedUser() || {};
+  $("account-name").textContent = user.displayName || user.username || "You";
+  $("account-username").textContent = `@${user.username || ""}`;
+  $("account-initial").textContent = String(user.displayName || user.username || "F").trim().charAt(0).toUpperCase();
+  show("view-vault");
+  loadLetters();
+}
+
+/* ── the vault ─────────────────────────────────────────────────────── */
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", year: "numeric" });
+const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+function bindVault() {
+  for (const id of ["rail-new", "vault-new", "empty-new"]) {
+    const button = $(id);
+    if (button) button.addEventListener("click", openCompose);
+  }
+  $("fab").addEventListener("click", openCompose);
+  $("signout").addEventListener("click", () => {
+    confirmDialog({
+      title: "Sign out?",
+      body: "Your current session will close. Your letters stay sealed until you return.",
+      confirm: "Sign out",
+      onConfirm: async () => {
+        await api.logout(state.token).catch(() => {});
+        forget();
+        show("view-auth");
+      },
+    });
+  });
+}
+
+async function loadLetters() {
+  const list = $("letters");
+  list.innerHTML = "";
+  const loading = document.createElement("p");
+  loading.className = "vault__loading";
+  loading.textContent = "Opening the vault…";
+  list.append(loading);
+  try {
+    const res = await api.sync(state.token);
+    state.letters = (res.messages || []).filter((m) => !m.deleted && m.status !== "deleted");
+    render();
+    await hydrateDelivered();
+  } catch (e) {
+    if (e.code === "unauthorized") {
+      forget();
+      show("view-auth");
+      return;
+    }
+    list.innerHTML = "";
+    const note = document.createElement("p");
+    note.className = "vault__loading";
+    note.textContent = say(e);
+    list.append(note);
+  }
+}
+
+const isUpcoming = (m) => m.status === "upcoming" || m.deliveryAt > Date.now();
+
+// A delivered letter's title lives inside its ciphertext, so it is fetched and
+// opened here — only for letters whose moment has already come.
+async function hydrateDelivered() {
+  const pending = state.letters.filter((m) => !isUpcoming(m) && !state.loaded.has(m.id));
+  if (!pending.length) return;
+  await Promise.allSettled(
+    pending.map(async (m) => {
+      const res = await api.message(state.token, m.id);
+      const opened = await openText(state.mek, m.id, state.user.id, res.text.enc);
+      state.loaded.set(m.id, opened);
+    })
+  );
+  render();
+}
+
+function render() {
+  const upcoming = state.letters.filter(isUpcoming).sort((a, b) => a.deliveryAt - b.deliveryAt);
+  const delivered = state.letters.filter((m) => !isUpcoming(m)).sort((a, b) => b.deliveryAt - a.deliveryAt);
+
+  $("vault-sub").textContent =
+    upcoming.length === 0
+      ? delivered.length
+        ? "Nothing sealed. Everything that arrived rests below."
+        : "No sealed capsules yet"
+      : upcoming.length === 1
+        ? "1 capsule awaiting its moment"
+        : `${upcoming.length} capsules awaiting their moment`;
+
+  renderFilters(upcoming.length, delivered.length);
+
+  const list = $("letters");
+  list.innerHTML = "";
+  const shown =
+    state.filter === "upcoming" ? upcoming : state.filter === "delivered" ? delivered : [...upcoming, ...delivered];
+
+  $("vault-empty").hidden = shown.length > 0;
+  list.hidden = shown.length === 0;
+  for (const letter of shown) list.append(isUpcoming(letter) ? sealedCard(letter) : openedCard(letter));
+}
+
+function renderFilters(upcomingCount, deliveredCount) {
+  const nav = $("filters");
+  nav.innerHTML = "";
+  const rows = [
+    ["all", "All", upcomingCount + deliveredCount],
+    ["upcoming", "Upcoming", upcomingCount],
+    ["delivered", "Delivered", deliveredCount],
+  ];
+  for (const [key, label, count] of rows) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `chip${state.filter === key ? " is-active" : ""}`;
+    button.textContent = label;
+    const n = document.createElement("span");
+    n.className = "chip__n";
+    n.textContent = String(count);
+    button.append(n);
+    button.addEventListener("click", () => {
+      state.filter = key;
+      render();
+    });
+    nav.append(button);
+  }
+}
+
+function sealedCard(letter) {
+  const card = document.createElement("article");
+  card.className = "card";
+
+  const top = document.createElement("div");
+  top.className = "card__top";
+  const redacted = document.createElement("div");
+  redacted.className = "redacted";
+  const seed = hash(letter.id);
+  for (const width of [86, 62 + (seed % 18), 44 + (seed % 26)]) {
+    const line = document.createElement("i");
+    line.style.width = `${width}%`;
+    redacted.append(line);
+  }
+  top.append(redacted);
+
+  const trash = document.createElement("button");
+  trash.type = "button";
+  trash.className = "icon-btn card__trash";
+  trash.setAttribute("aria-label", "Delete sealed capsule");
+  const mask = document.createElement("span");
+  mask.className = "icon-mask icon-mask--trash";
+  trash.append(mask);
+  trash.addEventListener("click", () => askDelete(letter));
+  top.append(trash);
+  card.append(top);
+
+  const meta = document.createElement("div");
+  meta.className = "card__meta";
+  const pill = document.createElement("span");
+  pill.className = "pill pill--upcoming";
+  pill.textContent = "Upcoming";
+  const when = document.createElement("span");
+  when.className = "card__when";
+  const lock = document.createElement("span");
+  lock.className = "icon-mask icon-mask--lock";
+  const bold = document.createElement("b");
+  bold.textContent = dateFmt.format(letter.deliveryAt);
+  when.append(lock, `Opens `, bold);
+  meta.append(pill, when);
+  card.append(meta);
+
+  const track = document.createElement("div");
+  track.className = "progress";
+  track.setAttribute("role", "progressbar");
+  track.setAttribute("aria-label", "Time passed until this letter opens");
+  const fill = document.createElement("i");
+  track.append(fill);
+  card.append(track);
+
+  const span = Math.max(1, letter.deliveryAt - letter.createdAt);
+  const progress = Math.min(1, Math.max(0, (Date.now() - letter.createdAt) / span));
+  requestAnimationFrame(() => {
+    fill.style.width = `${Math.round(progress * 1000) / 10}%`;
+  });
+  return card;
+}
+
+function openedCard(letter) {
+  const opened = state.loaded.get(letter.id);
+  const card = document.createElement("article");
+  card.className = "card card--open";
+  card.tabIndex = 0;
+  card.setAttribute("role", "button");
+
+  const top = document.createElement("div");
+  top.className = "card__open-top";
+  const icon = document.createElement("span");
+  icon.className = "icon-mask icon-mask--envelope";
+  const text = document.createElement("div");
+  text.className = "card__open-text";
+  const title = document.createElement("h3");
+  title.className = "card__title";
+  title.textContent = (opened && opened.title) || "Sealed letter";
+  const preview = document.createElement("p");
+  preview.className = "card__preview";
+  preview.textContent = opened ? firstLine(opened.body) : "Time has come — open it";
+  text.append(title, preview);
+  const pill = document.createElement("span");
+  pill.className = "pill pill--delivered";
+  pill.textContent = "Delivered";
+  top.append(icon, text, pill);
+  card.append(top);
+
+  const meta = document.createElement("div");
+  meta.className = "card__open-meta";
+  const when = document.createElement("span");
+  when.className = "card__when";
+  when.textContent = `Delivered ${shortDate.format(letter.deliveryAt)}`;
+  const open = document.createElement("span");
+  open.className = "card__when";
+  open.textContent = "Open →";
+  meta.append(when, open);
+  card.append(meta);
+
+  const act = () => openLetter(letter);
+  card.addEventListener("click", act);
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      act();
+    }
+  });
+  return card;
+}
+
+const firstLine = (body) => String(body || "").replace(/\s+/g, " ").trim().slice(0, 90);
+
+function hash(value) {
+  let h = 0;
+  for (let i = 0; i < value.length; i += 1) h = (h * 31 + value.charCodeAt(i)) % 100000;
+  return h;
+}
+
+/* ── compose ───────────────────────────────────────────────────────── */
+
+function bindPanel() {
+  $("compose-close").addEventListener("click", closePanel);
+  $("reader-close").addEventListener("click", closePanel);
+  $("form-compose").addEventListener("submit", onSeal);
+  $("compose-body").addEventListener("input", () => {
+    $("compose-count").textContent = `${$("compose-body").value.length} characters`;
+  });
+  for (const chip of document.querySelectorAll("#compose-chips .chip")) {
+    chip.addEventListener("click", () => {
+      const months = Number(chip.dataset.months || 12);
+      const when = new Date();
+      when.setMonth(when.getMonth() + months);
+      $("compose-date").value = isoDate(when);
+      for (const other of document.querySelectorAll("#compose-chips .chip")) other.classList.remove("is-active");
+      chip.classList.add("is-active");
+    });
+  }
+  resetDelivery();
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (!$("dialog-scrim").hidden) hideDialog();
+      else closePanel();
+    }
+  });
+}
+
+function resetDelivery() {
+  const now = new Date();
+  $("compose-date").min = isoDate(now);
+  $("compose-time").value = "09:00";
+  const year = new Date();
+  year.setFullYear(year.getFullYear() + 1);
+  $("compose-date").value = isoDate(year);
+  for (const chip of document.querySelectorAll("#compose-chips .chip")) chip.classList.remove("is-active");
+}
+
+const isoDate = (date) => {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+function openCompose() {
+  showPane("compose");
+  $("panel").classList.add("is-open");
+  setNote($("compose-note"), "");
+  if (window.innerWidth >= 1000) $("compose-title").focus();
+  else $("compose-body").focus();
+}
+
+function showPane(which) {
+  $("panel-compose").hidden = which !== "compose";
+  $("panel-reader").hidden = which !== "reader";
+}
+
+function closePanel() {
+  if (!$("panel-reader").hidden) {
+    showPane("compose");
+    return;
+  }
+  $("panel").classList.remove("is-open");
+}
+
+async function onSeal(event) {
+  event.preventDefault();
+  const button = $("compose-submit");
+  if (state.busy) return;
+  const title = $("compose-title").value.trim();
+  const body = $("compose-body").value.trim();
+  const date = $("compose-date").value;
+  const time = $("compose-time").value || "09:00";
+  const deliveryAt = date ? new Date(`${date}T${time}`).getTime() : NaN;
+
+  if (!body) {
+    setNote($("compose-note"), "Write a few words before sealing this capsule.");
+    $("compose-body").focus();
+    return;
+  }
+  if (!Number.isFinite(deliveryAt) || deliveryAt < Date.now() + 60000) {
+    setNote($("compose-note"), "Please choose a delivery date in the future.");
+    $("compose-date").focus();
+    return;
+  }
+
+  state.busy = true;
+  busy(button, true, "Sealing…");
+  setNote($("compose-note"), "");
+  try {
+    const createdAt = Date.now();
+    const id = newMessageId(createdAt);
+    const enc = await sealText(state.mek, id, state.user.id, { title, body });
+    await api.putMessage(state.token, id, {
+      v: 1,
+      id,
+      userId: state.user.id,
+      type: "text",
+      createdAt,
+      deliveryAt,
+      enc,
+      meta: { clientVersion: "web-1" },
+    });
+    $("compose-title").value = "";
+    $("compose-body").value = "";
+    resetDelivery();
+    $("compose-count").textContent = "0 characters";
+    $("compose-note").textContent = "";
+    rainBurst();
+    toast("Sealed inside your vault.");
+    $("panel").classList.remove("is-open");
+    showPane("compose");
+    await loadLetters();
+  } catch (e) {
+    if (e.code === "unauthorized") {
+      forget();
+      show("view-auth");
+      return;
+    }
+    setNote($("compose-note"), say(e));
+  } finally {
+    state.busy = false;
+    busy(button, false, "");
+  }
+}
+
+/* ── reader ────────────────────────────────────────────────────────── */
+
+async function openLetter(letter) {
+  showPane("reader");
+  $("panel").classList.add("is-open");
+  $("reader-title").textContent = "";
+  $("reader-body").textContent = "Opening…";
+  $("reader-meta").textContent = "";
+  $("reader-type").textContent = "Letter";
+  try {
+    if (!state.loaded.has(letter.id)) {
+      const res = await api.message(state.token, letter.id);
+      const opened = await openText(state.mek, letter.id, state.user.id, res.text.enc);
+      state.loaded.set(letter.id, opened);
+    }
+    const opened = state.loaded.get(letter.id);
+    $("reader-title").textContent = opened.title || "";
+    $("reader-body").textContent = opened.body;
+    $("reader-meta").textContent = `Written ${dateFmt.format(letter.createdAt)} · Opened ${dateFmt.format(letter.deliveryAt)}`;
+    const article = document.querySelector(".letter");
+    article.classList.remove("is-revealed");
+    void article.offsetWidth;
+    article.classList.add("is-revealed");
+    rainBurst(46);
+  } catch (e) {
+    $("reader-body").textContent = say(e);
+  }
+}
+
+/* ── delete, dialog, toast ─────────────────────────────────────────── */
+
+function askDelete(letter) {
+  confirmDialog({
+    title: "Delete sealed capsule?",
+    body: `This letter was set to open on ${dateFmt.format(letter.deliveryAt)}. It will be permanently removed from your vault.`,
+    confirm: "Delete",
+    onConfirm: async () => {
+      try {
+        await api.deleteMessage(state.token, letter.id);
+        toast("Capsule deleted.");
+        await loadLetters();
+      } catch (e) {
+        toast(say(e));
+      }
+    },
+  });
+}
+
+let dialogAction = null;
+
+function confirmDialog({ title, body, confirm, onConfirm }) {
+  $("dialog-title").textContent = title;
+  $("dialog-body").textContent = body;
+  $("dialog-confirm").textContent = confirm;
+  dialogAction = onConfirm;
+  $("dialog-scrim").hidden = false;
+  $("dialog-confirm").focus();
+}
+
+function hideDialog() {
+  $("dialog-scrim").hidden = true;
+  dialogAction = null;
+}
+
+$("dialog-cancel").addEventListener("click", hideDialog);
+$("dialog-confirm").addEventListener("click", async () => {
+  const action = dialogAction;
+  hideDialog();
+  if (action) await action();
+});
+$("dialog-scrim").addEventListener("click", (event) => {
+  if (event.target === $("dialog-scrim")) hideDialog();
+});
+
+let toastTimer = 0;
+function toast(message) {
+  const el = $("toast");
+  el.textContent = message;
+  el.classList.add("is-shown");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("is-shown"), 2600);
+}
+
+/* ── atmosphere: grain, and gold dust on the moments that matter ───── */
+
+function paintGrain() {
+  const canvas = $("grain");
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  const width = Math.floor(window.innerWidth * ratio);
+  const height = Math.floor(window.innerHeight * ratio);
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, width, height);
+  const dots = Math.min(4200, Math.round((width * height) / 900));
+  ctx.fillStyle = "rgba(242, 240, 234, 0.024)";
+  for (let i = 0; i < dots; i += 1) {
+    ctx.fillRect(Math.random() * width, Math.random() * height, ratio, ratio);
+  }
+}
+
+const RAIN_SHADES = ["#9c7b32", "#c9a44c", "#e5c46d", "#fff0bd"];
+
+function rainBurst(count = 72) {
+  if (reducedMotion) return;
+  const canvas = $("rain");
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(window.innerWidth * ratio);
+  canvas.height = Math.floor(window.innerHeight * ratio);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const particles = Array.from({ length: count }, () => ({
+    x: Math.random() * width,
+    y: -20 - Math.random() * height * 0.35,
+    size: 0.8 + Math.random() * 1.8,
+    speed: 90 + Math.random() * 190,
+    drift: (Math.random() - 0.5) * 40,
+    shade: RAIN_SHADES[Math.floor(Math.random() * RAIN_SHADES.length)],
+    life: 0.6 + Math.random() * 0.5,
+  }));
+  const started = performance.now();
+  const tick = (now) => {
+    const elapsed = (now - started) / 1000;
+    ctx.clearRect(0, 0, width, height);
+    let alive = false;
+    for (const p of particles) {
+      const y = p.y + p.speed * elapsed;
+      if (y > height + 20) continue;
+      alive = true;
+      const fade = Math.max(0, 1 - elapsed / p.life);
+      ctx.globalAlpha = fade * 0.85;
+      ctx.fillStyle = p.shade;
+      ctx.beginPath();
+      ctx.arc(p.x + Math.sin(elapsed * 2 + p.drift) * 6, y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (alive && elapsed < 1.8) requestAnimationFrame(tick);
+    else ctx.clearRect(0, 0, width, height);
+  };
+  requestAnimationFrame(tick);
+}
+
+window.addEventListener("resize", paintGrain);
+boot();

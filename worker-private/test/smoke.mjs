@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The private worker end to end, against a running pair of workers.
 //
-//   PUBLIC_BASE=https://futureme.<sub>.workers.dev \
-//   PRIVATE_BASE=https://futureme-private.<sub>.workers.dev \
+//   PUBLIC_BASE=https://futurity.<sub>.workers.dev \
+//   PRIVATE_BASE=https://futurity-private.<sub>.workers.dev \
 //   ADMIN_TOKEN=... node test/smoke.mjs
 //
 // PRIVATE_BASE may point at a local `wrangler dev` instead, as long as its

@@ -19,7 +19,7 @@ export default {
 
       if (p === "/") {
         if (method !== "GET") return err("method_not_allowed");
-        return json({ service: "futureme-accounts", version: 1, time: Date.now() });
+        return json({ service: "futurity-accounts", version: 1, time: Date.now() });
       }
       if (p === "/health") {
         if (method !== "GET") return err("method_not_allowed");

@@ -1,16 +1,16 @@
-# FutureMe backend
+# Futurity backend
 
 Two Cloudflare Workers over two D1 databases, plus one private GitHub repository
 that holds the letters as ciphertext. Nothing here touches the Android app's
 design: this is the layer underneath its screens.
 
-- `worker/` — the public worker, `futureme`. It owns identity: accounts, invite
+- `worker/` — the public worker, `futurity`. It owns identity: accounts, invite
   codes, sessions, preferences, and the locked key envelope.
-- `worker-private/` — the private worker, `futureme-private`. It owns letters:
+- `worker-private/` — the private worker, `futurity-private`. It owns letters:
   the message index, the repository writes, the delivery clock, the Telegram
   reminders. It asks the public worker whose token it holds and never trusts a
   user id from a request body.
-- `abdullah4xx/futureme-private` — the content repository. One folder per
+- `abdullah4xx/futurity-private` — the content repository. One folder per
   account, one file per message. The Workers hold ciphertext they cannot open.
 
 Both Workers run on Cloudflare's free plan. No paid service, no R2, no card.
@@ -21,7 +21,7 @@ Both Workers run on Cloudflare's free plan. No paid service, no R2, no card.
 
 ```
 worker/                      public worker
-  wrangler.toml              name futureme, D1 binding DB -> futureme-db
+  wrangler.toml              name futurity, D1 binding DB -> futureme-db
   migrations/0001_accounts.sql
   src/index.js               router, preflight, top-level error handling
   src/http.js                json, err, readJson, validation helpers
@@ -36,8 +36,8 @@ worker/                      public worker
   test/smoke.mjs             end to end against a running pair of workers
 
 worker-private/              private worker
-  wrangler.toml              name futureme-private, D1 DB -> futureme-msg-db,
-                             service binding IDENTITY -> futureme, cron every minute
+  wrangler.toml              name futurity-private, D1 DB -> futureme-msg-db,
+                             service binding IDENTITY -> futurity, cron every minute
   migrations/0001_messages.sql
   src/index.js               router, cron handler
   src/http.js                shared helpers
@@ -58,7 +58,7 @@ worker-private/              private worker
 These five things are the owner's, and none of them is ever written into this
 repository:
 
-1. The private repository `abdullah4xx/futureme-private`, private, with one
+1. The private repository `abdullah4xx/futurity-private`, private, with one
    commit on `main` so the branch exists.
 2. A fine-grained personal access token for that repository only, with
    `Contents: Read and write` and nothing else. It becomes the private worker's
@@ -82,7 +82,7 @@ npx wrangler d1 migrations apply futureme-db --local
 npx wrangler d1 migrations apply futureme-db --remote
 npx wrangler secret put PASS_PEPPER                  # openssl rand -hex 32
 npx wrangler secret put ADMIN_TOKEN                  # openssl rand -hex 32
-npx wrangler deploy                                  # prints https://futureme.<subdomain>.workers.dev
+npx wrangler deploy                                  # prints https://futurity.<subdomain>.workers.dev
 
 # ---------- private worker ----------
 cd ../worker-private
@@ -93,11 +93,11 @@ npx wrangler d1 migrations apply futureme-msg-db --remote
 npx wrangler secret put GITHUB_TOKEN
 npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
-npx wrangler deploy                                  # prints https://futureme-private.<subdomain>.workers.dev
+npx wrangler deploy                                  # prints https://futurity-private.<subdomain>.workers.dev
 
 # ---------- the Telegram webhook, once, after the private worker is live ----------
 curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
-  -d "url=https://futureme-private.<subdomain>.workers.dev/telegram/webhook" \
+  -d "url=https://futurity-private.<subdomain>.workers.dev/telegram/webhook" \
   -d "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
   -d 'allowed_updates=["message"]'
 ```
@@ -118,8 +118,8 @@ Tests:
 cd worker         && npm test                     # node --test test/
 cd ../worker-private && npm test
 
-PUBLIC_BASE=https://futureme.<sub>.workers.dev \
-PRIVATE_BASE=https://futureme-private.<sub>.workers.dev \
+PUBLIC_BASE=https://futurity.<sub>.workers.dev \
+PRIVATE_BASE=https://futurity-private.<sub>.workers.dev \
 ADMIN_TOKEN=... node worker/test/smoke.mjs
 ```
 
@@ -181,8 +181,8 @@ Errors, both workers: `bad_request`, `bad_payload`, `id_invalid`,
 ## 6. curl walkthrough
 
 ```bash
-BASE=https://futureme.<subdomain>.workers.dev
-PRIVATE_BASE=https://futureme-private.<subdomain>.workers.dev
+BASE=https://futurity.<subdomain>.workers.dev
+PRIVATE_BASE=https://futurity-private.<subdomain>.workers.dev
 ADMIN_TOKEN=<the value set with wrangler secret put ADMIN_TOKEN>
 
 # 1. Alive?
@@ -220,7 +220,7 @@ curl -s "$PRIVATE_BASE/messages/msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W" -H "Authorizatio
 curl -s -X PUT "$PRIVATE_BASE/messages/msg_01JQ8Z4M2C7P9R1T3V5W7X9Y0Z/voice" \
   -H "Authorization: Bearer fm_<token>" \
   -H "content-type: application/octet-stream" \
-  -H "X-FutureMe-Meta: <base64url of the meta JSON>" \
+  -H "X-Futurity-Meta: <base64url of the meta JSON>" \
   --data-binary @voice.enc
 
 # 10. Delete
@@ -244,7 +244,9 @@ in a row is `too_many_attempts`.
 
 ### The real transcript
 
-Captured on 22 December 2026. The public half ran against the deployed worker
+Captured on 22 December 2026, before the product was renamed from FutureMe to
+Futurity, so the hosts, ids and codes in it are the old ones; the code and the
+behaviour are the same. The public half ran against the deployed worker
 (`futureme.abdullah684u.workers.dev`); the letters half ran against a local copy
 of the private worker whose `IDENTITY` binding reached that same deployment,
 with the content repository on a throwaway branch so `main` stayed empty. Ids,
@@ -656,8 +658,8 @@ npx wrangler d1 export futureme-db --remote --output accounts-backup.sql
 npx wrangler d1 export futureme-msg-db --remote --output messages-backup.sql
 
 # what the workers are doing right now
-npx wrangler tail futureme
-npx wrangler tail futureme-private
+npx wrangler tail futurity
+npx wrangler tail futurity-private
 
 # run the delivery tick on demand, locally
 npx wrangler dev --test-scheduled
@@ -685,6 +687,18 @@ Not yet verified, because the two secrets are still missing: the production
 `500 storage_misconfigured` for now) and `TELEGRAM_BOT_TOKEN` (so the webhook is
 not registered and no nudge has ever been sent). Both are one `wrangler secret
 put` each, and the smoke script covers them the moment they exist.
+
+Two names deliberately did not change, so nobody is surprised by them later:
+
+- The databases are still `futureme-db` and `futureme-msg-db`. They are internal
+  names that no user ever sees, and renaming a D1 database means creating a new
+  one and moving the data. The workers and the repositories are Futurity; the
+  databases keep their original names.
+- The encryption domain strings are still `futureme-key-v1`, `futureme-msg-v1`
+  and `futureme-voice-v1`. They are wire constants that bind the envelope and
+  every ciphertext to its account and message, and the plan's worked examples
+  depend on them byte for byte. Changing them would make every existing
+  ciphertext unopenable and break the app's implementation.
 
 ## 7. What the server can see, and what it cannot
 
@@ -721,8 +735,8 @@ A delete made offline promises nothing until it syncs: until `DELETE
 The bot is a reminder channel and nothing else. It sends exactly one kind of
 message, with no content:
 
-> ⏳ وصل ميعاد رسالة من نفسك. افتح FutureMe.
-> A letter from your past self is due. Open FutureMe.
+> ⏳ وصل ميعاد رسالة من نفسك. افتح Futurity.
+> A letter from your past self is due. Open Futurity.
 
 The webhook handles `/start <code>` and nothing else. Any other update, of any
 type, is answered with one fixed line ("this bot only sends reminders; write in
@@ -763,19 +777,19 @@ content is a bug, not a feature.
 اتنين Workers على Cloudflare فوق قاعدتي D1، وريبو GitHub خاص فيه الرسايل مشفرة.
 مفيش أي حاجة هنا بتلمس تصميم التطبيق: ده اللي تحت الشاشات.
 
-- `worker/` — الـWorker العام `futureme`: الحسابات، أكواد الدعوة، الجلسات،
+- `worker/` — الـWorker العام `futurity`: الحسابات، أكواد الدعوة، الجلسات،
   الإعدادات، وقفل المفتاح.
-- `worker-private/` — الـWorker الخاص `futureme-private`: فهرس الرسايل، الكتابة في
+- `worker-private/` — الـWorker الخاص `futurity-private`: فهرس الرسايل، الكتابة في
   الريبو، ساعة التسليم، وتنبيهات تيليجرام. بيسأل الـWorker العام صاحب التوكن،
   وعمره ما يثق في `userId` جاي من الطلب.
-- `abdullah4xx/futureme-private` — ريبو المحتوى: فولدر لكل حساب، وملف لكل رسالة،
+- `abdullah4xx/futurity-private` — ريبو المحتوى: فولدر لكل حساب، وملف لكل رسالة،
   مشفر على الجهاز.
 
 الاتنين شغالين على الخطة المجانية. مفيش أي خدمة مدفوعة.
 
 ## الإعداد مرة واحدة
 
-1. ريبو خاص `abdullah4xx/futureme-private` فيه كوميت واحد على `main`.
+1. ريبو خاص `abdullah4xx/futurity-private` فيه كوميت واحد على `main`.
 2. توكن GitHub دقيق (fine-grained) على الريبو ده بس، صلاحية `Contents: Read and
    write` ومش أكتر. بيتحفظ كـ`GITHUB_TOKEN` في الـWorker الخاص.
 3. بوت تيليجرام من `@BotFather`. التوكن في `TELEGRAM_BOT_TOKEN`، والاسم في

@@ -38,7 +38,7 @@ test("usernames: the documented pattern", () => {
 });
 
 test("usernames: reserved names are refused", () => {
-  for (const name of ["admin", "administrator", "root", "system", "futureme", "support", "help", "api", "www", "me", "null", "undefined", "test"]) {
+  for (const name of ["admin", "administrator", "root", "system", "futureme", "futurity", "support", "help", "api", "www", "me", "null", "undefined", "test"]) {
     assert.equal(reservedUsername(name), true, name);
   }
   assert.equal(reservedUsername("abdullah"), false);

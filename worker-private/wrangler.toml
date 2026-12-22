@@ -1,4 +1,4 @@
-name = "futureme-private"
+name = "futurity-private"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
@@ -10,13 +10,13 @@ migrations_dir = "migrations"
 
 [[services]]
 binding = "IDENTITY"
-service = "futureme"
+service = "futurity"
 
 [triggers]
 crons = ["* * * * *"]
 
 [vars]
 GITHUB_OWNER = "abdullah4xx"
-GITHUB_REPO = "futureme-private"
+GITHUB_REPO = "futurity-private"
 GITHUB_BRANCH = "main"
 TELEGRAM_BOT_USERNAME = "futureme_bot"

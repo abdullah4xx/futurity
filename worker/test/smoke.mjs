@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The walkthrough from section 11.5, against a running pair of workers.
 //
-//   PUBLIC_BASE=https://futureme.<sub>.workers.dev \
-//   PRIVATE_BASE=https://futureme-private.<sub>.workers.dev \
+//   PUBLIC_BASE=https://futurity.<sub>.workers.dev \
+//   PRIVATE_BASE=https://futurity-private.<sub>.workers.dev \
 //   ADMIN_TOKEN=... node test/smoke.mjs
 //
 // Exits non-zero on the first failure. Steps that need the private content
@@ -118,7 +118,7 @@ async function main() {
   const health = await call(PUBLIC_BASE, "/health");
   ok(health.status === 200 && health.body.ok === true, "public /health answers ok", `${health.status}`);
   const root = await call(PUBLIC_BASE, "/");
-  ok(root.status === 200 && root.body.service === "futureme-accounts", "public / names the service");
+  ok(root.status === 200 && root.body.service === "futurity-accounts", "public / names the service");
   const config = await call(PUBLIC_BASE, "/config");
   ok(config.status === 200 && typeof config.body.privateBaseUrl === "string", "/config names the private worker");
   if (PRIVATE_BASE) {

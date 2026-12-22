@@ -91,7 +91,7 @@ export async function readJson(request, max = MAX_BODY) {
 export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 
 export const RESERVED_USERNAMES = new Set([
-  "admin", "administrator", "root", "system", "futureme", "support", "help",
+  "admin", "administrator", "root", "system", "futureme", "futurity", "support", "help",
   "api", "www", "me", "null", "undefined", "test",
 ]);
 

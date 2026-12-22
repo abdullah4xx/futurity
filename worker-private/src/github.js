@@ -25,7 +25,7 @@ async function raw(env, method, path, body) {
     Authorization: `Bearer ${env.GITHUB_TOKEN}`,
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "futureme-worker",
+    "User-Agent": "futurity-worker",
   };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let res;

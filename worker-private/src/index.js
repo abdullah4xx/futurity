@@ -24,7 +24,7 @@ export default {
       }
       if (p === "/") {
         if (method !== "GET") return err("method_not_allowed");
-        return json({ service: "futureme-private", version: 1, time: Date.now() });
+        return json({ service: "futurity-private", version: 1, time: Date.now() });
       }
 
       if (p === "/sync" || p === "/messages") {

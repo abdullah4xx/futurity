@@ -405,16 +405,6 @@ fun VaultScreen(
                                 color = palette.textPrimary,
                                 textAlign = TextAlign.Center
                             )
-                            Text(
-                                text = strings.vaultEmptyBody,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = supportingFamily,
-                                    fontSize = 13.5.sp,
-                                    lineHeight = 20.sp
-                                ),
-                                color = palette.textSecondary.copy(alpha = 0.76f),
-                                textAlign = TextAlign.Center
-                            )
                         }
                     }
                 } else {

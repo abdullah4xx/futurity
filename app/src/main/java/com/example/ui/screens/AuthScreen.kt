@@ -325,42 +325,6 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(Modifier.width(4.dp))
-
-                // Integrated Circular Cap for Web Worker Account Creation
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .graphicsLayer {
-                            scaleX = circleScale
-                            scaleY = circleScale
-                        }
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(
-                                    palette.accentPrimary.copy(alpha = 0.32f),
-                                    circleBgColor
-                                )
-                            )
-                        )
-                        .border(1.2.dp, palette.accentPrimary, CircleShape)
-                        .clickable(
-                            interactionSource = circleInteractionSource,
-                            indication = ripple(color = palette.accentLight)
-                        ) {
-                            openSignupUrl()
-                        }
-                        .testTag("auth_signup_circle_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = FmIcons.PersonAdd,
-                        contentDescription = if (language == com.example.core.localization.AppLanguage.AR) "إنشاء حساب على الموقع" else "Create account on website",
-                        tint = palette.accentLight,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
             }
 
             Spacer(Modifier.height(10.dp))

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>Futurity — a vault for letters that wait</title>
+<meta name="description" content="Seal a letter today, open it when its moment comes. Futurity keeps letters encrypted on your device until the day you choose. Android and web, invite only.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Futurity — a vault for letters that wait">
+<meta property="og:description" content="Seal a letter today, open it when its moment comes. Encrypted on your device, sealed until the day you chose.">
+<meta property="og:image" content="https://abdullah4xx.github.io/futurity/images/vault-signup.png">
+<meta property="og:url" content="https://abdullah4xx.github.io/futurity/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="sunburst.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="grain" aria-hidden="true"></canvas>
+
+<svg class="svg-defs" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <symbol id="sunburst" viewBox="0 0 24 24">
+      <path d="M11.65 8.18L12.00 0.48L12.35 8.18ZM12.98 8.29L14.79 4.33L13.63 8.53ZM14.19 8.85L19.40 3.18L14.72 9.29ZM15.14 9.79L19.07 7.92L15.49 10.39ZM15.71 10.99L23.34 10.00L15.83 11.68ZM15.83 12.32L20.04 13.42L15.71 13.01ZM15.49 13.61L21.98 17.76L15.14 14.21ZM14.72 14.71L17.25 18.25L14.19 15.15ZM13.63 15.47L15.94 22.83L12.98 15.71ZM12.35 15.82L12.00 20.16L11.65 15.82ZM11.02 15.71L8.06 22.83L10.37 15.47ZM9.81 15.15L6.75 18.25L9.28 14.71ZM8.86 14.21L2.02 17.76L8.51 13.61ZM8.29 13.01L3.96 13.42L8.17 12.32ZM8.17 11.68L0.66 10.00L8.29 10.99ZM8.51 10.39L4.93 7.92L8.86 9.79ZM9.28 9.29L4.60 3.18L9.81 8.85ZM10.37 8.53L9.21 4.33L11.02 8.29Z"/>
+      <circle cx="12" cy="12" r="4.416" class="sunburst-core"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="bar" id="bar">
+  <a class="bar__brand" href="#top" aria-label="Futurity, to the top">
+    <svg class="mark" aria-hidden="true"><use href="#sunburst"/></svg>
+    <span class="wordmark">Futur<em>ity</em></span>
+  </a>
+  <nav class="bar__nav" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#vault">The vault</a>
+    <a href="#questions">Questions</a>
+  </nav>
+  <div class="bar__end">
+    <a class="lang" href="ar.html" hreflang="ar" lang="ar">العربية</a>
+    <a class="btn btn--primary btn--sm" href="https://futurity.abdullah684u.workers.dev/"><span class="btn__long">Open the web vault</span><span class="btn__short">Web vault</span></a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="hero__copy">
+      <p class="eyebrow"><span class="eyebrow__dot"></span>Invite only<span class="eyebrow__sep"></span>Android and web</p>
+      <h1 class="display">Seal a letter today.<span class="display__sub">Open it when its moment comes.</span></h1>
+      <p class="lede">Futurity keeps letters that are not ready to be read. Write one, choose the day it opens, and it waits in a vault that only your key can open.</p>
+      <div class="actions">
+        <a class="btn btn--primary" href="https://futurity.abdullah684u.workers.dev/">Open the web vault</a>
+        <a class="btn btn--ghost" href="https://github.com/abdullah4xx/futurity">Read the code</a>
+      </div>
+      <p class="fineprint">The vault is invite only.</p>
+    </div>
+
+    <figure class="shot hero__shot">
+      <div class="shot__frame shot__frame--phone">
+        <img src="images/vault-signup.png" width="390" height="700" alt="Futurity's create-account screen: the sunburst mark, the heading A vault of your own, and the invitation code panel reading waiting.">
+      </div>
+      <figcaption>First run. Creating a vault with an invite code.</figcaption>
+    </figure>
+  </section>
+
+  <section class="band band--facts" aria-label="At a glance">
+    <ul class="facts">
+      <li>Encrypted before it leaves your device</li>
+      <li>One key, and no recovery</li>
+      <li>Letters, and voice notes</li>
+    </ul>
+  </section>
+
+  <section class="section" id="how">
+    <div class="wrap">
+      <header class="section__head reveal">
+        <p class="label">How it works</p>
+        <h2 class="headline">Three steps, then it is out of your hands.</h2>
+      </header>
+      <ol class="steps">
+        <li class="step reveal">
+          <span class="step__num">01</span>
+          <h3 class="step__title">Write it</h3>
+          <p class="step__body">A title and a letter, in your own words. Text from the phone or the web, or a voice note when the words are better said than typed.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step__num">02</span>
+          <h3 class="step__title">Choose the day</h3>
+          <p class="step__body">Pick the date it opens. Until then it sits in the vault, sealed and counted, and the date can still move.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step__num">03</span>
+          <h3 class="step__title">Open it</h3>
+          <p class="step__body">On the day it unlocks by itself. Link the Telegram bot and a reminder reaches you that morning, so you know it is waiting.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section section--rule" id="privacy">
+    <div class="wrap wrap--split">
+      <header class="section__head reveal">
+        <p class="label">Privacy</p>
+        <h2 class="headline">The server cannot read your letters.</h2>
+        <p class="section__lede">A letter is encrypted on your device before it goes anywhere. What leaves is ciphertext: one file per letter, in a private repository that the vault writes to and nothing else reads. The worker that dates and delivers them holds the ciphertext, so a letter can be stored and delivered without ever being opened by the machine that keeps it.</p>
+      </header>
+      <ul class="claims reveal">
+        <li>The key comes from your password, made on your device.</li>
+        <li>The server keeps a locked envelope, never the key.</li>
+        <li>Delivery is a date, not a decision. Nothing opens early.</li>
+        <li>One account, one key, on the phone and in the browser.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--key">
+    <div class="wrap">
+      <div class="keypanel reveal">
+        <div class="keypanel__head">
+          <span class="keypanel__label">Your key</span>
+          <span class="keypanel__state"><span class="keypanel__dot"></span>No recovery</span>
+        </div>
+        <h2 class="headline headline--tight">There is no reset.</h2>
+        <p class="keypanel__body">No reset link, and no support desk holding a master key. If the password goes, the letters stay shut, which is the whole point of a vault nobody else can open. Change the password and the key is rewrapped rather than replaced, so the letters come with you.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--rule" id="vault">
+    <div class="wrap wrap--split wrap--split--shot">
+      <header class="section__head reveal">
+        <p class="label">The vault</p>
+        <h2 class="headline">One screen, one bar, the letters you sealed.</h2>
+        <p class="section__lede">Nothing to sort and nothing to tidy. The vault is a list of dates, and the bar under it is where the next letter starts. A letter that has opened stays where it was written, so the vault reads back like a diary you kept without meaning to.</p>
+        <p class="section__lede">Signing in happens once. After that the app opens straight into the vault and never asks again, on the phone or in the browser.</p>
+      </header>
+      <figure class="shot reveal">
+        <div class="shot__frame shot__frame--phone">
+          <img src="images/app-signin.png" width="720" height="1600" loading="lazy" alt="The Futurity Android app's sign-in screen: Sign In, a line asking for a username and password, both fields, a Sign In button, and a link to create an account on the website.">
+        </div>
+        <figcaption>The app asks once. After that it opens on the vault.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" id="doors">
+    <div class="wrap">
+      <div class="wrap__split-inner">
+        <header class="section__head reveal">
+          <p class="label">Two doors</p>
+          <h2 class="headline">The app in your pocket, the vault on a desk.</h2>
+          <p class="section__lede">The Android app is written in Kotlin and Compose, made for a phone in the hand. The web vault is the same account in a browser, for the letters that want a keyboard. Both read the same key and the same dates, and a letter written in one is waiting in the other.</p>
+        </header>
+        <ul class="claims claims--doors reveal">
+          <li><span class="claims__name">Android</span><span class="claims__note">Kotlin, Jetpack Compose. Install the build from the repository.</span></li>
+          <li><span class="claims__name">Web</span><span class="claims__note">The same vault in a browser, at the address behind the button above.</span></li>
+          <li><span class="claims__name">Telegram</span><span class="claims__note">An optional link, so a reminder finds you on the morning a letter opens.</span></li>
+        </ul>
+      </div>
+      <figure class="shot shot--wide reveal">
+        <div class="shot__frame shot__frame--desk">
+          <img src="images/vault-desktop.png" width="1024" height="620" loading="lazy" alt="The Futurity web vault in a desktop browser: the mark and wordmark on the left, the sign-in panel on the right.">
+        </div>
+        <figcaption>The same vault at a desk.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section section--rule" id="questions">
+    <div class="wrap wrap--narrow">
+      <header class="section__head reveal">
+        <p class="label">Questions</p>
+        <h2 class="headline">What people ask before the first letter.</h2>
+      </header>
+      <div class="faq reveal">
+        <details>
+          <summary>How do I get in?</summary>
+          <p>With an invite code from the owner. There is no public sign-up, and each code creates one account.</p>
+        </details>
+        <details>
+          <summary>What happens if I forget the password?</summary>
+          <p>The letters stay sealed. There is no recovery, by design: the key is made from the password on your own device, and nobody holds a copy of either.</p>
+        </details>
+        <details>
+          <summary>Can I move a letter once it is sealed?</summary>
+          <p>Yes, while it is still upcoming. After it opens it stays as it was, and a letter you no longer want can be cancelled before its day.</p>
+        </details>
+        <details>
+          <summary>How will I know it is time?</summary>
+          <p>The letter unlocks by itself, so there is nothing to remember. If you have linked the Telegram bot, a reminder reaches you on the day.</p>
+        </details>
+        <details>
+          <summary>What does the server actually hold?</summary>
+          <p>Your username, a locked key envelope, the dates, and the ciphertext of each letter. Not the words, and not the key that would open them.</p>
+        </details>
+        <details>
+          <summary>Where does it run?</summary>
+          <p>Two Cloudflare Workers over two D1 databases for accounts and dates, a private repository for the letters, and the Android app. All of it is in the repository on GitHub.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="wrap wrap--center reveal">
+      <svg class="mark mark--lg" aria-hidden="true"><use href="#sunburst"/></svg>
+      <p class="closing__line">Letters, sealed until their day.</p>
+      <div class="actions actions--center">
+        <a class="btn btn--primary" href="https://futurity.abdullah684u.workers.dev/">Open the web vault</a>
+        <a class="btn btn--ghost" href="https://github.com/abdullah4xx/futurity">Read the code<svg class="btn__icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <div class="foot__brand">
+      <svg class="mark" aria-hidden="true"><use href="#sunburst"/></svg>
+      <span class="wordmark wordmark--sm">Futur<em>ity</em></span>
+    </div>
+    <nav class="foot__links" aria-label="Elsewhere">
+      <a href="https://futurity.abdullah684u.workers.dev/">Web vault</a>
+      <a href="https://github.com/abdullah4xx/futurity">GitHub</a>
+      <a href="https://github.com/abdullah4xx/futurity#readme">README</a>
+      <a href="ar.html" hreflang="ar" lang="ar">العربية</a>
+    </nav>
+    <p class="foot__note">© 2026 Futurity · built by abdullah4xx</p>
+  </div>
+</footer>
+
+<script src="script.js" defer></script>
+</body>
+</html>

@@ -34,6 +34,18 @@ function turnMark() {
     { transform: "rotate(90deg) scale(1)" },
   ], { duration: 420, easing: EASE_IN_OUT });
 }
+// The bar is the only way into the composer, so while the drawer is open the
+// bar is not on screen at all: one door at a time, never two.
+function setPanel(open) {
+  $("panel").classList.toggle("is-open", open);
+  document.body.classList.toggle("is-writing", open);
+}
+
+// A press is answered before the thing it started has finished.
+function press(el) {
+  motion(el, [{ transform: "scale(1)" }, { transform: "scale(0.986)" }], { duration: 110, easing: EASE_OUT });
+}
+
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
@@ -97,8 +109,19 @@ function bindViewport() {
 }
 
 function setNote(el, text) {
-  el.textContent = text || "";
-  if (el.textContent) motion(el, [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], T_FAST);
+  if (!text) {
+    // a note that clears resolves out instead of blinking away
+    if (!el.textContent) return;
+    const out = motion(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: EASE_OUT });
+    if (out) {
+      out.onfinish = () => { el.textContent = ""; };
+      return;
+    }
+    el.textContent = "";
+    return;
+  }
+  el.textContent = text;
+  motion(el, [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], T_FAST);
 }
 
 function busy(button, on, label) {
@@ -399,10 +422,6 @@ const dateFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "lon
 const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 function bindVault() {
-  for (const id of ["rail-new", "vault-new", "empty-new"]) {
-    const button = $(id);
-    if (button) button.addEventListener("click", openCompose);
-  }
   $("fab").addEventListener("click", openCompose);
   $("rail-settings").addEventListener("click", openSettings);
   $("settings-back").addEventListener("click", () => {
@@ -500,6 +519,7 @@ function render() {
   shown.forEach((letter, index) => {
     const card = isUpcoming(letter) ? sealedCard(letter) : openedCard(letter);
     card.style.animationDelay = `${Math.min(index, 6) * 70}ms`;
+    card.addEventListener("pointerdown", () => press(card));
     list.append(card);
   });
   $("panel-stat").textContent = upcoming.length
@@ -532,21 +552,6 @@ function renderFilters(upcomingCount, deliveredCount) {
     });
     nav.append(button);
   }
-}
-
-function ghostCard() {
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = "card card--ghost";
-  card.style.animationDelay = "280ms";
-  const plane = document.createElement("span");
-  plane.className = "icon-mask icon-mask--plane";
-  const label = document.createElement("span");
-  label.className = "card--ghost__label";
-  label.textContent = "Seal another letter";
-  card.append(plane, label);
-  card.addEventListener("click", openCompose);
-  return card;
 }
 
 function sealedCard(letter) {
@@ -715,7 +720,7 @@ const isoDate = (date) => {
 
 function openCompose() {
   showPane("compose");
-  $("panel").classList.add("is-open");
+  setPanel(true);
   setNote($("compose-note"), "");
   if (window.innerWidth >= 1000) $("compose-title").focus();
   else $("compose-body").focus();
@@ -731,7 +736,7 @@ function showPane(which) {
 // One action per control: the close button closes the panel, it does not
 // step back to a screen the person did not ask for.
 function closePanel() {
-  $("panel").classList.remove("is-open");
+  setPanel(false);
   showPane("compose");
 }
 
@@ -781,7 +786,7 @@ async function onSeal(event) {
     rainBurst();
     turnMark();
     toast("Sealed inside your vault.");
-    $("panel").classList.remove("is-open");
+    setPanel(false);
     showPane("compose");
     await loadLetters();
   } catch (e) {
@@ -803,7 +808,7 @@ async function openLetter(letter, fromCard) {
   const panel = $("panel");
   const wasOpen = panel.classList.contains("is-open");
   showPane("reader");
-  panel.classList.add("is-open");
+  setPanel(true);
   // Continuity: the thing that opened should be visibly the thing it became.
   // On a phone the sheet rises from the card's own place in the list; on a
   // desktop it travels in from the edge the reader lives on.
@@ -871,13 +876,26 @@ function confirmDialog({ title, body, confirm, onConfirm }) {
   $("dialog-body").textContent = body;
   $("dialog-confirm").textContent = confirm;
   dialogAction = onConfirm;
-  $("dialog-scrim").hidden = false;
+  const scrim = $("dialog-scrim");
+  scrim.hidden = false;
+  // the same two beats as everything else: the scrim resolves in, the card
+  // rises the last few pixels, so the question arrives rather than appears.
+  motion(scrim, [{ opacity: 0 }, { opacity: 1 }], T_FAST);
+  motion(scrim.querySelector(".dialog"), [{ opacity: 0, transform: "translateY(6px) scale(0.985)" }, { opacity: 1, transform: "none" }], T_FAST);
   $("dialog-confirm").focus();
 }
 
 function hideDialog() {
-  $("dialog-scrim").hidden = true;
+  const scrim = $("dialog-scrim");
   dialogAction = null;
+  const out = motion(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: EASE_OUT });
+  motion(scrim.querySelector(".dialog"), [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.99)" }], { duration: 110, easing: EASE_OUT });
+  if (!out) {
+    scrim.hidden = true;
+    return;
+  }
+  out.onfinish = () => { scrim.hidden = true; };
+  out.oncancel = () => { scrim.hidden = true; };
 }
 
 $("dialog-cancel").addEventListener("click", hideDialog);

@@ -62,7 +62,7 @@
   --fast: var(--t-fast);
   --normal: var(--t-move);
   --slow: var(--t-screen);
-  --reveal: 560ms;
+  --reveal: 420ms;
   --display: "Caveat", "Aref Ruqaa", ui-serif, Georgia, serif;
   --ui: "Inter", "Aref Ruqaa", system-ui, -apple-system, "Segoe UI", sans-serif;
   --gutter: 22px;
@@ -174,7 +174,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .btn--loading span { opacity: 0.6; }
 .btn:focus-visible, .chip:focus-visible, .tab:focus-visible, .icon-btn:focus-visible,
-.link:focus-visible, .card--ghost:focus-visible, .fab:focus-visible {
+.link:focus-visible, .fab:focus-visible {
   outline: 2px solid rgba(232, 199, 125, 0.85);
   outline-offset: 2px;
 }
@@ -491,7 +491,6 @@ h1, h2, h3, p { margin: 0; }
 .field input::-webkit-calendar-picker-indicator { filter: invert(0.72) sepia(1) saturate(2.2) hue-rotate(2deg) brightness(1.05); opacity: 0.75; cursor: pointer; }
 .vault__title { font-family: var(--display); font-size: var(--fs-headline); font-weight: 400; line-height: 1; }
 .vault__sub { color: var(--text-2); font-size: 13px; margin-top: 6px; }
-#vault-new { display: none !important; }
 .letters { display: grid; gap: var(--s4); }
 .vault__loading { color: var(--text-3); font-size: 13px; letter-spacing: 0.3px; padding: var(--s6) 0; text-align: center; }
 .vault__loading::after {
@@ -626,9 +625,21 @@ h1, h2, h3, p { margin: 0; }
   backdrop-filter: blur(10px);
   cursor: pointer;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-  transition: transform 180ms var(--ease), border-color var(--fast) var(--ease);
+  transition: transform 180ms var(--ease), border-color var(--fast) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s;
 }
 .fab:active { transform: scale(0.985); }
+/* the drawer is open: the bar that opened it leaves the screen, so there is
+   never a second door next to the one already open, and the letters behind
+   it step back so nothing is sliced by the edge and still competing */
+body.is-writing .fab {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s linear var(--t-fast);
+}
+body.is-writing .vault { opacity: 0.35; }
+.vault { transition: opacity var(--t-move) var(--ease); }
 .fab__cap {
   width: 30px; height: 30px; padding: 7px; border-radius: var(--r-pill);
   background: linear-gradient(140deg, #9c762f, #d9b262 42%, #fff1c2 62%, #9a732e);
@@ -642,9 +653,7 @@ h1, h2, h3, p { margin: 0; }
   padding: var(--gutter);
   background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(3px);
-  animation: fadeIn var(--normal) var(--ease) both;
 }
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .dialog {
   width: 100%; max-width: 400px;
   background: linear-gradient(180deg, #121212, #0b0b0b);
@@ -652,7 +661,6 @@ h1, h2, h3, p { margin: 0; }
   border-radius: var(--r-dlg);
   padding: var(--s5);
   display: grid; gap: var(--s3);
-  animation: cardIn var(--normal) var(--ease) both;
 }
 .dialog h2 { font-family: var(--display); font-size: 26px; font-weight: 400; }
 .dialog p { color: var(--text-2); font-size: 13.5px; }
@@ -772,7 +780,6 @@ h1, h2, h3, p { margin: 0; }
   .fab { display: flex; left: 268px; right: 0; width: min(420px, calc(100% - var(--s8))); margin: 0 auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
   .vault { padding: var(--s7) var(--s7) 140px; max-width: 780px; margin: 0 auto; overflow-y: auto; height: 100dvh; }
   .vault__title { font-size: 34px; }
-  #vault-new { display: inline-flex; }
   .letters { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); }
 
   /* the panel is what the bar opens, at every size: from the right on a

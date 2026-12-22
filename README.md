@@ -16,6 +16,11 @@
   <img src="docs/screenshots/sign-in.png" width="24%" alt="Sign in">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/home.png" width="24%" alt="Home, signed in">
+  <img src="docs/screenshots/vault.png" width="24%" alt="The vault, with one sealed capsule">
+</p>
+
 ## How it works
 
 1. **Write it.** A title and a letter, from the phone or the browser, or a voice note when the words are better said than typed.

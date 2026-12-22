@@ -562,6 +562,7 @@ function sealedCard(letter) {
   top.className = "card__top";
   const redacted = document.createElement("div");
   redacted.className = "redacted";
+  redacted.setAttribute("aria-label", "Sealed letter, contents hidden until it opens");
   const seed = hash(letter.id);
   for (const width of [86, 62 + (seed % 18), 44 + (seed % 26)]) {
     const line = document.createElement("i");
@@ -585,7 +586,9 @@ function sealedCard(letter) {
   meta.className = "card__meta";
   const pill = document.createElement("span");
   pill.className = "pill pill--upcoming";
-  pill.textContent = "Upcoming";
+  // the word names the state where the content would be, so the redaction
+  // never reads as something still arriving
+  pill.textContent = "Sealed";
   const when = document.createElement("span");
   when.className = "card__when";
   const lock = document.createElement("span");

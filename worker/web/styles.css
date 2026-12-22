@@ -514,13 +514,20 @@ h1, h2, h3, p { margin: 0; }
 }
 @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .card__top { display: flex; align-items: flex-start; gap: var(--s3); }
-.redacted { flex: 1; max-width: 380px; display: grid; gap: 9px; padding-top: 3px; }
+/* a sealed letter has no preview to show: the body is encrypted until the
+   day it opens. These are not loading bars, so they must not look like a
+   skeleton: the lines sit at the letter's own line rhythm and blur out at
+   the right edge, the way writing looks through frosted glass. */
+.redacted { flex: 1; max-width: 380px; display: grid; gap: 11px; padding-top: 4px; }
 .redacted i {
-  display: block; height: 9px; border-radius: 3px;
-  background: linear-gradient(90deg, rgba(232, 199, 125, 0.85), rgba(214, 175, 98, 0.34));
+  display: block; height: 8px; border-radius: 3px;
+  background: linear-gradient(90deg, rgba(232, 199, 125, 0.5), rgba(214, 175, 98, 0.16));
+  filter: blur(0.7px);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 62%, transparent 100%);
 }
-.redacted i:nth-child(2) { background: linear-gradient(90deg, rgba(232, 199, 125, 0.6), rgba(214, 175, 98, 0.22)); }
-.redacted i:nth-child(3) { background: linear-gradient(90deg, rgba(232, 199, 125, 0.4), rgba(214, 175, 98, 0.14)); }
+.redacted i:nth-child(2) { background: linear-gradient(90deg, rgba(232, 199, 125, 0.4), rgba(214, 175, 98, 0.12)); }
+.redacted i:nth-child(3) { background: linear-gradient(90deg, rgba(232, 199, 125, 0.3), rgba(214, 175, 98, 0.09)); }
 .card__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .card__when { font-size: 12.5px; color: var(--text-2); letter-spacing: 0.1px; }
 .card__when b { color: var(--text); font-weight: 400; }
@@ -579,7 +586,15 @@ h1, h2, h3, p { margin: 0; }
   display: flex; flex-direction: column;
 }
 .panel.is-open { transform: none; }
-.panel__pane { display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding: var(--s5) var(--gutter) var(--s8); }
+.panel__pane {
+  display: flex; flex-direction: column; height: 100%; overflow-y: auto;
+  padding: var(--s5) var(--gutter) var(--s8);
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+/* a scrollbar track on a black sheet is a grey stripe across the surface.
+   The pane still scrolls when it truly cannot fit, it just does not draw
+   the track. */
+.panel__pane::-webkit-scrollbar { width: 0; height: 0; }
 .panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
 .panel__title { font-family: var(--display); font-size: 27px; font-weight: 400; }
 .compose-card {
@@ -638,7 +653,10 @@ body.is-writing .fab {
   transform: translateY(10px);
   transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s linear var(--t-fast);
 }
-body.is-writing .vault { opacity: 0.35; }
+/* the letters are behind the drawer, so they stop moving with the wheel:
+   scrolling them while a sheet covers them is scrolling something you
+   cannot see. The scroll position is kept, so closing returns to it. */
+body.is-writing .vault { opacity: 0.35; overflow: hidden; }
 .vault { transition: opacity var(--t-move) var(--ease); }
 .fab__cap {
   width: 30px; height: 30px; padding: 7px; border-radius: var(--r-pill);
@@ -792,7 +810,15 @@ body.is-writing .vault { opacity: 0.35; }
     box-shadow: -30px 0 70px rgba(0, 0, 0, 0.55);
   }
   .panel.is-open { transform: none; }
-  .panel__pane { padding: var(--s7) var(--s6) var(--s7); }
+  .panel__pane { padding: var(--s7) var(--s6) var(--s7); min-height: 0; }
+  /* the drawer is a panel, not a page: at 1280x720 it holds the whole
+     composer without scrolling, so the letter field gives up height
+     before the pane gives up a scrollbar. Only above 1000px, where there
+     is no keyboard to fight. */
+  .compose-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .compose-card > .form { flex: 1 1 auto; min-height: 0; }
+  .field--grow { flex: 1 1 auto; min-height: 0; }
+  .field--grow textarea { flex: 1 1 auto; min-height: 104px; resize: none; }
   .letter__body { font-size: 20px; }
   .toast { bottom: 28px; }
 }

@@ -15,6 +15,12 @@
   <img src="docs/screenshots/sign-in.png" width="24%" alt="Sign in">
 </p>
 
+## How it works
+
+1. **Write it.** A title and a letter, from the phone or the browser, or a voice note when the words are better said than typed.
+2. **Choose the day.** Pick the date it opens. Until then it sits in the vault, sealed and counted.
+3. **Open it.** On the day it unlocks by itself, and the reminder reaches you if Telegram is linked.
+
 ## What it is
 
 Futurity is a time capsule for your own words. You write a letter or record a voice note, pick the day it should arrive, and seal it. Until that day it sits in your vault as ciphertext; on the day it becomes readable in the app, and if you have linked Telegram you get a nudge that a capsule is due, never what is inside it.
@@ -108,6 +114,8 @@ npx wrangler deploy
 - **In the content store.** One folder per account, one file per message, in a private repository the Workers write to with a token scoped to that repository alone. The Workers hold ciphertext they cannot open, and the D1 index holds only what the system needs to deliver: owner, type, dates, flags and the blob that holds the ciphertext.
 - **What the server can see about a letter:** its owner, whether it is text or voice, when it was created, when it is due, whether it was delivered or deleted, its ciphertext size, and a voice note's duration. Not a title, a body, a recipient name, or a byte of audio.
 
+There is no reset link and no master key. If the password is lost, the letters stay shut. That is the price of a vault nobody else can open, and it is the one thing worth understanding before the first letter.
+
 ## Repository layout
 
 ```
@@ -138,6 +146,8 @@ ADMIN_TOKEN=... node worker/test/smoke.mjs
 [MIT](LICENSE).
 
 ---
+
+<div dir="rtl">
 
 <a id="ar"></a>
 ## العربية
@@ -263,3 +273,5 @@ ADMIN_TOKEN=... node worker/test/smoke.mjs
 ### الرخصة
 
 [MIT](LICENSE).
+
+</div>

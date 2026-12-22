@@ -16,11 +16,7 @@ import com.example.data.model.RainIntensity
 import com.example.data.model.StatsRange
 import com.example.data.model.UserAccount
 import com.example.data.model.VoiceRecordingMeta
-import com.example.data.repository.AuthRepository
-import com.example.data.repository.FamilyRepository
 import com.example.data.repository.LocalKeyValueStore
-import com.example.data.repository.MessageRepository
-import com.example.data.repository.PreferencesRepository
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -51,7 +47,7 @@ class InMemoryKeyValueStore : LocalKeyValueStore {
 class LocalMockDataStore(
     private val store: LocalKeyValueStore,
     private val clock: () -> Long = { System.currentTimeMillis() }
-) : AuthRepository, FamilyRepository, MessageRepository, PreferencesRepository {
+) {
 
     private var accounts: MutableList<UserAccount> = loadAccounts()
     private var messages: MutableList<CapsuleMessage> = loadMessages()
@@ -59,10 +55,10 @@ class LocalMockDataStore(
     private var prefs: AppPreferences = loadPreferences()
 
     // --- AuthRepository ---
-    override fun getActiveAccount(): UserAccount? =
+    fun getActiveAccount(): UserAccount? =
         accounts.firstOrNull { it.id == activeAccountId && it.status == AccountStatus.ACTIVE }
 
-    override fun signIn(username: String, password: String): Result<UserAccount> {
+    fun signIn(username: String, password: String): Result<UserAccount> {
         val cleanUser = username.trim().lowercase()
         val match = accounts.firstOrNull { it.username.lowercase() == cleanUser }
             ?: return Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
@@ -77,12 +73,12 @@ class LocalMockDataStore(
         return Result.success(match)
     }
 
-    override fun signOut() {
+    fun signOut() {
         activeAccountId = null
         store.putString(KEY_ACTIVE_USER, null)
     }
 
-    override fun switchAccount(accountId: String): Result<UserAccount> {
+    fun switchAccount(accountId: String): Result<UserAccount> {
         val match = accounts.firstOrNull { it.id == accountId && it.status == AccountStatus.ACTIVE }
             ?: return Result.failure(IllegalArgumentException("ACCOUNT_UNAVAILABLE"))
         activeAccountId = match.id
@@ -91,9 +87,9 @@ class LocalMockDataStore(
     }
 
     // --- FamilyRepository ---
-    override fun getMembers(): List<UserAccount> = accounts.toList()
+    fun getMembers(): List<UserAccount> = accounts.toList()
 
-    override fun addMember(
+    fun addMember(
         displayName: String,
         username: String,
         relation: String,
@@ -122,7 +118,7 @@ class LocalMockDataStore(
         return Result.success(member)
     }
 
-    override fun updateMember(accountId: String, displayName: String, relation: String): Result<UserAccount> {
+    fun updateMember(accountId: String, displayName: String, relation: String): Result<UserAccount> {
         val idx = accounts.indexOfFirst { it.id == accountId }
         if (idx == -1) return Result.failure(IllegalArgumentException("NOT_FOUND"))
         val updated = accounts[idx].copy(
@@ -136,7 +132,7 @@ class LocalMockDataStore(
         return Result.success(updated)
     }
 
-    override fun setMemberActive(accountId: String, active: Boolean): Result<UserAccount> {
+    fun setMemberActive(accountId: String, active: Boolean): Result<UserAccount> {
         val idx = accounts.indexOfFirst { it.id == accountId }
         if (idx == -1) return Result.failure(IllegalArgumentException("NOT_FOUND"))
         val updated = accounts[idx].copy(status = if (active) AccountStatus.ACTIVE else AccountStatus.INACTIVE)
@@ -146,10 +142,10 @@ class LocalMockDataStore(
     }
 
     // --- MessageRepository ---
-    override fun getMessagesForOwner(ownerId: String): List<CapsuleMessage> =
+    fun getMessagesForOwner(ownerId: String): List<CapsuleMessage> =
         messages.filter { it.ownerId == ownerId }.sortedByDescending { it.createdAtMillis }
 
-    override fun saveMessage(message: CapsuleMessage): CapsuleMessage {
+    fun saveMessage(message: CapsuleMessage): CapsuleMessage {
         val idx = messages.indexOfFirst { it.id == message.id && it.ownerId == message.ownerId }
         if (idx >= 0) {
             messages[idx] = message
@@ -160,19 +156,19 @@ class LocalMockDataStore(
         return message
     }
 
-    override fun deleteMessage(ownerId: String, messageId: String): Boolean {
+    fun deleteMessage(ownerId: String, messageId: String): Boolean {
         val removed = messages.removeAll { it.id == messageId && it.ownerId == ownerId }
         if (removed) persistMessages()
         return removed
     }
 
-    override fun clearMessagesForOwner(ownerId: String) {
+    fun clearMessagesForOwner(ownerId: String) {
         if (messages.removeAll { it.ownerId == ownerId }) {
             persistMessages()
         }
     }
 
-    override fun computeStatistics(
+    fun computeStatistics(
         ownerId: String,
         range: StatsRange,
         nowMillis: Long
@@ -204,7 +200,7 @@ class LocalMockDataStore(
     }
 
     // --- PreferencesRepository ---
-    override fun loadPreferences(): AppPreferences {
+    fun loadPreferences(): AppPreferences {
         val raw = store.getString(KEY_PREFS) ?: return AppPreferences()
         return runCatching {
             val obj = JSONObject(raw)
@@ -253,7 +249,7 @@ class LocalMockDataStore(
         }.getOrDefault(AppPreferences())
     }
 
-    override fun savePreferences(preferences: AppPreferences) {
+    fun savePreferences(preferences: AppPreferences) {
         prefs = preferences
         val obj = JSONObject().apply {
             put("language", preferences.language.code)

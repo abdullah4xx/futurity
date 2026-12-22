@@ -67,17 +67,10 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-private enum class MainScreen {
-    HOME,
-    SETTINGS,
-    VAULT
-}
-
 @Composable
 fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
-    var currentScreen by rememberSaveable { mutableStateOf(MainScreen.HOME) }
 
     val targetLanguage = state.preferences.language
     val reducedMotion = state.preferences.reducedMotion
@@ -126,7 +119,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
             contract = ActivityResultContracts.StartActivityForResult()
         ) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
-                currentScreen = MainScreen.VAULT
+                viewModel.navigateTo(AppRoute.Vault)
             }
         }
 
@@ -163,8 +156,28 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                 AnimatedContent(
                     targetState = state.currentRoute,
                     transitionSpec = {
+                        val from = initialState
+                        val to = targetState
+                        val directional = to is AppRoute.Settings || to is AppRoute.Vault ||
+                            from is AppRoute.Settings || from is AppRoute.Vault
                         if (reducedMotion) {
                             fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        } else if (directional) {
+                            val dir = when {
+                                to is AppRoute.Settings -> 1
+                                to is AppRoute.Vault -> -1
+                                from is AppRoute.Vault -> 1
+                                else -> -1
+                            }
+                            val sign = if (isRtl) -dir else dir
+                            (slideInHorizontally(
+                                animationSpec = tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant),
+                                initialOffsetX = { fullWidth -> (fullWidth * 0.16f * sign).toInt() }
+                            ) + fadeIn(tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant))) togetherWith
+                                (slideOutHorizontally(
+                                    animationSpec = tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant),
+                                    targetOffsetX = { fullWidth -> (-fullWidth * 0.10f * sign).toInt() }
+                                ) + fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
                         } else {
                             (fadeIn(tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant))) togetherWith
                                 (fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
@@ -288,7 +301,8 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                             VaultScreen(
                                 messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
                                 onBack = { viewModel.navigateBack() },
-                                onDeleteMessage = { id -> viewModel.deleteMessage(id, "") }
+                                onDeleteMessage = { id -> viewModel.deleteMessage(id, "") },
+                                openVoice = viewModel::openVoice
                             )
                         }
 

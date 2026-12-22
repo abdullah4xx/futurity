@@ -131,7 +131,8 @@ import com.example.ui.theme.appSupportingFontFamily
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
+import android.media.MediaDataSource
+import com.example.data.model.DeliveryStatus
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -150,7 +151,8 @@ fun VaultScreen(
     messages: List<CapsuleMessage>,
     onBack: () -> Unit,
     onDeleteMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    openVoice: suspend (String) -> ByteArray? = { null },
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -167,16 +169,21 @@ fun VaultScreen(
     var dissolvingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var activePlayingId by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var voiceSource by remember { mutableStateOf<MemoryVoiceSource?>(null) }
+    val voiceScope = rememberCoroutineScope()
+    var voiceJob by remember { mutableStateOf<Job?>(null) }
+
+    fun releaseVoice() {
+        mediaPlayer?.release()
+        mediaPlayer = null
+        voiceSource?.close()
+        voiceSource = null
+        activePlayingId = null
+    }
 
     fun performDelete(idToDelete: String) {
-        if (activePlayingId == idToDelete) {
-            runCatching {
-                mediaPlayer?.stop()
-                mediaPlayer?.release()
-            }
-            mediaPlayer = null
-            activePlayingId = null
-        }
+        voiceJob?.cancel()
+        if (activePlayingId == idToDelete) releaseVoice()
         // Trigger Telegram-style stardust dissolve before permanently removing the record
         dissolvingIds = dissolvingIds + idToDelete
     }
@@ -236,38 +243,43 @@ fun VaultScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            runCatching {
-                mediaPlayer?.stop()
-                mediaPlayer?.release()
-            }
-            mediaPlayer = null
+            voiceJob?.cancel()
+            releaseVoice()
         }
     }
 
     fun togglePlayVoice(msg: CapsuleMessage) {
-        val path = msg.voiceMeta?.localFilePath
-        if (path.isNullOrBlank() || !File(path).exists()) return
-        if (activePlayingId == msg.id) {
-            runCatching {
-                mediaPlayer?.stop()
-                mediaPlayer?.release()
+        if (msg.status != DeliveryStatus.DELIVERED) return
+        voiceJob?.cancel()
+        val stop = activePlayingId == msg.id
+        releaseVoice()
+        if (stop) return
+        voiceJob = voiceScope.launch {
+            val bytes = openVoice(msg.id)
+            if (bytes == null) {
+                statusNotice = strings.vaultVoicePlayError
+                return@launch
             }
-            mediaPlayer = null
-            activePlayingId = null
-            return
-        }
-        runCatching {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(path)
-                prepare()
-                setOnCompletionListener {
-                    activePlayingId = null
+            val source = MemoryVoiceSource(bytes)
+            var player: MediaPlayer? = null
+            try {
+                val newPlayer = MediaPlayer().also { player = it }
+                voiceSource = source
+                mediaPlayer = newPlayer
+                activePlayingId = msg.id
+                newPlayer.setDataSource(source)
+                newPlayer.setOnCompletionListener { if (mediaPlayer === it) releaseVoice() }
+                newPlayer.setOnErrorListener { broken, _, _ ->
+                    if (mediaPlayer === broken) releaseVoice()
+                    statusNotice = strings.vaultVoicePlayError
+                    true
                 }
-                start()
+                newPlayer.setOnPreparedListener { if (mediaPlayer === it) it.start() }
+                newPlayer.prepareAsync()
+            } catch (_: Exception) {
+                if (mediaPlayer === player) releaseVoice() else source.close()
+                statusNotice = strings.vaultVoicePlayError
             }
-            activePlayingId = msg.id
         }
     }
 
@@ -276,8 +288,8 @@ fun VaultScreen(
     val sortedMessages = remember(messages) {
         messages.sortedBy { it.deliveryAtMillis }
     }
-    val lockedCount = remember(sortedMessages, nowMillis) {
-        sortedMessages.count { it.deliveryAtMillis > nowMillis }
+    val lockedCount = remember(sortedMessages) {
+        sortedMessages.count { it.status != DeliveryStatus.DELIVERED }
     }
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
@@ -412,7 +424,7 @@ fun VaultScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(sortedMessages, key = { it.id }) { msg ->
-                            val isLocked = msg.deliveryAtMillis > nowMillis
+                            val isLocked = msg.status != DeliveryStatus.DELIVERED
                             val isDissolving = msg.id in dissolvingIds
                             TelegramDissolveContainer(
                                 seed = msg.id.hashCode(),
@@ -986,9 +998,6 @@ private fun SealedEnvelopeCard(
                         Spacer(Modifier.height(12.dp))
 
                         if (message.type == MessageType.VOICE) {
-                            val filePath = message.voiceMeta?.localFilePath
-                            val fileExists = !filePath.isNullOrBlank() && File(filePath).exists()
-                            if (fileExists) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1013,13 +1022,6 @@ private fun SealedEnvelopeCard(
                                         color = palette.accentLight
                                     )
                                 }
-                            } else {
-                                Text(
-                                    text = strings.vaultVoicePlayError,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = supportingFamily),
-                                    color = palette.textSecondary
-                                )
-                            }
                         } else {
                             Text(
                                 text = message.content,
@@ -1520,4 +1522,16 @@ private fun SealedGoldenWaveformPlaceholder(
             )
         }
     }
+}
+
+private class MemoryVoiceSource(private var bytes: ByteArray?) : MediaDataSource() {
+    @Synchronized override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        val data = bytes ?: return -1
+        if (position < 0 || position >= data.size) return -1
+        val count = minOf(size, data.size - position.toInt())
+        data.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+        return count
+    }
+    @Synchronized override fun getSize(): Long = bytes?.size?.toLong() ?: 0L
+    @Synchronized override fun close() { bytes?.fill(0); bytes = null }
 }

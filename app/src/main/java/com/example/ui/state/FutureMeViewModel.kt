@@ -7,9 +7,9 @@ import com.example.core.localization.AppLanguage
 import com.example.core.update.AppUpdateManager
 import com.example.core.update.AppUpdateStatus
 import com.example.core.util.DateUtils
-import com.example.data.mock.LocalMockDataStore
-import com.example.data.mock.SharedPrefsKeyValueStore
+import com.example.data.remote.ApiFailure
 import com.example.data.repository.RepositoryContainer
+import com.example.data.repository.recoverably
 import com.example.data.model.AccountStatus
 import com.example.data.model.AppPreferences
 import com.example.data.model.AppThemeStyle
@@ -22,7 +22,9 @@ import com.example.data.model.RainIntensity
 import com.example.data.model.StatsRange
 import com.example.data.model.UserAccount
 import com.example.data.model.VoiceRecordingMeta
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +73,8 @@ data class FutureMeUiState(
 
 class FutureMeViewModel(application: Application) : AndroidViewModel(application) {
     private val dataStore = RepositoryContainer(application)
+    private var messageObserver: Job? = null
+    private var syncJob: Job? = null
     private val appUpdateManager = AppUpdateManager(application)
 
     val updateStatus: StateFlow<AppUpdateStatus> = appUpdateManager.status
@@ -88,22 +92,14 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
-            delay(650) // brief refined wordmark entrance
-            val prefs = dataStore.loadPreferences()
-            val active = dataStore.getActiveAccount()
-            val startRoute = when {
-                active != null -> AppRoute.Home
-                !prefs.hasCompletedOnboarding -> AppRoute.Onboarding
-                else -> AppRoute.Login
+            recoverably { dataStore.start() }
+            if (_uiState.value.activeAccount == null) {
+                _uiState.update { it.copy(currentRoute = AppRoute.Login) }
             }
-            if (active != null) {
-                loadAccountData(active)
-            } else {
-                refreshMessages(LOCAL_VAULT_OWNER_ID)
-            }
-            _uiState.update { it.copy(currentRoute = startRoute, backStack = emptyList()) }
-            if (prefs.serverUrl.isNotBlank() && prefs.updateNotificationsEnabled) {
-                checkForUpdates()
+        }
+        viewModelScope.launch {
+            dataStore.account.collectLatest { account ->
+                if (account == null && _uiState.value.activeAccount != null) clearAccount()
             }
         }
     }
@@ -152,7 +148,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     // --- Onboarding ---
     fun completeOnboarding() {
         val updated = _uiState.value.preferences.copy(hasCompletedOnboarding = true)
-        dataStore.savePreferences(updated)
+        viewModelScope.launch { recoverably { dataStore.savePreferences(updated) } }
         _uiState.update { it.copy(preferences = updated) }
         navigateTo(AppRoute.Login, clearBackStack = true)
     }
@@ -165,33 +161,27 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _uiState.update { it.copy(loginLoading = true, loginError = null) }
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        viewModelScope.launch {
             val result = dataStore.signIn(username, password)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                result.fold(
-                    onSuccess = { account ->
-                        loadAccountData(account)
-                        _uiState.update {
-                            it.copy(
-                                loginLoading = false,
-                                loginError = null,
-                                currentRoute = AppRoute.Home,
-                                backStack = emptyList()
-                            )
-                        }
-                        triggerGoldenRainBurst("INTERACTION")
-                    },
-                    onFailure = { error ->
-                        val errCode = when (error.message) {
-                            "invalid_credentials", "INVALID_CREDENTIALS" -> "INVALID"
-                            "account_disabled" -> "ACCOUNT_DISABLED"
-                            "too_many_attempts" -> "TOO_MANY_ATTEMPTS"
-                            else -> "INVALID"
-                        }
-                        _uiState.update { it.copy(loginLoading = false, loginError = errCode) }
+            result.fold(
+                onSuccess = { account ->
+                    loadAccountData(account)
+                    _uiState.update {
+                        it.copy(
+                            loginLoading = false,
+                            loginError = null,
+                            preferences = dataStore.loadPreferences(),
+                            currentRoute = AppRoute.Home,
+                            backStack = emptyList()
+                        )
                     }
-                )
-            }
+                    triggerGoldenRainBurst("INTERACTION")
+                },
+                onFailure = { failure ->
+                    val code = if ((failure as? ApiFailure)?.status == 429) "EMPTY" else "INVALID"
+                    _uiState.update { it.copy(loginLoading = false, loginError = code) }
+                }
+            )
         }
     }
 
@@ -200,10 +190,17 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun signOut() {
-        dataStore.signOut()
+        viewModelScope.launch { recoverably { dataStore.signOut() }; clearAccount() }
+    }
+
+    private fun clearAccount() {
+        messageObserver?.cancel()
+        syncJob?.cancel()
         _uiState.update {
             it.copy(
                 activeAccount = null,
+                familyMembers = emptyList(),
+                preferences = dataStore.loadPreferences(),
                 messages = emptyList(),
                 librarySearch = "",
                 libraryStatusFilter = null,
@@ -228,7 +225,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
                     feedbackMessage = toastText
                 )
             }
-            loadAccountData(account)
+            viewModelScope.launch { loadAccountData(account) }
             triggerGoldenRainBurst("INTERACTION")
         }
     }
@@ -277,11 +274,11 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         recipientName: String?,
         asDraft: Boolean
     ): CapsuleMessage? {
-        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
+        val ownerId = _uiState.value.activeAccount?.id ?: return null
         val now = System.currentTimeMillis()
         val status = if (asDraft) DeliveryStatus.DRAFT else DeliveryStatus.UPCOMING
         val message = CapsuleMessage(
-            id = existingId ?: "msg_${UUID.randomUUID().toString().take(8)}",
+            id = existingId ?: RepositoryContainer.messageId(now),
             ownerId = ownerId,
             title = title.trim(),
             content = content.trim(),
@@ -293,9 +290,9 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             recipientName = recipientName,
             isMemory = !asDraft
         )
-        dataStore.saveMessage(message)
-        refreshMessages(ownerId)
-        if (!asDraft) triggerGoldenRainBurst("SAVE")
+        viewModelScope.launch {
+            if (recoverably { dataStore.saveMessage(message) } != null && !asDraft) triggerGoldenRainBurst("SAVE")
+        }
         return message
     }
 
@@ -307,10 +304,10 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         waveformPeaks: List<Float>,
         deliveryAtMillis: Long
     ): CapsuleMessage? {
-        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
+        val ownerId = _uiState.value.activeAccount?.id ?: return null
         val now = System.currentTimeMillis()
         val message = CapsuleMessage(
-            id = "msg_${UUID.randomUUID().toString().take(8)}",
+            id = RepositoryContainer.messageId(now),
             ownerId = ownerId,
             title = title.trim().ifBlank { "Voice capsule" },
             content = "",
@@ -328,17 +325,16 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
                 waveformPeaks = waveformPeaks
             )
         )
-        dataStore.saveMessage(message)
-        refreshMessages(ownerId)
-        triggerGoldenRainBurst("SAVE")
+        viewModelScope.launch {
+            if (recoverably { dataStore.saveMessage(message) } != null) triggerGoldenRainBurst("SAVE")
+        }
         return message
     }
 
     fun deleteMessage(messageId: String, toastText: String) {
-        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
-        if (dataStore.deleteMessage(ownerId, messageId)) {
-            refreshMessages(ownerId)
-            if (toastText.isNotBlank()) showFeedback(toastText)
+        val ownerId = _uiState.value.activeAccount?.id ?: return
+        viewModelScope.launch {
+            if (recoverably { dataStore.deleteMessage(ownerId, messageId) } == true && toastText.isNotBlank()) showFeedback(toastText)
         }
     }
 
@@ -371,8 +367,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
 
     // --- Statistics ---
     fun setStatsRange(range: StatsRange) {
-        val ownerId = _uiState.value.activeAccount?.id ?: return
-        val stats = dataStore.computeStatistics(ownerId, range, System.currentTimeMillis())
+        val stats = RepositoryContainer.statistics(_uiState.value.messages, range, System.currentTimeMillis())
         _uiState.update { it.copy(statsRange = range, statistics = stats) }
     }
 
@@ -487,13 +482,12 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         updatePrefs { it.copy(vaultLockEnabled = enabled) }
     }
 
-    fun saveAccountCredentials(username: String, password: String) {
-        updatePrefs {
-            it.copy(
-                profileUsername = username.trim().removePrefix("@"),
-                accountPassword = if (password.isNotEmpty()) password else it.accountPassword
-            )
-        }
+    suspend fun saveAccountCredentials(current: String, newPassword: String): Boolean =
+        dataStore.changePassword(current, newPassword).isSuccess
+
+    suspend fun openVoice(messageId: String): ByteArray? {
+        val owner = _uiState.value.activeAccount?.id ?: return null
+        return recoverably { dataStore.openVoice(owner, messageId) }
     }
 
     fun saveConnectionSettings(url: String, password: String) {
@@ -501,7 +495,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         updatePrefs {
             it.copy(
                 serverUrl = cleanUrl,
-                serverPassword = password
+                serverPassword = ""
             )
         }
         if (cleanUrl.isNotBlank()) {
@@ -561,29 +555,8 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         return appUpdateManager.openReleasePage(context, release)
     }
 
-    fun wipeAccountAndData() {
-        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
-        val oldAvatarPath = _uiState.value.preferences.profileAvatarPath
-        if (oldAvatarPath.isNotBlank()) {
-            runCatching { java.io.File(oldAvatarPath).delete() }
-        }
-        dataStore.clearMessagesForOwner(ownerId)
-        updatePrefs {
-            it.copy(
-                profileName = "",
-                profileUsername = "",
-                profileBio = "",
-                profileAvatarPath = "",
-                linkedAccountEmail = "",
-                linkedAuthProvider = "",
-                vaultLockEnabled = false,
-                accountPassword = "",
-                backupAccountEmail = "",
-                lastBackupAtMillis = 0L
-            )
-        }
-        refreshMessages(ownerId)
-    }
+    // Intentionally unsupported: the service does not expose account deletion.
+    fun wipeAccountAndData() = Unit
 
     fun showFeedback(message: String) {
         _uiState.update { it.copy(feedbackMessage = message) }
@@ -604,27 +577,32 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
 
     private fun updatePrefs(transform: (AppPreferences) -> AppPreferences) {
         val updated = transform(_uiState.value.preferences)
-        dataStore.savePreferences(updated)
+        viewModelScope.launch { recoverably { dataStore.savePreferences(updated) } }
         _uiState.update { it.copy(preferences = updated) }
     }
 
-    private fun loadAccountData(account: UserAccount) {
-        val msgs = dataStore.getMessagesForOwner(account.id)
-        val stats = dataStore.computeStatistics(account.id, _uiState.value.statsRange, System.currentTimeMillis())
+    private suspend fun loadAccountData(account: UserAccount) {
+        val messages = recoverably { dataStore.getMessagesForOwner(account.id) }.orEmpty()
         _uiState.update {
-            it.copy(
-                activeAccount = account,
-                familyMembers = dataStore.getMembers(),
-                messages = msgs,
-                statistics = stats
-            )
+            it.copy(activeAccount = account, familyMembers = dataStore.getMembers(), messages = messages,
+                statistics = RepositoryContainer.statistics(messages, it.statsRange, System.currentTimeMillis()))
         }
-    }
-
-    private fun refreshMessages(ownerId: String) {
-        val msgs = dataStore.getMessagesForOwner(ownerId)
-        val stats = dataStore.computeStatistics(ownerId, _uiState.value.statsRange, System.currentTimeMillis())
-        _uiState.update { it.copy(messages = msgs, statistics = stats) }
+        messageObserver?.cancel()
+        messageObserver = viewModelScope.launch {
+            dataStore.observeMessages(account.id).collectLatest { rows ->
+                _uiState.update { state ->
+                    if (state.activeAccount?.id != account.id) state else state.copy(messages = rows,
+                        statistics = RepositoryContainer.statistics(rows, state.statsRange, System.currentTimeMillis()))
+                }
+            }
+        }
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            while (true) {
+                delay(30_000L)
+                recoverably { dataStore.refresh(account.id) }
+            }
+        }
     }
 
     fun defaultFutureDateMillis(): Long = DateUtils.addDays(30)

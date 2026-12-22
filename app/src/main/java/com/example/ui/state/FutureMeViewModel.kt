@@ -94,7 +94,11 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             recoverably { dataStore.start() }
             if (_uiState.value.activeAccount == null) {
-                _uiState.update { it.copy(currentRoute = AppRoute.Login) }
+                // His onboarding screen is the first run's entry point; after it, sign-in.
+                val prefs = _uiState.value.preferences
+                _uiState.update {
+                    it.copy(currentRoute = if (prefs.hasCompletedOnboarding) AppRoute.Login else AppRoute.Onboarding)
+                }
             }
         }
         viewModelScope.launch {

@@ -82,7 +82,9 @@ data class CapsuleMessage(
     val isMemory: Boolean = false,
     val voiceMeta: VoiceRecordingMeta? = null,
     /** The service refused this letter outright, so it will never be sealed by itself. */
-    val notSealed: Boolean = false
+    val notSealed: Boolean = false,
+    /** The service has no record of this letter. It lives only on this phone, and it stays. */
+    val unsynced: Boolean = false
 )
 
 data class MemoryEntry(

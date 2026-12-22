@@ -938,6 +938,28 @@ private fun SealedEnvelopeCard(
                 }
             }
 
+            // A card says plainly when the service does not hold this letter, so a sealed-looking
+            // card never quietly means two different things.
+            val sealNotice = when {
+                message.notSealed -> strings.vaultNotSealedNotice
+                message.unsynced -> strings.vaultUnsyncedNotice
+                else -> null
+            }
+            if (sealNotice != null) {
+                Text(
+                    text = sealNotice,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = supportingFamily,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    ),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .testTag("vault_not_sealed_notice")
+                )
+            }
+
             if (isLocked) {
                 Spacer(Modifier.height(6.dp))
 
@@ -994,20 +1016,6 @@ private fun SealedEnvelopeCard(
                     exit = fadeOut() + shrinkVertically()
                 ) {
                     Column(modifier = Modifier.padding(top = 14.dp)) {
-                        if (message.notSealed) {
-                            Text(
-                                text = strings.vaultNotSealedNotice,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = supportingFamily,
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 16.sp
-                                ),
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
-                                modifier = Modifier
-                                    .padding(bottom = 10.dp)
-                                    .testTag("vault_not_sealed_notice")
-                            )
-                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

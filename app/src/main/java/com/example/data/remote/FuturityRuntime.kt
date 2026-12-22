@@ -53,7 +53,16 @@ internal class FuturityRuntime(private val context: Context) {
                     else try { api.json(base, "/messages/$id", token = token) }
                     catch (failure: ApiFailure) {
                         if (failure.status != 404) throw failure
-                        item.put("status", "deleted")
+                        // The listing named this letter and the detail is missing: the service has
+                        // no copy of it. That is an unsynced letter, not a deleted one. The phone
+                        // may hold the only ciphertext there is, so nothing here may remove it.
+                        db.withTransaction {
+                            val now = dao.message(owner, id)
+                            if (now != null && now.ciphertextB64 != null && now.localState != "delete_pending") {
+                                dao.put(now.copy(localState = "unsynced"))
+                            }
+                        }
+                        continue
                     }
                 // Recheck inside the transaction: local changes during the fetch must win.
                 db.withTransaction {

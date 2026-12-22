@@ -4,15 +4,15 @@
 
 [العربية](#العربية) · [Install](#install) · [What it is](#what-it-is) · [What it does](#what-it-does) · [Build from source](#build-from-source) · [The backend](#the-backend) · [How the letters stay private](#how-the-letters-stay-private) · [Repository layout](#repository-layout)
 
-[![CI](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml/badge.svg)](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml)
+[![Android CI](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml/badge.svg)](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml)
+[![Backend CI](https://github.com/abdullah4xx/futurity/actions/workflows/backend.yml/badge.svg)](https://github.com/abdullah4xx/futurity/actions/workflows/backend.yml)
 [![License](https://img.shields.io/badge/license-MIT-EDEDED?labelColor=0A0A0B)](LICENSE)
 
 <p align="center">
-  <img src="docs/screenshots/onboarding.png" width="19%" alt="First launch">
-  <img src="docs/screenshots/sign-in.png" width="19%" alt="Sign in">
-  <img src="docs/screenshots/home.png" width="19%" alt="Home">
-  <img src="docs/screenshots/vault.png" width="19%" alt="The vault">
-  <img src="docs/screenshots/settings.png" width="19%" alt="Settings">
+  <img src="docs/screenshots/onboarding-1.png" width="24%" alt="First launch">
+  <img src="docs/screenshots/onboarding-2.png" width="24%" alt="Sync and backup">
+  <img src="docs/screenshots/onboarding-3.png" width="24%" alt="Appearance">
+  <img src="docs/screenshots/sign-in.png" width="24%" alt="Sign in">
 </p>
 
 ## What it is
@@ -26,7 +26,7 @@ Accounts are invite-only. Signup happens on the web page with an invite code the
 ## What it does
 
 **Write**
-- A letter with a title and a body, or a voice note recorded in the app, up to ten minutes and ten megabytes.
+- A letter with a title and a body, or a voice note recorded in the app, up to ten megabytes.
 - Both are written into the same list, and either can be saved as a draft and finished later.
 
 **Seal**

@@ -148,7 +148,7 @@ function bindInviteKey() {
   const key = $("key");
   const state = $("key-state");
   const hint = $("key-hint");
-  const rest = "The code you were given. It opens one vault, once.";
+  const rest = "";
 
   const format = (raw) => {
     let v = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -265,7 +265,6 @@ async function onSignup(event) {
   event.preventDefault();
   const button = $("signup-submit");
   if (state.busy) return;
-  const displayName = $("signup-name").value.trim();
   const username = $("signup-username").value.trim();
   const password = $("signup-password").value;
   const inviteCode = $("signup-invite").value.trim();
@@ -285,7 +284,6 @@ async function onSignup(event) {
     const envelope = await createEnvelope(password, username.toLowerCase(), mek);
     const res = await api.signup({
       username,
-      displayName: displayName || undefined,
       password,
       inviteCode,
       keyEnvelope: envelope,

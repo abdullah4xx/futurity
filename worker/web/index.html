@@ -79,12 +79,6 @@
 
       <div class="signup__intro">
         <h1 class="signup__title">A vault of your own</h1>
-        <p class="signup__lede">Write to the person you are becoming. It stays sealed until the day you choose.</p>
-        <ul class="signup__facts">
-          <li>Invitation only</li>
-          <li>Sealed on your device</li>
-          <li>No reset, no recovery</li>
-        </ul>
       </div>
 
       <div class="signup__card">
@@ -97,16 +91,10 @@
             <input id="signup-invite" name="invite" class="key__input" type="text" inputmode="text"
                    autocomplete="one-time-code" spellcheck="false" autocapitalize="characters"
                    placeholder="FM-XXXX-XXXX" maxlength="12" aria-labelledby="key-label" aria-describedby="key-hint">
-            <p class="key__hint" id="key-hint">The code you were given. It opens one vault, once.</p>
+            <p class="key__hint" id="key-hint" role="alert"></p>
           </div>
 
-          <div class="signup__rule" aria-hidden="true"></div>
-
           <div class="signup__fields">
-            <label class="field">
-              <span class="field__label">Your name <em class="field__opt">optional</em></span>
-              <input id="signup-name" name="displayName" type="text" autocomplete="name" dir="auto" placeholder="How the vault greets you">
-            </label>
             <label class="field">
               <span class="field__label">Username</span>
               <input id="signup-username" name="username" type="text" inputmode="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
@@ -117,12 +105,10 @@
             </label>
           </div>
 
-          <button id="signup-submit" class="btn btn--primary btn--send btn--block" type="submit">
+          <button id="signup-submit" class="btn btn--primary btn--field btn--block" type="submit">
             <span>Create my vault</span>
-            <svg class="btn__cap" aria-hidden="true"><use href="#plane"/></svg>
           </button>
           <p class="form__note" id="signup-note" role="alert"></p>
-          <p class="signup__foot">Your password is the only key. Nobody, not even the server, can open your letters without it.</p>
         </form>
       </div>
     </div>

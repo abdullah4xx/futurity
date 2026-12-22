@@ -128,7 +128,7 @@ fun HomeScreen(
     onSettingsClick: () -> Unit = {},
     onVaultClick: () -> Unit = {},
     sealedCount: Int = 0,
-    onSendMessage: (String, Long) -> Unit = { _, _ -> },
+    onSendMessage: (String, Long, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
     onVoiceRecorded: (File, Long, Long) -> Unit = { _, _, _ -> },
     goldenRainEnabled: Boolean = true,
     rainIntensity: RainIntensity = RainIntensity.BALANCED
@@ -569,9 +569,14 @@ fun HomeScreen(
                     } else {
                         val trimmed = draftText.trim()
                         if (trimmed.isNotEmpty()) {
-                            onSendMessage(trimmed, deliveryAtMillis)
-                            draftText = ""
-                            statusNotice = strings.vaultSealedToast
+                            // The letter leaves the composer only once it is actually saved, so a failed
+                            // save keeps the words instead of claiming they are sealed.
+                            onSendMessage(trimmed, deliveryAtMillis) { saved ->
+                                if (saved) {
+                                    draftText = ""
+                                    statusNotice = strings.vaultSealedToast
+                                }
+                            }
                         }
                     }
                     showManualDateInput = false

@@ -289,9 +289,10 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         deliveryAtMillis: Long,
         recipientId: String?,
         recipientName: String?,
-        asDraft: Boolean
+        asDraft: Boolean,
+        onResult: (Boolean) -> Unit = {}
     ): CapsuleMessage? {
-        val ownerId = _uiState.value.activeAccount?.id ?: return null
+        val ownerId = _uiState.value.activeAccount?.id ?: run { onResult(false); return null }
         val now = System.currentTimeMillis()
         val status = if (asDraft) DeliveryStatus.DRAFT else DeliveryStatus.UPCOMING
         val message = CapsuleMessage(
@@ -308,7 +309,9 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             isMemory = !asDraft
         )
         viewModelScope.launch {
-            if (recoverably { dataStore.saveMessage(message) } != null && !asDraft) triggerGoldenRainBurst("SAVE")
+            val saved = recoverably { dataStore.saveMessage(message) } != null
+            onResult(saved)
+            if (saved && !asDraft) triggerGoldenRainBurst("SAVE")
         }
         return message
     }

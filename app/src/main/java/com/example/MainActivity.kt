@@ -239,7 +239,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                     }
                                 },
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
-                                onSendMessage = { text, deliveryAt ->
+                                onSendMessage = { text, deliveryAt, done ->
                                     viewModel.saveTextMessage(
                                         existingId = null,
                                         title = "",
@@ -247,7 +247,8 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                         deliveryAtMillis = deliveryAt,
                                         recipientId = null,
                                         recipientName = null,
-                                        asDraft = false
+                                        asDraft = false,
+                                        onResult = done
                                     )
                                 },
                                 onVoiceRecorded = { file, durationMs, deliveryAt ->
@@ -316,7 +317,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                 onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
                                 onVaultClick = { viewModel.navigateTo(AppRoute.Vault) },
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
-                                onSendMessage = { _, _ -> },
+                                onSendMessage = { _, _, done -> done(false) },
                                 onVoiceRecorded = { _, _, _ -> },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
                                 rainIntensity = state.preferences.rainIntensity

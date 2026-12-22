@@ -293,6 +293,11 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         onResult: (Boolean) -> Unit = {}
     ): CapsuleMessage? {
         val ownerId = _uiState.value.activeAccount?.id ?: run { onResult(false); return null }
+        // Defence in depth: never queue a letter the service will refuse for being dated in the past.
+        if (!asDraft && deliveryAtMillis <= System.currentTimeMillis()) {
+            onResult(false)
+            return null
+        }
         val now = System.currentTimeMillis()
         val status = if (asDraft) DeliveryStatus.DRAFT else DeliveryStatus.UPCOMING
         val message = CapsuleMessage(
@@ -326,6 +331,10 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         onResult: (Boolean) -> Unit = {}
     ): CapsuleMessage? {
         val ownerId = _uiState.value.activeAccount?.id ?: run { onResult(false); return null }
+        if (deliveryAtMillis <= System.currentTimeMillis()) {
+            onResult(false)
+            return null
+        }
         val now = System.currentTimeMillis()
         val message = CapsuleMessage(
             id = RepositoryContainer.messageId(now),

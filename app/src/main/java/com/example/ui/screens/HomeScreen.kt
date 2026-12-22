@@ -556,6 +556,14 @@ fun HomeScreen(
                 }
 
                 fun confirmAndSeal() {
+                    // A date that has already passed can never be sealed: the server rejects it and the
+                    // person would be left with a letter that can never be opened.
+                    if (deliveryAtMillis <= System.currentTimeMillis()) {
+                        statusNotice = strings.deliveryMustBeFuture
+                        showManualDateInput = false
+                        showSchedulePicker = false
+                        return
+                    }
                     val voicePath = pendingVoiceFilePath
                     if (!voicePath.isNullOrBlank()) {
                         val file = File(voicePath)
@@ -824,11 +832,17 @@ fun HomeScreen(
                                                     manualYearText = digits
                                                     val minYear = Calendar.getInstance().get(Calendar.YEAR)
                                                     if (digits.length == 4) {
-                                                        digits.toIntOrNull()?.let { y ->
-                                                            if (y in minYear..2100) {
-                                                                targetYear = y
-                                                                targetDay = clampDayFor(y, targetMonth, targetDay)
-                                                            }
+                                                        val typed = digits.toIntOrNull()
+                                                        if (typed != null && typed in minYear..2100) {
+                                                            targetYear = typed
+                                                            targetDay = clampDayFor(typed, targetMonth, targetDay)
+                                                            // Show exactly the year that will be used, so the
+                                                            // field cannot disagree with the sealed date.
+                                                            manualYearText = typed.toString()
+                                                        } else if (typed != null && typed < minYear) {
+                                                            targetYear = minYear
+                                                            manualYearText = minYear.toString()
+                                                            targetDay = clampDayFor(minYear, targetMonth, targetDay)
                                                         }
                                                     }
                                                 },
@@ -900,7 +914,7 @@ fun HomeScreen(
                                                 }
                                                 Text(text = "$targetYear", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
                                                 IconButton(onClick = {
-                                                    targetYear += 1
+                                                    targetYear = (targetYear + 1).coerceAtMost(2100)
                                                     targetDay = clampDayFor(targetYear, targetMonth, targetDay)
                                                 }, modifier = Modifier.size(30.dp)) {
                                                     Text("+", color = palette.accentPrimary, style = MaterialTheme.typography.titleSmall)

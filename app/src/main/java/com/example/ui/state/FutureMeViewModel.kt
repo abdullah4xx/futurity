@@ -493,11 +493,17 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun unlinkAccount() {
-        updatePrefs {
-            it.copy(
-                linkedAccountEmail = "",
-                linkedAuthProvider = ""
-            )
+        // This button is a sign-out. It ends the session, drops the wrapped key and the cached
+        // letters with it, and lands on sign-in, so a shared phone cannot be left signed in.
+        viewModelScope.launch {
+            recoverably { dataStore.signOut() }
+            updatePrefs {
+                it.copy(
+                    linkedAccountEmail = "",
+                    linkedAuthProvider = ""
+                )
+            }
+            clearAccount()
         }
     }
 

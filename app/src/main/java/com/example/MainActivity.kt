@@ -75,11 +75,11 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     var splashFinished by rememberSaveable { mutableStateOf(false) }
-    // Reduced motion asks for no animation, so there is no opening moment to hold.
-    val visibleRoute = if (splashFinished || reducedMotion) state.currentRoute else AppRoute.Splash
 
     val targetLanguage = state.preferences.language
     val reducedMotion = state.preferences.reducedMotion
+    // Reduced motion asks for no animation, so there is no opening moment to hold.
+    val visibleRoute = if (splashFinished || reducedMotion) state.currentRoute else AppRoute.Splash
     var displayedLanguage by remember { mutableStateOf(targetLanguage) }
     val languageReveal = remember { Animatable(1f) }
 

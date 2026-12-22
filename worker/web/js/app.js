@@ -58,6 +58,7 @@ const state = {
   filter: "all",
   busy: false,
   painted: new Set(),
+  rain: localStorage.getItem("futurity.rain") !== "off",
 };
 
 const ERRORS = {
@@ -429,6 +430,11 @@ function bindVault() {
     show("view-vault");
     render();
   });
+  $("settings-rain").addEventListener("click", () => {
+    state.rain = !state.rain;
+    localStorage.setItem("futurity.rain", state.rain ? "on" : "off");
+    $("settings-rain").setAttribute("aria-checked", String(state.rain));
+  });
   $("settings-signout").addEventListener("click", () => $("signout").click());
   $("signout").addEventListener("click", () => {
     confirmDialog({
@@ -451,6 +457,7 @@ function openSettings() {
   $("settings-username").textContent = user.username ? `@${user.username}` : "—";
   const sealed = state.letters.filter(isUpcoming).length;
   const opened = state.letters.length - sealed;
+  $("settings-rain").setAttribute("aria-checked", String(state.rain));
   $("settings-count").textContent = state.letters.length
     ? `${sealed} sealed, ${opened} opened`
     : "Nothing sealed yet";
@@ -973,7 +980,7 @@ const RAIN_SHADES = ["#9c7b32", "#c9a44c", "#e5c46d", "#fff0bd"];
 // confirmation", not a full-screen shower. The particles start in a band
 // around the thing that caused them.
 function rainBurst(count = 46, origin = null) {
-  if (reducedMotion) return;
+  if (reducedMotion || !state.rain) return;
   const canvas = $("rain");
   const ratio = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.floor(window.innerWidth * ratio);

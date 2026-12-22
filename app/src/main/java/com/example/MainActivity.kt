@@ -189,12 +189,14 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
 
                         is AppRoute.Login -> {
                             AuthScreen(
-                                onLoginSuccess = { email ->
-                                    viewModel.signIn(email, "futureme")
+                                onLoginSuccess = { username, password ->
+                                    viewModel.signIn(username, password)
                                 },
                                 onBack = {
-                                    // if needed
-                                }
+                                    viewModel.navigateBack()
+                                },
+                                isLoading = state.loginLoading,
+                                externalError = state.loginError
                             )
                         }
 

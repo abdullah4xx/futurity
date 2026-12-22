@@ -9,6 +9,7 @@ import com.example.core.update.AppUpdateStatus
 import com.example.core.util.DateUtils
 import com.example.data.mock.LocalMockDataStore
 import com.example.data.mock.SharedPrefsKeyValueStore
+import com.example.data.repository.RepositoryContainer
 import com.example.data.model.AccountStatus
 import com.example.data.model.AppPreferences
 import com.example.data.model.AppThemeStyle
@@ -69,7 +70,7 @@ data class FutureMeUiState(
 )
 
 class FutureMeViewModel(application: Application) : AndroidViewModel(application) {
-    private val dataStore = LocalMockDataStore(SharedPrefsKeyValueStore(application))
+    private val dataStore = RepositoryContainer(application)
     private val appUpdateManager = AppUpdateManager(application)
 
     val updateStatus: StateFlow<AppUpdateStatus> = appUpdateManager.status
@@ -156,7 +157,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         navigateTo(AppRoute.Login, clearBackStack = true)
     }
 
-    // --- Authentication (local mock) ---
+    // --- Authentication ---
     fun signIn(username: String, password: String) {
         if (_uiState.value.loginLoading) return
         if (username.isBlank() || password.isBlank()) {
@@ -164,26 +165,33 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             return
         }
         _uiState.update { it.copy(loginLoading = true, loginError = null) }
-        viewModelScope.launch {
-            delay(480) // brief simulated verification feedback
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val result = dataStore.signIn(username, password)
-            result.fold(
-                onSuccess = { account ->
-                    loadAccountData(account)
-                    _uiState.update {
-                        it.copy(
-                            loginLoading = false,
-                            loginError = null,
-                            currentRoute = AppRoute.Home,
-                            backStack = emptyList()
-                        )
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                result.fold(
+                    onSuccess = { account ->
+                        loadAccountData(account)
+                        _uiState.update {
+                            it.copy(
+                                loginLoading = false,
+                                loginError = null,
+                                currentRoute = AppRoute.Home,
+                                backStack = emptyList()
+                            )
+                        }
+                        triggerGoldenRainBurst("INTERACTION")
+                    },
+                    onFailure = { error ->
+                        val errCode = when (error.message) {
+                            "invalid_credentials", "INVALID_CREDENTIALS" -> "INVALID"
+                            "account_disabled" -> "ACCOUNT_DISABLED"
+                            "too_many_attempts" -> "TOO_MANY_ATTEMPTS"
+                            else -> "INVALID"
+                        }
+                        _uiState.update { it.copy(loginLoading = false, loginError = errCode) }
                     }
-                    triggerGoldenRainBurst("INTERACTION")
-                },
-                onFailure = {
-                    _uiState.update { it.copy(loginLoading = false, loginError = "INVALID") }
-                }
-            )
+                )
+            }
         }
     }
 

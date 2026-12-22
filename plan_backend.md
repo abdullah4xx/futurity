@@ -48,9 +48,9 @@ FutureMe lets a person write a letter or record a voice note now and have it del
 
 The backend is two Cloudflare Workers over two D1 databases, plus one private GitHub repository.
 
-**The public Worker (`futureme`) owns identity.** It creates accounts from invite codes, verifies passwords, issues session tokens, stores each account's preferences, and stores the locked envelope that holds that account's encryption key. It never touches a letter.
+**The public Worker (`futurity`) owns identity.** It creates accounts from invite codes, verifies passwords, issues session tokens, stores each account's preferences, and stores the locked envelope that holds that account's encryption key. It never touches a letter.
 
-**The private Worker (`futureme-private`) owns letters.** It stores messages and voice notes in the private repository, keeps the index that makes them listable and deliverable, runs the delivery clock, and runs the Telegram reminders. Before it does anything for a person it asks the public Worker whose token this is. It never trusts a user id or username sent by the app.
+**The private Worker (`futurity-private`) owns letters.** It stores messages and voice notes in the private repository, keeps the index that makes them listable and deliverable, runs the delivery clock, and runs the Telegram reminders. Before it does anything for a person it asks the public Worker whose token this is. It never trusts a user id or username sent by the app.
 
 **The private GitHub repository is the content store.** One folder per account, one file per message, encrypted on the device before it is uploaded. The Workers hold ciphertext they cannot open, and the key that opens it never leaves the device.
 
@@ -75,7 +75,7 @@ What the finished system must do, end to end: create an account with an invite c
 - You add `worker/` and `worker-private/` at the root, and the app's data layer described in section 9.
 
 ```
-futureme/                                  (the repo, branch main)
+futurity/                                  (the repo, branch main)
 ├── app/                                   the Android app — design untouched (section 0)
 │   └── src/main/java/com/example/
 │       ├── data/
@@ -139,7 +139,7 @@ worker/
 
 ```
 worker-private/
-├── wrangler.toml                 name futureme-private, D1 binding, service binding IDENTITY -> futureme, cron
+├── wrangler.toml                 name futurity-private, D1 binding, service binding IDENTITY -> futurity, cron
 ├── package.json
 ├── .gitignore
 ├── migrations/
@@ -350,7 +350,7 @@ Why each piece exists:
 One folder per account, one file per message, one file per voice note. Nothing else, and no index files: the index lives in D1, and a second index inside Git would be a second source of truth that drifts.
 
 ```
-futureme-private/
+futurity-private/
 ├── README.md
 └── users/
     └── u_9f2c1a77b3e04d58/
@@ -487,7 +487,7 @@ Two shapes are used throughout and are defined once here.
 No auth. Deployment sanity check.
 
 ```json
-{ "service": "futureme-accounts", "version": 1, "time": 1766422800000 }
+{ "service": "futurity-accounts", "version": 1, "time": 1766422800000 }
 ```
 
 #### GET /health
@@ -503,7 +503,7 @@ No auth, no database call. Must answer even if D1 is down.
 No auth. The app reads this once at launch so the private worker's address is not baked into the APK.
 
 ```json
-{ "privateBaseUrl": "https://futureme-private.<account-subdomain>.workers.dev", "minAppVersion": "1.0.0" }
+{ "privateBaseUrl": "https://futurity-private.<account-subdomain>.workers.dev", "minAppVersion": "1.0.0" }
 ```
 
 Both values come from `[vars]` in `wrangler.toml`. If `PRIVATE_BASE_URL` is unset the endpoint answers `500 internal_error`; a worker that does not know where letters live cannot pretend it does.
@@ -1212,7 +1212,7 @@ What the server can see about a letter: its owner, its type (text or voice), whe
 Authorization: Bearer <GITHUB_TOKEN>
 Accept: application/vnd.github+json
 X-GitHub-Api-Version: 2022-11-28
-User-Agent: futureme-worker
+User-Agent: futurity-worker
 ```
 
 - All GitHub traffic goes through `worker-private/src/github.js`. No other module may call `api.github.com`, and no other module may know the token. That module exposes exactly four functions: `readBlob(env, sha)`, `fileSha(env, path)`, `commitChanges(env, files, message)`, and `isBlocked(env)`.
@@ -1672,7 +1672,7 @@ None of these values is ever written into the repository, a document, a test, a 
 ### 11.2 `worker/wrangler.toml`
 
 ```toml
-name = "futureme"
+name = "futurity"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
@@ -1684,14 +1684,14 @@ migrations_dir = "migrations"
 
 [vars]
 PBKDF2_ITER = "100000"
-PRIVATE_BASE_URL = "https://futureme-private.<account-subdomain>.workers.dev"
+PRIVATE_BASE_URL = "https://futurity-private.<account-subdomain>.workers.dev"
 MIN_APP_VERSION = "1.0.0"
 ```
 
 ### 11.3 `worker-private/wrangler.toml`
 
 ```toml
-name = "futureme-private"
+name = "futurity-private"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
@@ -1703,14 +1703,14 @@ migrations_dir = "migrations"
 
 [[services]]
 binding = "IDENTITY"
-service = "futureme"
+service = "futurity"
 
 [triggers]
 crons = ["* * * * *"]
 
 [vars]
 GITHUB_OWNER = "abdullah4xx"
-GITHUB_REPO = "futureme-private"
+GITHUB_REPO = "futurity-private"
 GITHUB_BRANCH = "main"
 TELEGRAM_BOT_USERNAME = "futureme_bot"
 ```
@@ -1729,7 +1729,7 @@ npx wrangler d1 migrations apply futureme-db --local
 npx wrangler d1 migrations apply futureme-db --remote
 npx wrangler secret put PASS_PEPPER                  # openssl rand -hex 32
 npx wrangler secret put ADMIN_TOKEN                  # openssl rand -hex 32
-npx wrangler deploy                                  # prints https://futureme.<subdomain>.workers.dev
+npx wrangler deploy                                  # prints https://futurity.<subdomain>.workers.dev
 
 # ---------- private worker ----------
 cd ../worker-private
@@ -1740,11 +1740,11 @@ npx wrangler d1 migrations apply futureme-msg-db --remote
 npx wrangler secret put GITHUB_TOKEN
 npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
-npx wrangler deploy                                  # prints https://futureme-private.<subdomain>.workers.dev
+npx wrangler deploy                                  # prints https://futurity-private.<subdomain>.workers.dev
 
 # ---------- the Telegram webhook, once, after the private worker is live ----------
 curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
-  -d "url=https://futureme-private.<subdomain>.workers.dev/telegram/webhook" \
+  -d "url=https://futurity-private.<subdomain>.workers.dev/telegram/webhook" \
   -d "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
   -d 'allowed_updates=["message"]'
 ```
@@ -2094,8 +2094,8 @@ Every branch returns a `Response`; nothing throws out of `fetch`; `console.error
 ## Appendix B — curl walkthrough for the README
 
 ```bash
-BASE=https://futureme.<subdomain>.workers.dev
-PRIVATE_BASE=https://futureme-private.<subdomain>.workers.dev
+BASE=https://futurity.<subdomain>.workers.dev
+PRIVATE_BASE=https://futurity-private.<subdomain>.workers.dev
 ADMIN_TOKEN=<the value set with wrangler secret put ADMIN_TOKEN>
 
 # 1. Alive?

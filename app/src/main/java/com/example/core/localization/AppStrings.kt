@@ -14,7 +14,7 @@ enum class AppLanguage(val code: String, val nativeName: String) {
  * All user-facing text resolves through this table so switching language updates the entire UI
  * alongside LayoutDirection (LTR/RTL).
  */
-data class AppStrings(
+class AppStrings(
     val language: AppLanguage,
     // Brand
     val appName: String,
@@ -73,6 +73,9 @@ data class AppStrings(
     val greetingMorning: String,
     val greetingAfternoon: String,
     val greetingEvening: String,
+    val homeHeroPromptLead: String,
+    val homeHeroPromptHighlight: String,
+    val homeHeroPromptSub: String,
     val featuredLabel: String,
     val newMessage: String,
     val recordVoice: String,
@@ -256,16 +259,576 @@ data class AppStrings(
     val signOut: String,
     val signOutTitle: String,
     val signOutBody: String,
+    // Vault (Hidden Sealed Envelopes)
+    val vaultTitle: String,
+    val vaultSubtitleCount: (Int) -> String,
+    val vaultEmptyTitle: String,
+    val vaultEmptyBody: String,
+    val vaultSealedNoteLabel: String,
+    val vaultSealedVoiceLabel: String,
+    val vaultSentOnLabel: (String) -> String,
+    val vaultOpensOnLabel: (String) -> String,
+    val vaultReadyToOpen: String,
+    val vaultTapToHide: String,
+    val vaultDeleteTitle: String,
+    val vaultDeleteBody: String,
+    val vaultVoicePlayError: String,
+    val vaultSealedToast: String,
     // Months & weekdays
     val months: List<String>,
     val weekdaysShort: List<String>
-)
+) {
+    // Kept outside the primary constructor to stay well under the DEX 255-register method limit.
+    val vaultHoldToDeleteHint: String
+        get() = if (language == AppLanguage.AR) "اضغط مطوّلاً للحذف" else "Hold to delete"
+
+    val vaultDeleteAuthTitle: String
+        get() = if (language == AppLanguage.AR) "تأكيد الهوية للحذف" else "Verify to delete"
+
+    val vaultDeleteAuthSubtitle: String
+        get() = if (language == AppLanguage.AR) {
+            "استخدم البصمة أو كلمة المرور لحذف هذه الرسالة نهائياً."
+        } else {
+            "Use fingerprint or password to permanently remove this message."
+        }
+
+    val vaultDeleteAuthFailed: String
+        get() = if (language == AppLanguage.AR) {
+            "تم إلغاء التحقق — الرسالة ما زالت محفوظة"
+        } else {
+            "Verification cancelled — message kept safe"
+        }
+
+    val vaultDeleteAuthUnavailableBody: String
+        get() = if (language == AppLanguage.AR) {
+            "لا توجد بصمة أو كلمة مرور مفعّلة على هذا الجهاز. أكّد أدناه لحذف هذه الرسالة نهائياً."
+        } else {
+            "No fingerprint or screen lock is set on this device. Confirm below to permanently delete this message."
+        }
+
+    val vaultConfirmDeleteAction: String
+        get() = if (language == AppLanguage.AR) "حذف نهائي" else "Delete permanently"
+
+    // Delivery Channels (Contact methods for FutureMe capsules)
+    val sectionDelivery: String
+        get() = if (language == AppLanguage.AR) "طرق الاستلام" else "Delivery Channels"
+
+    val deliverySubtitle: String
+        get() = if (language == AppLanguage.AR) {
+            "احفظ قنوات تواصلك لتصلك رسائلك المستقبلية حتى لو غيّرت جهازك."
+        } else {
+            "Save where your future capsules should reach you even if you switch phones."
+        }
+
+    val deliverySummaryEmpty: String
+        get() = if (language == AppLanguage.AR) "غير مضبوطة" else "Not set"
+
+    val deliveryEmailLabel: String
+        get() = if (language == AppLanguage.AR) "البريد الإلكتروني" else "Email address"
+
+    val deliveryEmailHint: String
+        get() = "name@example.com"
+
+    val deliveryWhatsappLabel: String
+        get() = if (language == AppLanguage.AR) "رقم الموبايل / واتساب" else "Mobile / WhatsApp"
+
+    val deliveryWhatsappHint: String
+        get() = "+20 100 000 0000"
+
+    val deliveryTelegramLabel: String
+        get() = if (language == AppLanguage.AR) "حساب تليجرام" else "Telegram username"
+
+    val deliveryTelegramHint: String
+        get() = "@username"
+
+    val deliveryChannelEmail: String
+        get() = if (language == AppLanguage.AR) "إيميل" else "Email"
+
+    val deliveryChannelWhatsapp: String
+        get() = if (language == AppLanguage.AR) "واتساب" else "WhatsApp"
+
+    val deliveryChannelTelegram: String
+        get() = if (language == AppLanguage.AR) "تليجرام" else "Telegram"
+
+    val deliveryPrimaryLabel: String
+        get() = if (language == AppLanguage.AR) "القناة الأساسية للاستلام" else "Primary delivery channel"
+
+    val deliveryFallbackLabel: String
+        get() = if (language == AppLanguage.AR) "إرسال احتياطي عبر القنوات الأخرى" else "Fallback to other channels"
+
+    val deliveryFallbackDesc: String
+        get() = if (language == AppLanguage.AR) {
+            "إذا تعذر الوصول للقناة الأساسية تُستخدم قناة بديلة محفوظة."
+        } else {
+            "If the primary channel fails, try your other saved channels."
+        }
+
+    val deliverySaveButton: String
+        get() = if (language == AppLanguage.AR) "حفظ طرق الاستلام" else "Save Channels"
+
+    val deliverySavedFeedback: String
+        get() = if (language == AppLanguage.AR) "تم حفظ طرق الاستلام" else "Delivery channels saved"
+
+    val deliveryFrontendNote: String
+        get() = if (language == AppLanguage.AR) {
+            "تُستخدم هذه القنوات لإرسال رسائلك المجدولة عند الربط بالخادم."
+        } else {
+            "Used to deliver your scheduled capsules once connected to your server."
+        }
+
+    val deliveryStatusReady: String
+        get() = if (language == AppLanguage.AR) "جاهز" else "Ready"
+
+    val deliveryInvalidEmail: String
+        get() = if (language == AppLanguage.AR) "أدخل بريداً إلكترونياً صحيحاً" else "Enter a valid email address"
+
+    val deliveryInvalidPhone: String
+        get() = if (language == AppLanguage.AR) "أدخل رقم واتساب صحيح مع كود الدولة" else "Enter a valid phone number"
+
+    val deliveryInvalidTelegram: String
+        get() = if (language == AppLanguage.AR) "أدخل اسم مستخدم تليجرام صحيح" else "Enter a valid Telegram handle"
+
+    // Account Cloud Backup
+    val sectionBackup: String
+        get() = if (language == AppLanguage.AR) "النسخ الاحتياطي" else "Cloud Backup"
+
+    val backupNever: String
+        get() = if (language == AppLanguage.AR) "لم يتم النسخ بعد" else "Never"
+
+    val backupLastLabel: String
+        get() = if (language == AppLanguage.AR) "آخر نسخة احتياطية" else "Last backup"
+
+    val backupItemsLabel: String
+        get() = if (language == AppLanguage.AR) "الكبسولات" else "Capsules"
+
+    val backupSizeLabel: String
+        get() = if (language == AppLanguage.AR) "الحجم التقديري" else "Estimated size"
+
+    val backupAccountLabel: String
+        get() = if (language == AppLanguage.AR) "حساب جوجل للنسخ الاحتياطي" else "Google Account"
+
+    val backupAccountUnlinked: String
+        get() = if (language == AppLanguage.AR) "اضغط لاختيار حساب جوجل" else "Tap to choose a Google account"
+
+    val backupNowButton: String
+        get() = if (language == AppLanguage.AR) "نسخ احتياطي الآن" else "Back up now"
+
+    val backupInProgress: String
+        get() = if (language == AppLanguage.AR) "جارٍ النسخ الاحتياطي…" else "Backing up…"
+
+    val backupDoneFeedback: String
+        get() = if (language == AppLanguage.AR) "تم النسخ الاحتياطي بنجاح" else "Backup completed"
+
+    val backupRestoreButton: String
+        get() = if (language == AppLanguage.AR) "استعادة" else "Restore"
+
+    val backupRestoreTitle: String
+        get() = if (language == AppLanguage.AR) "استعادة النسخة الاحتياطية" else "Restore cloud backup"
+
+    val backupRestoreBody: String
+        get() = if (language == AppLanguage.AR) {
+            "عند ربط خادمك في قسم الاتصال سيتم تنزيل كل كبسولاتك الصوتية والنصية من حساب جوجل المرتبط."
+        } else {
+            "Connect your server in Connection settings to restore all sealed text and voice capsules from your linked Google account."
+        }
+
+    val backupGooglePickerUnavailableTitle: String
+        get() = if (language == AppLanguage.AR) "اختيار حساب جوجل" else "Google Account Picker"
+
+    val backupGooglePickerUnavailableBody: String
+        get() = if (language == AppLanguage.AR) {
+            "تعذر فتح نافذة اختيار حساب جوجل على هذا الجهاز أو المحاكي. تأكد من تفعيل خدمات جوجل على الهاتف."
+        } else {
+            "Could not open the system Google account chooser on this device or emulator. Ensure Google Play services is available."
+        }
+
+    val backupFrequencyLabel: String
+        get() = if (language == AppLanguage.AR) "النسخ الاحتياطي التلقائي" else "Auto backup frequency"
+
+    val backupFreqOff: String
+        get() = if (language == AppLanguage.AR) "إيقاف" else "Off"
+
+    val backupFreqDaily: String
+        get() = if (language == AppLanguage.AR) "يومياً" else "Daily"
+
+    val backupFreqWeekly: String
+        get() = if (language == AppLanguage.AR) "أسبوعياً" else "Weekly"
+
+    val backupFreqMonthly: String
+        get() = if (language == AppLanguage.AR) "شهرياً" else "Monthly"
+
+    val backupFrontendNote: String
+        get() = if (language == AppLanguage.AR) {
+            "يشمل الرسائل النصية والصوتية بتشفير كامل عبر الواي فاي وبيانات الهاتف."
+        } else {
+            "Includes text & voice capsules with end-to-end encryption over Wi-Fi and mobile data."
+        }
+
+    val sectionAppearanceAndMotion: String
+        get() = if (language == AppLanguage.AR) "المظهر والحركة" else "Appearance & Motion"
+
+    val appearanceRainOffShort: String
+        get() = if (language == AppLanguage.AR) "بدون مطر" else "Rain off"
+
+    // Account Panel (Single-user Identity, Stats, Auth Link, Security, Danger Zone)
+    val accountDefaultName: String
+        get() = if (language == AppLanguage.AR) "أنا في المستقبل" else "Future Traveler"
+
+    val accountFutureMottoPlaceholder: String
+        get() = if (language == AppLanguage.AR) {
+            "أضف جملة أو تذكيراً قصيراً لنفسك في المستقبل…"
+        } else {
+            "Add a short note or promise to your future self…"
+        }
+
+    val accountEditProfile: String
+        get() = if (language == AppLanguage.AR) "تعديل الملف الشخصي" else "Edit Profile"
+
+    val accountNameField: String
+        get() = if (language == AppLanguage.AR) "الاسم المعروض" else "Display name"
+
+    val accountUsernameField: String
+        get() = if (language == AppLanguage.AR) "اسم المستخدم" else "Username"
+
+    val accountBioField: String
+        get() = if (language == AppLanguage.AR) "رسالة قصيرة لنفسك المستقبلية" else "Note to future self"
+
+    val accountRemovePhoto: String
+        get() = if (language == AppLanguage.AR) "إزالة الصورة" else "Remove photo"
+
+    val accountSavedFeedback: String
+        get() = if (language == AppLanguage.AR) "تم تحديث بيانات الحساب" else "Profile updated"
+
+    val accountStatsTotal: String
+        get() = if (language == AppLanguage.AR) "الكبسولات" else "Capsules"
+
+    val accountStatsSealed: String
+        get() = if (language == AppLanguage.AR) "مقفولة" else "Sealed"
+
+    val accountStatsOpened: String
+        get() = if (language == AppLanguage.AR) "مفتوحة" else "Opened"
+
+    val accountStatsVoice: String
+        get() = if (language == AppLanguage.AR) "صوتية" else "Voice"
+
+    val accountLinkSectionTitle: String
+        get() = if (language == AppLanguage.AR) "ربط الحساب" else "Account Connection"
+
+    val accountLocalModeNotice: String
+        get() = if (language == AppLanguage.AR) {
+            "رسائلك محفوظة بأمان على جهازك — اربط حساباً للمزامنة السحابية."
+        } else {
+            "Your capsules are stored safely on this device — link an account to sync."
+        }
+
+    val accountSignInGoogle: String
+        get() = if (language == AppLanguage.AR) "المتابعة بحساب جوجل" else "Continue with Google"
+
+    val accountSignInEmail: String
+        get() = if (language == AppLanguage.AR) "دخول بالبريد" else "Email"
+
+    val accountSignOutButton: String
+        get() = if (language == AppLanguage.AR) "تسجيل الخروج من الحساب" else "Sign out of account"
+
+    val accountSignedInViaGoogle: String
+        get() = if (language == AppLanguage.AR) "مربوط بجوجل" else "Linked via Google"
+
+    val accountSignedInViaEmail: String
+        get() = if (language == AppLanguage.AR) "مربوط بالبريد" else "Linked via Email"
+
+    val accountEmailAuthTitle: String
+        get() = if (language == AppLanguage.AR) "تسجيل الدخول أو إنشاء حساب" else "Sign in or link email"
+
+    val accountPasswordField: String
+        get() = if (language == AppLanguage.AR) "كلمة المرور" else "Password"
+
+    val accountAuthSubmit: String
+        get() = if (language == AppLanguage.AR) "ربط الحساب" else "Link account"
+
+    val accountSecuritySectionTitle: String
+        get() = if (language == AppLanguage.AR) "الأمان وخصوصية الخزنة" else "Security & Vault Lock"
+
+    val accountVaultLockLabel: String
+        get() = if (language == AppLanguage.AR) "قفل الخزنة بالبصمة" else "Lock Vault with Biometrics"
+
+    val accountVaultLockDesc: String
+        get() = if (language == AppLanguage.AR) {
+            "طلب البصمة أو كلمة مرور الجهاز عند فتح خزنة الكبسولات."
+        } else {
+            "Require fingerprint or device lock when opening your sealed vault."
+        }
+
+    val accountVaultUnlockTitle: String
+        get() = if (language == AppLanguage.AR) "فتح خزنة FutureMe" else "Unlock FutureMe Vault"
+
+    val accountVaultUnlockSub: String
+        get() = if (language == AppLanguage.AR) {
+            "تحقق من هويتك للدخول إلى رسائلك المقفولة."
+        } else {
+            "Verify your identity to open your sealed capsules."
+        }
+
+    val accountChangePasswordLabel: String
+        get() = if (language == AppLanguage.AR) "تغيير كلمة المرور" else "Change password"
+
+    val accountChangePasswordDesc: String
+        get() = if (language == AppLanguage.AR) {
+            "تحديث كلمة مرور حسابك المستقبلية."
+        } else {
+            "Update your FutureMe account password."
+        }
+
+    val accountCurrentPassword: String
+        get() = if (language == AppLanguage.AR) "كلمة المرور الحالية" else "Current password"
+
+    val accountNewPassword: String
+        get() = if (language == AppLanguage.AR) "كلمة المرور الجديدة" else "New password"
+
+    val accountConfirmPassword: String
+        get() = if (language == AppLanguage.AR) "تأكيد كلمة المرور الجديدة" else "Confirm new password"
+
+    val accountPasswordUpdated: String
+        get() = if (language == AppLanguage.AR) "تم تحديث كلمة المرور" else "Password updated"
+
+    val accountPasswordMismatch: String
+        get() = if (language == AppLanguage.AR) "كلمة المرور قصيرة أو غير متطابقة" else "Passwords must match (min 6 chars)"
+
+    val accountDangerSectionTitle: String
+        get() = if (language == AppLanguage.AR) "منطقة الخطر" else "Danger Zone"
+
+    val accountDangerDesc: String
+        get() = if (language == AppLanguage.AR) {
+            "حذف الحساب ومسح كل الكبسولات النصية والصوتية نهائياً من الجهاز."
+        } else {
+            "Delete your account and permanently erase all sealed text & voice capsules."
+        }
+
+    val accountHoldToWipeLabel: String
+        get() = if (language == AppLanguage.AR) "اضغط مطوّلاً لحذف الحساب وكل الكبسولات" else "Hold to delete account & capsules"
+
+    val accountWipeAuthTitle: String
+        get() = if (language == AppLanguage.AR) "تأكيد حذف الحساب نهائياً" else "Verify to delete account"
+
+    val accountWipeAuthSub: String
+        get() = if (language == AppLanguage.AR) {
+            "استخدم البصمة أو كلمة مرور الجهاز لمسح حسابك وكل الكبسولات."
+        } else {
+            "Use fingerprint or device lock to permanently erase your account and capsules."
+        }
+
+    val accountWipeUnavailableBody: String
+        get() = if (language == AppLanguage.AR) {
+            "لا توجد بصمة أو قفل شاشة على هذا الجهاز. أكّد أدناه لحذف الحساب وكل الكبسولات نهائياً."
+        } else {
+            "No fingerprint or screen lock is configured. Confirm below to permanently wipe your account and capsules."
+        }
+
+    val accountWipedFeedback: String
+        get() = if (language == AppLanguage.AR) "تم مسح بيانات الحساب والكبسولات" else "Account & capsules erased"
+
+    val accountCredentialsTitle: String
+        get() = if (language == AppLanguage.AR) "بيانات الدخول" else "Account Credentials"
+
+    val accountNotSetLabel: String
+        get() = if (language == AppLanguage.AR) "غير محدد" else "Not set"
+
+    val accountHoldToDeleteSimple: String
+        get() = if (language == AppLanguage.AR) "اضغط مطوّلاً لحذف الحساب" else "Hold to delete account"
+
+    // Connection URL & Password
+    val connectionUrlLabel: String
+        get() = "URL"
+
+    val connectionUrlHint: String
+        get() = "https://api.example.com"
+
+    val connectionPasswordLabel: String
+        get() = "Password"
+
+    val connectionInvalidUrl: String
+        get() = if (language == AppLanguage.AR) {
+            "أدخل رابطاً صحيحاً يبدأ بـ http:// أو https://"
+        } else {
+            "Enter a valid URL starting with http:// or https://"
+        }
+
+    val connectionConfiguredBadge: String
+        get() = if (language == AppLanguage.AR) "مُهيّأ" else "Configured"
+
+    val connectionSavedFeedback: String
+        get() = if (language == AppLanguage.AR) "تم حفظ إعدادات الاتصال" else "Connection saved"
+
+    // App Updates
+    val sectionUpdates: String
+        get() = if (language == AppLanguage.AR) "التحديثات" else "Updates"
+
+    val updateCurrentVersionLabel: String
+        get() = if (language == AppLanguage.AR) "إصدار التطبيق الحالي" else "Current app version"
+
+    val updateVersionFormat: (String, Int) -> String
+        get() = { name, code ->
+            if (language == AppLanguage.AR) "الإصدار $name (بناء $code)" else "v$name (Build $code)"
+        }
+
+    val updateVersionShort: (String) -> String
+        get() = { name -> "v$name" }
+
+    val updateAvailableBadge: String
+        get() = if (language == AppLanguage.AR) "يتوفر تحديث" else "Update available"
+
+    val updateAvailableTitle: (String) -> String
+        get() = { version ->
+            if (language == AppLanguage.AR) "يتوفر إصدار جديد v$version" else "New update v$version available"
+        }
+
+    val updateUpToDateLabel: String
+        get() = if (language == AppLanguage.AR) "تستخدم أحدث إصدار" else "You're on the latest version"
+
+    val updateCheckingLabel: String
+        get() = if (language == AppLanguage.AR) "جارٍ التحقق من التحديثات…" else "Checking for updates…"
+
+    val updateCheckingShort: String
+        get() = if (language == AppLanguage.AR) "جارٍ التحقق…" else "Checking…"
+
+    val updateCheckButton: String
+        get() = if (language == AppLanguage.AR) "التحقق من التحديثات" else "Check for updates"
+
+    val updateNowButton: String
+        get() = if (language == AppLanguage.AR) "تحديث الآن" else "Update now"
+
+    val updateCancelDownloadButton: String
+        get() = if (language == AppLanguage.AR) "إلغاء التنزيل" else "Cancel download"
+
+    val updateOpenButton: String
+        get() = if (language == AppLanguage.AR) "تثبيت / فتح التحديث" else "Install / Open update"
+
+    val updateDownloadingLabel: String
+        get() = if (language == AppLanguage.AR) "جارٍ تنزيل التحديث…" else "Downloading update…"
+
+    val updateReadyTitle: String
+        get() = if (language == AppLanguage.AR) "اكتمل تنزيل التحديث" else "Update downloaded"
+
+    val updateReadyBody: String
+        get() = if (language == AppLanguage.AR) {
+            "التحديث جاهز الآن. اضغط لفتح صفحة التثبيت أو الحزمة."
+        } else {
+            "The update package is downloaded and ready to open."
+        }
+
+    val updateLastCheckedLabel: (String) -> String
+        get() = { timeText ->
+            if (language == AppLanguage.AR) "آخر فحص: $timeText" else "Last checked: $timeText"
+        }
+
+    val updateNotCheckedYet: String
+        get() = if (language == AppLanguage.AR) "لم يتم الفحص بعد" else "Not checked yet"
+
+    val updateNotificationsToggleLabel: String
+        get() = if (language == AppLanguage.AR) "إشعارات توفر التحديثات" else "Update availability notifications"
+
+    val updateNoServerNotice: String
+        get() = if (language == AppLanguage.AR) {
+            "أضف رابط الخادم في قسم الاتصال للتحقق من التحديثات وتنزيلها."
+        } else {
+            "Add your server URL in Connection settings to check and download updates."
+        }
+
+    val updateGoToConnectionButton: String
+        get() = if (language == AppLanguage.AR) "الانتقال إلى الاتصال" else "Open Connection"
+
+    val updateInvalidUrlError: String
+        get() = if (language == AppLanguage.AR) {
+            "رابط الخادم غير صالح. تأكد من بدئه بـ https:// أو http://"
+        } else {
+            "Invalid server URL. Ensure it starts with https:// or http://"
+        }
+
+    val updateNetworkError: String
+        get() = if (language == AppLanguage.AR) {
+            "تعذر الاتصال بخادم التحديثات. تحقق من الشبكة والرابط."
+        } else {
+            "Could not reach update server. Check network and URL."
+        }
+
+    val updateInvalidManifestError: String
+        get() = if (language == AppLanguage.AR) {
+            "تنسيق بيانات التحديث من الخادم غير مكتمل."
+        } else {
+            "Invalid update manifest returned by server."
+        }
+
+    val updateDownloadFailedError: String
+        get() = if (language == AppLanguage.AR) {
+            "تعذر إكمال تنزيل التحديث. حاول مرة أخرى."
+        } else {
+            "Failed to download update package. Please retry."
+        }
+
+    val updateChecksumError: String
+        get() = if (language == AppLanguage.AR) {
+            "فشل التحقق من سلامة حزمة التحديث (SHA-256)."
+        } else {
+            "Update package verification failed (SHA-256 mismatch)."
+        }
+
+    val updateVerifiedBadge: String
+        get() = if (language == AppLanguage.AR) "تم التحقق SHA-256" else "SHA-256 verified"
+
+    val updateNotifChannelName: String
+        get() = if (language == AppLanguage.AR) "تحديثات التطبيق" else "App Updates"
+
+    val updateNotifChannelDesc: String
+        get() = if (language == AppLanguage.AR) {
+            "إشعارات توفر تحديثات FutureMe وتقدم التنزيل"
+        } else {
+            "Notifications when new FutureMe updates are available and download progress"
+        }
+
+    val updateNotifAvailableTitle: String
+        get() = if (language == AppLanguage.AR) "يتوفر تحديث جديد لـ FutureMe" else "FutureMe update available"
+
+    val updateNotifAvailableBody: (String) -> String
+        get() = { version ->
+            if (language == AppLanguage.AR) {
+                "الإصدار الجديد v$version متاح الآن للتنزيل."
+            } else {
+                "Version v$version is ready to download."
+            }
+        }
+
+    val updateNotifDownloadingTitle: (String) -> String
+        get() = { version ->
+            if (language == AppLanguage.AR) "جارٍ تنزيل FutureMe v$version" else "Downloading FutureMe v$version"
+        }
+
+    val updateNotifReadyTitle: String
+        get() = if (language == AppLanguage.AR) "اكتمل تنزيل التحديث" else "Update ready"
+
+    val updateNotifReadyBody: (String) -> String
+        get() = { version ->
+            if (language == AppLanguage.AR) {
+                "تم تنزيل الإصدار v$version بنجاح."
+            } else {
+                "Version v$version finished downloading."
+            }
+        }
+
+    // Appearance Font Toggle
+    val useSystemFontLabel: String
+        get() = if (language == AppLanguage.AR) "الخط الافتراضي للجهاز" else "Device default font"
+
+    val appFontOptionLabel: String
+        get() = if (language == AppLanguage.AR) "خط التطبيق" else "App font"
+
+    val systemFontOptionLabel: String
+        get() = if (language == AppLanguage.AR) "خط الجهاز" else "Device font"
+}
 
 val EnglishStrings = AppStrings(
     language = AppLanguage.EN,
     appName = "FutureMe",
     tagline = "Write something today. Let your future self discover it another day.",
-    localDemoBadge = "LOCAL DEMO",
+    localDemoBadge = "PRIVATE VAULT",
     navHome = "Home",
     navMessages = "Messages",
     navTimeline = "Timeline",
@@ -290,13 +853,13 @@ val EnglishStrings = AppStrings(
     keepEditing = "Keep editing",
     saveAsDraft = "Save draft",
     retry = "Retry",
-    simulatedNotice = "Simulated locally — backend integration pending.",
+    simulatedNotice = "Stored safely on this device.",
     onboard1Title = "Write it. Feel it.\nLet it go.",
     onboard1Body = "A quiet private sanctuary to preserve the thoughts, gratitude, and quiet truths of today.",
     onboard2Title = "Your future\nis waiting.",
     onboard2Body = "Seal written letters or voice capsules to unlock on a meaningful date months or years ahead.",
     onboard3Title = "Your memories\nstay yours.",
-    onboard3Body = "Private spaces for every family member, designed to feel timeless, calm, and deeply personal.",
+    onboard3Body = "Private spaces designed to feel timeless, calm, and deeply personal.",
     loginWelcome = "Welcome back",
     loginSubtitle = "Enter your personal vault to continue your story.",
     usernameLabel = "Username",
@@ -307,13 +870,16 @@ val EnglishStrings = AppStrings(
     hidePassword = "Hide password",
     loginButton = "Enter FutureMe",
     loginErrorEmpty = "Please enter both your username and password.",
-    loginErrorInvalid = "Those credentials don't match a local demo account.",
-    loginDemoAccountsTitle = "Demo accounts (tap to fill)",
-    loginDemoHint = "Password for all demo accounts: futureme",
-    loginSimulationNote = "Local demonstration sign-in. Cloud authentication is not yet connected.",
+    loginErrorInvalid = "Invalid username or password.",
+    loginDemoAccountsTitle = "Saved accounts",
+    loginDemoHint = "",
+    loginSimulationNote = "Sign in to access your private vault.",
     greetingMorning = "Good morning",
     greetingAfternoon = "Good afternoon",
     greetingEvening = "Good evening",
+    homeHeroPromptLead = "A word for",
+    homeHeroPromptHighlight = "To the Future",
+    homeHeroPromptSub = "Sealed now. Opened in time.",
     featuredLabel = "FEATURED CAPSULE",
     newMessage = "Write to your future",
     recordVoice = "Record voice",
@@ -369,10 +935,10 @@ val EnglishStrings = AppStrings(
     voiceSave = "Seal voice note",
     voiceDeleteConfirmTitle = "Discard recording?",
     voiceDeleteConfirmBody = "This recorded voice draft will be permanently removed.",
-    voiceSimulatedBanner = "Simulated recording mode — microphone unavailable or permission skipped. No real audio file is saved.",
-    voiceRealBanner = "Live microphone recording enabled and stored locally on this device.",
-    voicePermissionDenied = "Microphone permission is required for live recording. You can retry or continue in simulated demo mode.",
-    voiceUseSimulated = "Use simulated demo",
+    voiceSimulatedBanner = "Microphone permission is required for voice recording.",
+    voiceRealBanner = "Voice recording is active and stored securely on this device.",
+    voicePermissionDenied = "Microphone permission is required for live recording.",
+    voiceUseSimulated = "Continue",
     voiceGrantPermission = "Allow microphone",
     voiceTitlePlaceholder = "Name this voice memory",
     voiceSlideToCancel = "Slide to cancel",
@@ -399,7 +965,7 @@ val EnglishStrings = AppStrings(
     emptySearchTitle = "No matching capsules",
     emptySearchBody = "Try a different phrase or clear your active filters.",
     deleteMessageTitle = "Delete capsule?",
-    deleteMessageBody = "This action removes the message from your local demo library.",
+    deleteMessageBody = "This action permanently removes the message from your vault.",
     deletedToast = "Capsule deleted.",
     typeText = "Letter",
     typeVoice = "Voice",
@@ -411,7 +977,7 @@ val EnglishStrings = AppStrings(
     lockedBody = { "This message remains closed until $it. Let time do its quiet work." },
     writtenOn = { "Written $it" },
     audioPlaybackTitle = "Audio capsule",
-    simulatedPlaybackNote = "Simulated playback timer — no real audio stream attached.",
+    simulatedPlaybackNote = "Audio playback unavailable.",
     recipientPrefix = "Recipient",
     voiceDuration = { "Duration $it" },
     timelineTitle = "Timeline",
@@ -434,9 +1000,9 @@ val EnglishStrings = AppStrings(
     rangeQuarter = "90 days",
     statsBreakdownTitle = "Archive composition",
     statsCadenceTitle = "Monthly activity",
-    statsLocalNote = "All figures reflect local demo data for the active account.",
+    statsLocalNote = "Figures reflect your active archive.",
     familyTitle = "Family",
-    familySubtitle = "Private spaces for each member. Message contents are never shared in this overview.",
+    familySubtitle = "Private spaces for each member.",
     activeMemberBadge = "Active",
     inactiveMemberBadge = "Inactive",
     addMember = "Add member",
@@ -446,10 +1012,10 @@ val EnglishStrings = AppStrings(
     reactivateMember = "Reactivate",
     memberDisplayName = "Display name",
     memberUsername = "Username",
-    memberPassword = "Demo password",
+    memberPassword = "Password",
     memberRelation = "Role / Relation",
     deactivateTitle = { "Deactivate $it?" },
-    deactivateBody = "This member will be marked inactive in the local demo family directory.",
+    deactivateBody = "This account will be marked inactive.",
     switchedToast = { "Switched to $it" },
     memberCreatedToast = "Family member added locally.",
     memberUpdatedToast = "Member details updated.",
@@ -484,17 +1050,37 @@ val EnglishStrings = AppStrings(
     reducedMotionLabel = "Reduced motion",
     reducedMotionDesc = "Minimize transitions and pause ambient drift",
     notificationsLabel = "Notifications",
-    notificationsDesc = "Local preference only (push not wired)",
+    notificationsDesc = "Manage delivery notifications",
     upcomingAlertsLabel = "Upcoming reminders",
     upcomingAlertsDesc = "Notify when a scheduled capsule opens",
     connectionLabel = "Service connection",
-    connectionOfflineValue = "Local demo mode",
+    connectionOfflineValue = "Not connected",
     syncStatusLabel = "Synchronization",
     syncPendingValue = "Not connected",
     manageFamily = "Family members",
     signOut = "Sign out",
     signOutTitle = "Sign out?",
-    signOutBody = "Your local demo session will close and return to the login screen.",
+    signOutBody = "Your current session will close.",
+    vaultTitle = "The Vault",
+    vaultSubtitleCount = { count ->
+        when (count) {
+            0 -> "No sealed capsules yet"
+            1 -> "1 capsule awaiting its moment"
+            else -> "$count capsules awaiting their moment"
+        }
+    },
+    vaultEmptyTitle = "Your vault is quiet",
+    vaultEmptyBody = "Write a thought or record your voice from the home screen to seal it with a countdown.",
+    vaultSealedNoteLabel = "Sealed letter",
+    vaultSealedVoiceLabel = "Sealed voice note",
+    vaultSentOnLabel = { "Sent $it" },
+    vaultOpensOnLabel = { "Opens $it" },
+    vaultReadyToOpen = "Time has come — tap to open",
+    vaultTapToHide = "Tap to fold back",
+    vaultDeleteTitle = "Delete sealed capsule?",
+    vaultDeleteBody = "This message will be permanently removed from your vault.",
+    vaultVoicePlayError = "Audio file is unavailable on this device.",
+    vaultSealedToast = "Sealed inside your vault",
     months = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
@@ -506,7 +1092,7 @@ val ArabicStrings = AppStrings(
     language = AppLanguage.AR,
     appName = "FutureMe",
     tagline = "اكتب شيئاً اليوم. ودع نفسك في المستقبل تكتشفه يوماً ما.",
-    localDemoBadge = "وضع تجريبي محلي",
+    localDemoBadge = "خزنة خاصة",
     navHome = "الرئيسية",
     navMessages = "الرسائل",
     navTimeline = "الخط الزمني",
@@ -531,13 +1117,13 @@ val ArabicStrings = AppStrings(
     keepEditing = "متابعة الكتابة",
     saveAsDraft = "حفظ كمسودة",
     retry = "إعادة المحاولة",
-    simulatedNotice = "محاكاة محلية — بانتظار ربط الخادم الخلفي.",
+    simulatedNotice = "محفوظة بأمان على جهازك.",
     onboard1Title = "اكتبها. اشعر بها.\nواتركها للزمن.",
     onboard1Body = "مساحة هادئة وخاصة لحفظ أفكارك وامتنانك وتفاصيلك الصادقة اليوم.",
     onboard2Title = "مستقبلك\nبانتظارك.",
     onboard2Body = "اختم رسائلك المكتوبة أو تسجيلاتك الصوتية لتُفتح في تاريخ تختاره بعد أشهر أو سنوات.",
     onboard3Title = "ذكرياتك\nتبقى لك.",
-    onboard3Body = "تجربة شخصية مستقلة لكل فرد من العائلة، بهدوء وفخامة خالدة.",
+    onboard3Body = "تجربة شخصية هادئة تحفظ رسائلك بخصوصية تامة.",
     loginWelcome = "أهلاً بعودتك",
     loginSubtitle = "ادخل إلى خزنتك الخاصة لمواصلة رحلتك.",
     usernameLabel = "اسم المستخدم",
@@ -548,13 +1134,16 @@ val ArabicStrings = AppStrings(
     hidePassword = "إخفاء كلمة المرور",
     loginButton = "الدخول إلى FutureMe",
     loginErrorEmpty = "يرجى إدخال اسم المستخدم وكلمة المرور.",
-    loginErrorInvalid = "بيانات الدخول لا تطابق أي حساب تجريبي محلي.",
-    loginDemoAccountsTitle = "حسابات تجريبية (اضغط للتعبئة)",
-    loginDemoHint = "كلمة المرور لجميع الحسابات: futureme",
-    loginSimulationNote = "تسجيل دخول تجريبي محلي. المصادقة السحابية غير متصلة حالياً.",
+    loginErrorInvalid = "اسم المستخدم أو كلمة المرور غير صحيحة.",
+    loginDemoAccountsTitle = "الحسابات المحفوظة",
+    loginDemoHint = "",
+    loginSimulationNote = "سجّل الدخول للوصول إلى خزنتك الخاصة.",
     greetingMorning = "صباح الخير",
     greetingAfternoon = "مساء النور",
     greetingEvening = "مساء الخير",
+    homeHeroPromptLead = "اترك كلمةً اليوم",
+    homeHeroPromptHighlight = "إلى المستقبل",
+    homeHeroPromptSub = "تُحفظ الآن، وتُفتح في أوانها.",
     featuredLabel = "الكبسولة المميزة",
     newMessage = "اكتب إلى مستقبلك",
     recordVoice = "تسجيل صوتي",
@@ -612,10 +1201,10 @@ val ArabicStrings = AppStrings(
     voiceSave = "ختم التسجيل",
     voiceDeleteConfirmTitle = "تجاهل التسجيل؟",
     voiceDeleteConfirmBody = "سيُحذف هذا التسجيل الصوتي المؤقت نهائياً.",
-    voiceSimulatedBanner = "وضع المحاكاة — الميكروفون غير متاح أو تم تخطي الإذن. لا يُحفظ ملف صوتي فعلي.",
-    voiceRealBanner = "التسجيل الحي عبر الميكروفون مفعّل ويُحفظ محلياً على الجهاز.",
-    voicePermissionDenied = "يلزم إذن الميكروفون للتسجيل الفعلي. يمكنك إعادة المحاولة أو المتابعة بوضع المحاكاة.",
-    voiceUseSimulated = "استخدام المحاكاة",
+    voiceSimulatedBanner = "يلزم إذن الميكروفون لتسجيل الرسائل الصوتية.",
+    voiceRealBanner = "التسجيل الحي عبر الميكروفون مفعّل ويُحفظ بأمان على الجهاز.",
+    voicePermissionDenied = "يلزم إذن الميكروفون للتسجيل الفعلي.",
+    voiceUseSimulated = "متابعة",
     voiceGrantPermission = "السماح بالميكروفون",
     voiceTitlePlaceholder = "سمِّ هذه الذكرى الصوتية",
     voiceSlideToCancel = "اسحب للإلغاء",
@@ -642,7 +1231,7 @@ val ArabicStrings = AppStrings(
     emptySearchTitle = "لا توجد نتائج مطابقة",
     emptySearchBody = "جرّب عبارة أخرى أو امسح عوامل التصفية.",
     deleteMessageTitle = "حذف الكبسولة؟",
-    deleteMessageBody = "سيؤدي هذا إلى إزالة الرسالة من مكتبتك التجريبية المحلية.",
+    deleteMessageBody = "سيؤدي هذا إلى إزالة الرسالة نهائياً من خزنتك.",
     deletedToast = "تم حذف الكبسولة.",
     typeText = "مكتوبة",
     typeVoice = "صوتية",
@@ -654,7 +1243,7 @@ val ArabicStrings = AppStrings(
     lockedBody = { "تبقى هذه الرسالة مغلقة حتى $it. دع الزمن يؤدي عمله بهدوء." },
     writtenOn = { "كُتبت في $it" },
     audioPlaybackTitle = "تشغيل صوتي",
-    simulatedPlaybackNote = "مؤقت تشغيل محاكى — لا يوجد بث صوتي فعلي.",
+    simulatedPlaybackNote = "تعذّر تشغيل الصوت.",
     recipientPrefix = "المستلم",
     voiceDuration = { "المدة $it" },
     timelineTitle = "الخط الزمني",
@@ -677,9 +1266,9 @@ val ArabicStrings = AppStrings(
     rangeQuarter = "90 يوماً",
     statsBreakdownTitle = "تكوين الأرشيف",
     statsCadenceTitle = "النشاط الشهري",
-    statsLocalNote = "جميع الأرقام تعكس بيانات تجريبية محلية للحساب النشط.",
+    statsLocalNote = "تعكس الأرقام أرشيف حسابك النشط.",
     familyTitle = "العائلة",
-    familySubtitle = "مساحات خاصة لكل فرد. لا يُعرض محتوى الرسائل الخاصة هنا أبداً.",
+    familySubtitle = "مساحات خاصة لكل فرد.",
     activeMemberBadge = "نشط",
     inactiveMemberBadge = "غير نشط",
     addMember = "إضافة فرد",
@@ -689,10 +1278,10 @@ val ArabicStrings = AppStrings(
     reactivateMember = "إعادة تفعيل",
     memberDisplayName = "الاسم المعروض",
     memberUsername = "اسم المستخدم",
-    memberPassword = "كلمة المرور التجريبية",
+    memberPassword = "كلمة المرور",
     memberRelation = "الصفة / القرابة",
     deactivateTitle = { "تعطيل حساب $it؟" },
-    deactivateBody = "سيتم تحديد هذا الحساب كغير نشط في دليل العائلة التجريبي المحلي.",
+    deactivateBody = "سيتم تحديد هذا الحساب كغير نشط.",
     switchedToast = { "تم التبديل إلى $it" },
     memberCreatedToast = "تمت إضافة فرد العائلة محلياً.",
     memberUpdatedToast = "تم تحديث بيانات الفرد.",
@@ -727,17 +1316,39 @@ val ArabicStrings = AppStrings(
     reducedMotionLabel = "تقليل الحركة",
     reducedMotionDesc = "تقليل الانتقالات وإيقاف الحركة المحيطية",
     notificationsLabel = "الإشعارات",
-    notificationsDesc = "تفضيل محلي فقط (غير متصل بخادم إشعارات)",
+    notificationsDesc = "إدارة تنبيهات التسليم",
     upcomingAlertsLabel = "تذكير بالرسائل القادمة",
     upcomingAlertsDesc = "التنبيه عند فتح رسالة مجدولة",
     connectionLabel = "حالة الاتصال",
-    connectionOfflineValue = "وضع تجريبي محلي",
+    connectionOfflineValue = "غير متصل",
     syncStatusLabel = "المزامنة",
     syncPendingValue = "غير متصل",
     manageFamily = "أفراد العائلة",
     signOut = "تسجيل الخروج",
     signOutTitle = "تسجيل الخروج؟",
-    signOutBody = "ستُغلق الجلسة التجريبية المحلية وتعود إلى شاشة الدخول.",
+    signOutBody = "ستُغلق جلستك الحالية.",
+    vaultTitle = "الخزنة",
+    vaultSubtitleCount = { count ->
+        when {
+            count <= 0 -> "لا توجد رسائل مختومة بعد"
+            count == 1 -> "رسالة واحدة بانتظار موعدها"
+            count == 2 -> "رسالتان بانتظار موعدهما"
+            count in 3..10 -> "$count رسائل بانتظار موعدها"
+            else -> "$count رسالة بانتظار موعدها"
+        }
+    },
+    vaultEmptyTitle = "خزنتك هادئة الآن",
+    vaultEmptyBody = "اكتب رسالة أو سجّل صوتك من الشاشة الرئيسية، وستُحفظ هنا مخفية مع عداد زمني حتى موعدها.",
+    vaultSealedNoteLabel = "رسالة نصية مختومة",
+    vaultSealedVoiceLabel = "تسجيل صوتي مختوم",
+    vaultSentOnLabel = { "أُرسلت في $it" },
+    vaultOpensOnLabel = { "تُفتح في $it" },
+    vaultReadyToOpen = "حان موعدها — اضغط للفتح",
+    vaultTapToHide = "اضغط للإخفاء",
+    vaultDeleteTitle = "حذف الرسالة المختومة؟",
+    vaultDeleteBody = "سيتم حذف هذه الرسالة نهائياً ولن تتمكن من استعادتها.",
+    vaultVoicePlayError = "ملف التسجيل الصوتي غير متاح.",
+    vaultSealedToast = "خُتمت رسالتك داخل الخزنة",
     months = listOf(
         "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
         "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"

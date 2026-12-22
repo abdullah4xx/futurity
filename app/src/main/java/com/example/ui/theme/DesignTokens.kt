@@ -51,13 +51,27 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.EnhancedEncryption
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
@@ -172,4 +186,18 @@ object FmIcons {
     val Theme = Icons.Outlined.DarkMode
     val Tune = Icons.Outlined.Tune
     val Offline = Icons.Outlined.CloudOff
+    val CloudUpload = Icons.Outlined.CloudUpload
+    val Restore = Icons.Outlined.Restore
+    val AlternateEmail = Icons.Outlined.AlternateEmail
+    val Phone = Icons.Outlined.PhoneAndroid
+    val Chat = Icons.Outlined.ChatBubbleOutline
+    val Wifi = Icons.Outlined.Wifi
+    val Encryption = Icons.Outlined.EnhancedEncryption
+    val Fingerprint = Icons.Outlined.Fingerprint
+    val Key = Icons.Outlined.Key
+    val PhotoCamera = Icons.Outlined.PhotoCamera
+    val Warning = Icons.Outlined.WarningAmber
+    val SystemUpdate = Icons.Outlined.SystemUpdate
+    val Download = Icons.Outlined.Download
+    val TextFields = Icons.Outlined.TextFields
 }

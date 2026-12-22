@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.localization.AppLanguage
+import com.example.core.update.AppUpdateManager
+import com.example.core.update.AppUpdateStatus
 import com.example.core.util.DateUtils
 import com.example.data.mock.LocalMockDataStore
 import com.example.data.mock.SharedPrefsKeyValueStore
@@ -67,6 +69,11 @@ data class FutureMeUiState(
 
 class FutureMeViewModel(application: Application) : AndroidViewModel(application) {
     private val dataStore = LocalMockDataStore(SharedPrefsKeyValueStore(application))
+    private val appUpdateManager = AppUpdateManager(application)
+
+    val updateStatus: StateFlow<AppUpdateStatus> = appUpdateManager.status
+    val appVersionName: String get() = appUpdateManager.currentVersionName
+    val appVersionCode: Int get() = appUpdateManager.currentVersionCode
 
     private val _uiState = MutableStateFlow(
         FutureMeUiState(
@@ -89,8 +96,13 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             }
             if (active != null) {
                 loadAccountData(active)
+            } else {
+                refreshMessages(LOCAL_VAULT_OWNER_ID)
             }
             _uiState.update { it.copy(currentRoute = startRoute, backStack = emptyList()) }
+            if (prefs.serverUrl.isNotBlank() && prefs.updateNotificationsEnabled) {
+                checkForUpdates()
+            }
         }
     }
 
@@ -256,24 +268,24 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         recipientName: String?,
         asDraft: Boolean
     ): CapsuleMessage? {
-        val owner = _uiState.value.activeAccount ?: return null
+        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
         val now = System.currentTimeMillis()
         val status = if (asDraft) DeliveryStatus.DRAFT else DeliveryStatus.UPCOMING
         val message = CapsuleMessage(
             id = existingId ?: "msg_${UUID.randomUUID().toString().take(8)}",
-            ownerId = owner.id,
+            ownerId = ownerId,
             title = title.trim(),
             content = content.trim(),
             type = MessageType.TEXT,
             createdAtMillis = now,
             deliveryAtMillis = deliveryAtMillis,
             status = status,
-            recipientId = recipientId ?: owner.id,
+            recipientId = recipientId ?: ownerId,
             recipientName = recipientName,
             isMemory = !asDraft
         )
         dataStore.saveMessage(message)
-        refreshMessages(owner.id)
+        refreshMessages(ownerId)
         if (!asDraft) triggerGoldenRainBurst("SAVE")
         return message
     }
@@ -286,18 +298,18 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         waveformPeaks: List<Float>,
         deliveryAtMillis: Long
     ): CapsuleMessage? {
-        val owner = _uiState.value.activeAccount ?: return null
+        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
         val now = System.currentTimeMillis()
         val message = CapsuleMessage(
             id = "msg_${UUID.randomUUID().toString().take(8)}",
-            ownerId = owner.id,
+            ownerId = ownerId,
             title = title.trim().ifBlank { "Voice capsule" },
             content = "",
             type = MessageType.VOICE,
             createdAtMillis = now,
             deliveryAtMillis = deliveryAtMillis,
             status = DeliveryStatus.UPCOMING,
-            recipientId = owner.id,
+            recipientId = ownerId,
             isMemory = true,
             voiceMeta = VoiceRecordingMeta(
                 recordingId = "rec_${UUID.randomUUID().toString().take(8)}",
@@ -308,16 +320,16 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             )
         )
         dataStore.saveMessage(message)
-        refreshMessages(owner.id)
+        refreshMessages(ownerId)
         triggerGoldenRainBurst("SAVE")
         return message
     }
 
     fun deleteMessage(messageId: String, toastText: String) {
-        val owner = _uiState.value.activeAccount ?: return
-        if (dataStore.deleteMessage(owner.id, messageId)) {
-            refreshMessages(owner.id)
-            showFeedback(toastText)
+        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
+        if (dataStore.deleteMessage(ownerId, messageId)) {
+            refreshMessages(ownerId)
+            if (toastText.isNotBlank()) showFeedback(toastText)
         }
     }
 
@@ -378,12 +390,190 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         updatePrefs { it.copy(reducedMotion = reduced) }
     }
 
+    fun setUseSystemFont(useSystemFont: Boolean) {
+        updatePrefs { it.copy(useSystemFont = useSystemFont) }
+    }
+
     fun setNotificationsEnabled(enabled: Boolean) {
         updatePrefs { it.copy(notificationsEnabled = enabled) }
     }
 
     fun setUpcomingRemindersEnabled(enabled: Boolean) {
         updatePrefs { it.copy(upcomingRemindersEnabled = enabled) }
+    }
+
+    fun saveDeliveryChannels(
+        email: String,
+        whatsappPhone: String,
+        telegramHandle: String,
+        primaryChannel: com.example.data.model.DeliveryChannel,
+        enableFallback: Boolean
+    ) {
+        updatePrefs {
+            it.copy(
+                contactEmail = email.trim(),
+                whatsappPhone = whatsappPhone.trim(),
+                telegramHandle = telegramHandle.trim(),
+                primaryDeliveryChannel = primaryChannel,
+                enableBackupChannelFallback = enableFallback
+            )
+        }
+    }
+
+    fun setBackupAccountEmail(email: String) {
+        updatePrefs { it.copy(backupAccountEmail = email.trim()) }
+    }
+
+    fun setBackupFrequency(frequency: com.example.data.model.BackupFrequency) {
+        updatePrefs { it.copy(backupFrequency = frequency) }
+    }
+
+    fun recordBackupTimestamp(timestampMillis: Long = System.currentTimeMillis()) {
+        updatePrefs { it.copy(lastBackupAtMillis = timestampMillis) }
+    }
+
+    fun saveProfile(displayName: String, username: String, bio: String) {
+        updatePrefs {
+            it.copy(
+                profileName = displayName.trim(),
+                profileUsername = username.trim().removePrefix("@"),
+                profileBio = bio.trim()
+            )
+        }
+    }
+
+    fun setProfileAvatarPath(path: String) {
+        updatePrefs { it.copy(profileAvatarPath = path) }
+    }
+
+    fun linkAccount(email: String, provider: String) {
+        val cleanEmail = email.trim()
+        val inferredName = cleanEmail.substringBefore("@")
+            .replace('.', ' ')
+            .replace('_', ' ')
+            .split(' ')
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { part -> part.replaceFirstChar { ch -> ch.uppercase() } }
+        updatePrefs {
+            it.copy(
+                linkedAccountEmail = cleanEmail,
+                linkedAuthProvider = provider,
+                profileName = it.profileName.ifBlank { inferredName },
+                backupAccountEmail = if (provider == "google" && it.backupAccountEmail.isBlank()) cleanEmail else it.backupAccountEmail,
+                contactEmail = it.contactEmail.ifBlank { cleanEmail }
+            )
+        }
+    }
+
+    fun unlinkAccount() {
+        updatePrefs {
+            it.copy(
+                linkedAccountEmail = "",
+                linkedAuthProvider = ""
+            )
+        }
+    }
+
+    fun setVaultLockEnabled(enabled: Boolean) {
+        updatePrefs { it.copy(vaultLockEnabled = enabled) }
+    }
+
+    fun saveAccountCredentials(username: String, password: String) {
+        updatePrefs {
+            it.copy(
+                profileUsername = username.trim().removePrefix("@"),
+                accountPassword = if (password.isNotEmpty()) password else it.accountPassword
+            )
+        }
+    }
+
+    fun saveConnectionSettings(url: String, password: String) {
+        val cleanUrl = url.trim()
+        updatePrefs {
+            it.copy(
+                serverUrl = cleanUrl,
+                serverPassword = password
+            )
+        }
+        if (cleanUrl.isNotBlank()) {
+            checkForUpdates()
+        }
+    }
+
+    // --- App Updates ---
+    fun setUpdateNotificationsEnabled(enabled: Boolean) {
+        updatePrefs { it.copy(updateNotificationsEnabled = enabled) }
+    }
+
+    fun checkForUpdates() {
+        val prefs = _uiState.value.preferences
+        viewModelScope.launch {
+            val checkedAt = appUpdateManager.checkForUpdates(
+                serverUrl = prefs.serverUrl,
+                serverPassword = prefs.serverPassword,
+                language = prefs.language,
+                notificationsEnabled = prefs.updateNotificationsEnabled
+            )
+            if (checkedAt != null) {
+                updatePrefs { it.copy(lastUpdateCheckAtMillis = checkedAt) }
+            }
+        }
+    }
+
+    fun downloadAvailableUpdate() {
+        val current = updateStatus.value
+        val release = when (current) {
+            is AppUpdateStatus.UpdateAvailable -> current.release
+            is AppUpdateStatus.Downloaded -> current.release
+            else -> return
+        }
+        val prefs = _uiState.value.preferences
+        viewModelScope.launch {
+            appUpdateManager.downloadUpdate(
+                release = release,
+                serverUrl = prefs.serverUrl,
+                serverPassword = prefs.serverPassword,
+                language = prefs.language,
+                notificationsEnabled = prefs.updateNotificationsEnabled
+            )
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        appUpdateManager.cancelDownload()
+    }
+
+    fun openDownloadedUpdate(context: android.content.Context): Boolean {
+        val release = when (val current = updateStatus.value) {
+            is AppUpdateStatus.Downloaded -> current.release
+            is AppUpdateStatus.UpdateAvailable -> current.release
+            else -> return false
+        }
+        return appUpdateManager.openReleasePage(context, release)
+    }
+
+    fun wipeAccountAndData() {
+        val ownerId = _uiState.value.activeAccount?.id ?: LOCAL_VAULT_OWNER_ID
+        val oldAvatarPath = _uiState.value.preferences.profileAvatarPath
+        if (oldAvatarPath.isNotBlank()) {
+            runCatching { java.io.File(oldAvatarPath).delete() }
+        }
+        dataStore.clearMessagesForOwner(ownerId)
+        updatePrefs {
+            it.copy(
+                profileName = "",
+                profileUsername = "",
+                profileBio = "",
+                profileAvatarPath = "",
+                linkedAccountEmail = "",
+                linkedAuthProvider = "",
+                vaultLockEnabled = false,
+                accountPassword = "",
+                backupAccountEmail = "",
+                lastBackupAtMillis = 0L
+            )
+        }
+        refreshMessages(ownerId)
     }
 
     fun showFeedback(message: String) {
@@ -431,4 +621,8 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     fun defaultFutureDateMillis(): Long = DateUtils.addDays(30)
 
     fun messageById(id: String): CapsuleMessage? = _uiState.value.messages.firstOrNull { it.id == id }
+
+    companion object {
+        const val LOCAL_VAULT_OWNER_ID = "local_vault"
+    }
 }

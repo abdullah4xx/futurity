@@ -6,7 +6,9 @@ import java.util.concurrent.TimeUnit
 
 /** API 24-safe date/time formatting helpers tailored for EN and AR display. */
 object DateUtils {
-    private const val DAY_MS = 24L * 60L * 60L * 1000L
+    private const val MIN_MS = 60L * 1000L
+    private const val HOUR_MS = 60L * MIN_MS
+    private const val DAY_MS = 24L * HOUR_MS
 
     fun formatDate(millis: Long, strings: AppStrings): String {
         val cal = Calendar.getInstance().apply { timeInMillis = millis }
@@ -48,6 +50,60 @@ object DateUtils {
         val diff = targetMillis - nowMillis
         if (diff <= 0L) return 0L
         return TimeUnit.MILLISECONDS.toDays(diff) + if (diff % DAY_MS > 0L) 1L else 0L
+    }
+
+    /**
+     * Compact human-friendly time span matching the picker presets
+     * (e.g. "45min", "5h", "1d", "2d", "3d", "7d", "1m", "1m 5d", "3m", "1y", "1y 2m").
+     */
+    fun formatCompactSpan(targetMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+        val rawDiff = targetMillis - nowMillis
+        if (rawDiff <= 0L) return "0min"
+        // Account for zeroed seconds/millis in combineDateAndTime so presets like 1d/7d/1y read cleanly.
+        val diff = rawDiff + 59_000L
+
+        if (diff < HOUR_MS) {
+            val mins = (diff / MIN_MS).coerceAtLeast(1L)
+            return "${mins}min"
+        }
+        if (diff < DAY_MS) {
+            val hours = diff / HOUR_MS
+            val remMins = (diff % HOUR_MS) / MIN_MS
+            return if (remMins >= 10L) "${hours}h ${remMins}min" else "${hours}h"
+        }
+
+        val adjustedTarget = nowMillis + diff
+        val cursor = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        var years = 0
+        while (true) {
+            val next = (cursor.clone() as Calendar).apply { add(Calendar.YEAR, 1) }
+            if (next.timeInMillis <= adjustedTarget) {
+                cursor.timeInMillis = next.timeInMillis
+                years++
+            } else {
+                break
+            }
+        }
+        var months = 0
+        while (true) {
+            val next = (cursor.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+            if (next.timeInMillis <= adjustedTarget) {
+                cursor.timeInMillis = next.timeInMillis
+                months++
+            } else {
+                break
+            }
+        }
+        val days = TimeUnit.MILLISECONDS.toDays((adjustedTarget - cursor.timeInMillis).coerceAtLeast(0L))
+
+        return when {
+            years > 0 && months > 0 -> "${years}y ${months}m"
+            years > 0 && days > 0 -> "${years}y ${days}d"
+            years > 0 -> "${years}y"
+            months > 0 && days > 0 -> "${months}m ${days}d"
+            months > 0 -> "${months}m"
+            else -> "${days.coerceAtLeast(1L)}d"
+        }
     }
 
     fun addDays(days: Int, baseMillis: Long = System.currentTimeMillis()): Long {

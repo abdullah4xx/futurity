@@ -117,7 +117,8 @@ class FutureMeRepositoryTest {
             goldenRainEnabled = false,
             rainIntensity = RainIntensity.EXPRESSIVE,
             reducedMotion = true,
-            hasCompletedOnboarding = true
+            hasCompletedOnboarding = true,
+            useSystemFont = true
         )
         store.savePreferences(prefs)
 
@@ -127,6 +128,7 @@ class FutureMeRepositoryTest {
         assertEquals(RainIntensity.EXPRESSIVE, reloaded.rainIntensity)
         assertTrue(reloaded.reducedMotion)
         assertTrue(reloaded.hasCompletedOnboarding)
+        assertTrue(reloaded.useSystemFont)
 
         val ar = stringsFor(AppLanguage.AR)
         val en = stringsFor(AppLanguage.EN)

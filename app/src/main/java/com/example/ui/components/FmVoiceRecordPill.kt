@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,13 +52,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalReducedMotion
 import com.example.ui.theme.FmIcons
@@ -161,12 +166,22 @@ fun FmVoiceLockCapsule(
                 modifier = Modifier.size(28.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (isClosed) FmIcons.LockFilled else FmIcons.LockOpen,
-                    contentDescription = null,
-                    tint = if (isClosed) palette.accentLight else palette.accentPrimary,
-                    modifier = Modifier.size((20f * lockIconScale).dp)
-                )
+                if (isClosed) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_vault_lock),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.tint(palette.accentLight),
+                        modifier = Modifier.size((19f * lockIconScale).dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = FmIcons.LockOpen,
+                        contentDescription = null,
+                        tint = palette.accentPrimary,
+                        modifier = Modifier.size((20f * lockIconScale).dp)
+                    )
+                }
             }
 
             Column(
@@ -276,11 +291,12 @@ fun FmVoiceRecordTrackContent(
                         .testTag("voice_delete_button"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = FmIcons.Delete,
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_vault_trash),
                         contentDescription = strings.delete,
-                        tint = palette.textSecondary.copy(alpha = 0.88f),
-                        modifier = Modifier.size(20.dp)
+                        contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.tint(palette.textSecondary.copy(alpha = 0.88f)),
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             } else {
@@ -297,10 +313,13 @@ fun FmVoiceRecordTrackContent(
 
             // Live elapsed timer (+ closed lock badge when hands-free locked)
             if (!isHoldingMode) {
-                Icon(
-                    imageVector = FmIcons.LockFilled,
+                Image(
+                    painter = painterResource(id = R.drawable.ic_vault_lock),
                     contentDescription = strings.voiceLockedLabel,
-                    tint = palette.accentPrimary.copy(alpha = if (phase == VoiceCapturePhase.LOCKED) 0.95f else 0.55f),
+                    contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.tint(
+                        palette.accentPrimary.copy(alpha = if (phase == VoiceCapturePhase.LOCKED) 0.95f else 0.55f)
+                    ),
                     modifier = Modifier
                         .size(13.dp)
                         .testTag("voice_locked_badge")

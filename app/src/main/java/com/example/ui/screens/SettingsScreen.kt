@@ -2,13 +2,16 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -34,14 +38,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -72,6 +77,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -82,15 +89,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.LocalAppLanguage
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalReducedMotion
+import com.example.core.update.AppUpdateStatus
 import com.example.data.model.AppPreferences
 import com.example.data.model.AppThemeStyle
+import com.example.data.model.BackupFrequency
+import com.example.data.model.CapsuleMessage
+import com.example.data.model.DeliveryChannel
 import com.example.data.model.RainIntensity
 import com.example.data.model.UserAccount
 import com.example.ui.components.FmAtmosphericBackdrop
+import com.example.ui.components.FmRecessedSwitch
 import com.example.ui.components.FmShinyGoldBackIcon
 import com.example.ui.components.FmShinyGoldStarburstIcon
 import com.example.ui.theme.ArefRuqaaFamily
@@ -99,6 +112,8 @@ import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmSpacing
 import com.example.ui.theme.LocalFmPalette
+import com.example.ui.theme.LocalUseSystemFont
+import com.example.ui.theme.appDisplayFontFamily
 import com.example.ui.theme.fmPaletteFor
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -106,11 +121,13 @@ import kotlinx.coroutines.launch
 
 enum class SettingsSection(val testKey: String) {
     ACCOUNT("account"),
+    DELIVERY("delivery"),
     APPEARANCE("appearance"),
-    ANIMATION("animation"),
     LANGUAGE("language"),
     NOTIFICATIONS("notifications"),
-    CONNECTION("connection")
+    BACKUP("backup"),
+    CONNECTION("connection"),
+    UPDATES("updates")
 }
 
 private data class SpeedDialSectionItem(
@@ -118,7 +135,8 @@ private data class SpeedDialSectionItem(
     val label: String,
     val summary: String,
     val icon: ImageVector,
-    val arcInset: Dp
+    val arcInset: Dp,
+    val hasBadge: Boolean = false
 )
 
 /**
@@ -135,13 +153,35 @@ fun SettingsScreen(
     onBack: () -> Unit,
     preferences: AppPreferences = AppPreferences(),
     activeAccount: UserAccount? = null,
+    messages: List<CapsuleMessage> = emptyList(),
     onThemeStyleChange: (AppThemeStyle) -> Unit = {},
     onLanguageChange: (AppLanguage) -> Unit = {},
     onGoldenRainToggle: (Boolean) -> Unit = {},
     onRainIntensityChange: (RainIntensity) -> Unit = {},
     onReducedMotionToggle: (Boolean) -> Unit = {},
+    onUseSystemFontToggle: (Boolean) -> Unit = {},
     onNotificationsToggle: (Boolean) -> Unit = {},
     onUpcomingRemindersToggle: (Boolean) -> Unit = {},
+    onSaveDeliveryChannels: (String, String, String, DeliveryChannel, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onBackupAccountEmailChange: (String) -> Unit = {},
+    onBackupFrequencyChange: (BackupFrequency) -> Unit = {},
+    onBackupCompleted: (Long) -> Unit = {},
+    onSaveProfile: (String, String, String) -> Unit = { _, _, _ -> },
+    onProfileAvatarPathChange: (String) -> Unit = {},
+    onSaveCredentials: (String, String) -> Unit = { _, _ -> },
+    onLinkAccount: (String, String) -> Unit = { _, _ -> },
+    onUnlinkAccount: () -> Unit = {},
+    onVaultLockToggle: (Boolean) -> Unit = {},
+    onWipeAccountAndData: () -> Unit = {},
+    onSaveConnectionSettings: (String, String) -> Unit = { _, _ -> },
+    currentVersionName: String = BuildConfig.VERSION_NAME,
+    currentVersionCode: Int = BuildConfig.VERSION_CODE,
+    updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
+    onCancelUpdateDownload: () -> Unit = {},
+    onOpenDownloadedUpdate: () -> Unit = {},
+    onUpdateNotificationsToggle: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -151,12 +191,13 @@ fun SettingsScreen(
     val isArabic = language == AppLanguage.AR
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    var speedDialExpanded by rememberSaveable { mutableStateOf(false) }
+    var speedDialExpanded by rememberSaveable { mutableStateOf(true) }
     var selectedSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
     BackHandler {
-        if (speedDialExpanded) {
-            speedDialExpanded = false
+        if (selectedSection != null && !speedDialExpanded) {
+            selectedSection = null
+            speedDialExpanded = true
         } else {
             onBack()
         }
@@ -177,53 +218,130 @@ fun SettingsScreen(
             RainIntensity.BALANCED -> strings.intensityBalanced
             RainIntensity.EXPRESSIVE -> strings.intensityExpressive
         }
-        if (preferences.goldenRainEnabled) levelLabel else strings.reducedMotionLabel
+        if (preferences.goldenRainEnabled) levelLabel else strings.appearanceRainOffShort
     }
 
-    // Gentle crescent arc offsets sweeping inward from the starburst with ample clearance for orbital wraps
-    val sections = remember(strings, preferences, activeAccount, language, appearanceSummary, rainSummary) {
+    val appearanceMotionSummary = remember(appearanceSummary, rainSummary) {
+        "$appearanceSummary • $rainSummary"
+    }
+
+    val deliverySummary = remember(preferences, strings) {
+        val count = listOf(
+            preferences.contactEmail,
+            preferences.whatsappPhone,
+            preferences.telegramHandle
+        ).count { it.isNotBlank() }
+        if (count == 0) {
+            strings.deliverySummaryEmpty
+        } else {
+            when (preferences.primaryDeliveryChannel) {
+                DeliveryChannel.EMAIL -> strings.deliveryChannelEmail
+                DeliveryChannel.WHATSAPP -> strings.deliveryChannelWhatsapp
+                DeliveryChannel.TELEGRAM -> strings.deliveryChannelTelegram
+            }
+        }
+    }
+
+    val backupSummary = remember(preferences, strings) {
+        when (preferences.backupFrequency) {
+            BackupFrequency.OFF -> strings.backupFreqOff
+            BackupFrequency.DAILY -> strings.backupFreqDaily
+            BackupFrequency.WEEKLY -> strings.backupFreqWeekly
+            BackupFrequency.MONTHLY -> strings.backupFreqMonthly
+        }
+    }
+
+    val accountSummary = remember(preferences, activeAccount, language, strings) {
+        preferences.profileName.ifBlank {
+            preferences.linkedAccountEmail.ifBlank {
+                activeAccount?.localizedName(language) ?: strings.accountDefaultName
+            }
+        }
+    }
+
+    val updateSummary = remember(updateStatus, currentVersionName, strings) {
+        when (updateStatus) {
+            is AppUpdateStatus.UpdateAvailable -> strings.updateAvailableBadge
+            is AppUpdateStatus.Downloading -> {
+                val pct = updateStatus.progress?.let { "${(it * 100).toInt()}%" } ?: strings.updateDownloadingLabel
+                pct
+            }
+            is AppUpdateStatus.Downloaded -> strings.updateReadyTitle
+            is AppUpdateStatus.Checking -> strings.updateCheckingShort
+            else -> strings.updateVersionShort(currentVersionName)
+        }
+    }
+    val hasUpdateBadge = updateStatus is AppUpdateStatus.UpdateAvailable ||
+        updateStatus is AppUpdateStatus.Downloaded
+
+    // Balanced 8-node crescent arc sweeping inward from the starburst
+    val sections = remember(
+        strings,
+        preferences,
+        accountSummary,
+        appearanceMotionSummary,
+        deliverySummary,
+        backupSummary,
+        updateSummary,
+        hasUpdateBadge
+    ) {
         listOf(
             SpeedDialSectionItem(
                 section = SettingsSection.ACCOUNT,
                 label = strings.sectionAccount,
-                summary = activeAccount?.localizedName(language) ?: strings.localDemoBadge,
+                summary = accountSummary,
                 icon = FmIcons.Person,
                 arcInset = 10.dp
             ),
             SpeedDialSectionItem(
-                section = SettingsSection.APPEARANCE,
-                label = strings.sectionAppearance,
-                summary = appearanceSummary,
-                icon = FmIcons.Theme,
-                arcInset = 30.dp
+                section = SettingsSection.DELIVERY,
+                label = strings.sectionDelivery,
+                summary = deliverySummary,
+                icon = FmIcons.Send,
+                arcInset = 28.dp
             ),
             SpeedDialSectionItem(
-                section = SettingsSection.ANIMATION,
-                label = strings.sectionAnimation,
-                summary = rainSummary,
-                icon = FmIcons.GoldenRain,
-                arcInset = 44.dp
+                section = SettingsSection.APPEARANCE,
+                label = strings.sectionAppearanceAndMotion,
+                summary = appearanceMotionSummary,
+                icon = FmIcons.Theme,
+                arcInset = 42.dp
             ),
             SpeedDialSectionItem(
                 section = SettingsSection.LANGUAGE,
                 label = strings.sectionLanguage,
                 summary = preferences.language.nativeName,
                 icon = FmIcons.Language,
-                arcInset = 40.dp
+                arcInset = 44.dp
             ),
             SpeedDialSectionItem(
                 section = SettingsSection.NOTIFICATIONS,
                 label = strings.sectionNotifications,
                 summary = if (preferences.notificationsEnabled) strings.done else strings.close,
                 icon = FmIcons.Notifications,
-                arcInset = 24.dp
+                arcInset = 34.dp
+            ),
+            SpeedDialSectionItem(
+                section = SettingsSection.BACKUP,
+                label = strings.sectionBackup,
+                summary = backupSummary,
+                icon = FmIcons.CloudUpload,
+                arcInset = 22.dp
             ),
             SpeedDialSectionItem(
                 section = SettingsSection.CONNECTION,
                 label = strings.sectionConnection,
-                summary = strings.connectionOfflineValue,
+                summary = if (preferences.serverUrl.isNotBlank()) strings.connectionConfiguredBadge else strings.connectionOfflineValue,
                 icon = FmIcons.Offline,
-                arcInset = 8.dp
+                arcInset = 12.dp
+            ),
+            SpeedDialSectionItem(
+                section = SettingsSection.UPDATES,
+                label = strings.sectionUpdates,
+                summary = updateSummary,
+                icon = FmIcons.SystemUpdate,
+                arcInset = 4.dp,
+                hasBadge = hasUpdateBadge
             )
         )
     }
@@ -309,7 +427,9 @@ fun SettingsScreen(
 
     // Coordinates captured for pixel-exact cubic Bezier trail through every orbital icon center
     var menuCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val nodeCenters = remember { mutableStateListOf<Offset?>(null, null, null, null, null, null) }
+    val nodeCenters = remember(sections.size) {
+        mutableStateListOf<Offset?>().apply { repeat(sections.size) { add(null) } }
+    }
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
         Box(
@@ -324,6 +444,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = 82.dp)
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = FmSpacing.Sm),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -353,14 +474,40 @@ fun SettingsScreen(
                             section = section,
                             preferences = preferences,
                             activeAccount = activeAccount,
+                            messages = messages,
                             onThemeStyleChange = onThemeStyleChange,
                             onLanguageChange = onLanguageChange,
                             onGoldenRainToggle = onGoldenRainToggle,
                             onRainIntensityChange = onRainIntensityChange,
                             onReducedMotionToggle = onReducedMotionToggle,
+                            onUseSystemFontToggle = onUseSystemFontToggle,
                             onNotificationsToggle = onNotificationsToggle,
                             onUpcomingRemindersToggle = onUpcomingRemindersToggle,
-                            onClose = { selectedSection = null }
+                            onSaveDeliveryChannels = onSaveDeliveryChannels,
+                            onBackupAccountEmailChange = onBackupAccountEmailChange,
+                            onBackupFrequencyChange = onBackupFrequencyChange,
+                            onBackupCompleted = onBackupCompleted,
+                            onSaveProfile = onSaveProfile,
+                            onProfileAvatarPathChange = onProfileAvatarPathChange,
+                            onSaveCredentials = onSaveCredentials,
+                            onLinkAccount = onLinkAccount,
+                            onUnlinkAccount = onUnlinkAccount,
+                            onVaultLockToggle = onVaultLockToggle,
+                            onWipeAccountAndData = onWipeAccountAndData,
+                            onSaveConnectionSettings = onSaveConnectionSettings,
+                            currentVersionName = currentVersionName,
+                            currentVersionCode = currentVersionCode,
+                            updateStatus = updateStatus,
+                            onCheckForUpdates = onCheckForUpdates,
+                            onDownloadUpdate = onDownloadUpdate,
+                            onCancelUpdateDownload = onCancelUpdateDownload,
+                            onOpenDownloadedUpdate = onOpenDownloadedUpdate,
+                            onUpdateNotificationsToggle = onUpdateNotificationsToggle,
+                            onOpenConnectionSettings = { selectedSection = SettingsSection.CONNECTION },
+                            onClose = {
+                                selectedSection = null
+                                speedDialExpanded = true
+                            }
                         )
                     }
                 }
@@ -403,8 +550,9 @@ fun SettingsScreen(
                         val backPressed by backInteraction.collectIsPressedAsState()
                         IconButton(
                             onClick = {
-                                if (speedDialExpanded) {
-                                    speedDialExpanded = false
+                                if (selectedSection != null && !speedDialExpanded) {
+                                    selectedSection = null
+                                    speedDialExpanded = true
                                 } else {
                                     onBack()
                                 }
@@ -427,7 +575,7 @@ fun SettingsScreen(
                             text = strings.settingsTitle,
                             color = Color.White,
                             style = TextStyle(
-                                fontFamily = if (isArabic) ArefRuqaaFamily else CaveatFamily,
+                                fontFamily = appDisplayFontFamily(language, LocalUseSystemFont.current),
                                 fontWeight = FontWeight.Normal,
                                 fontSize = if (isArabic) 29.sp else 34.sp,
                                 lineHeight = if (isArabic) 34.sp else 36.sp,
@@ -496,7 +644,9 @@ fun SettingsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 58.dp)
+                            .padding(top = 56.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 24.dp)
                             .onGloballyPositioned { menuCoords = it }
                             .testTag("settings_speed_dial_menu")
                     ) {
@@ -636,7 +786,7 @@ fun SettingsScreen(
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             sections.forEachIndexed { index, item ->
                                 val itemSelected = selectedSection == item.section
@@ -847,6 +997,16 @@ private fun ConstellationSpeedDialNode(
                 tint = if (selected) brightCore else palette.accentLight,
                 modifier = Modifier.size(20.dp)
             )
+            if (item.hasBadge) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(brightCore)
+                )
+            }
         }
     }
 }
@@ -856,13 +1016,36 @@ private fun OpenCanvasSectionPanel(
     section: SettingsSection,
     preferences: AppPreferences,
     activeAccount: UserAccount?,
+    messages: List<CapsuleMessage>,
     onThemeStyleChange: (AppThemeStyle) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onGoldenRainToggle: (Boolean) -> Unit,
     onRainIntensityChange: (RainIntensity) -> Unit,
     onReducedMotionToggle: (Boolean) -> Unit,
+    onUseSystemFontToggle: (Boolean) -> Unit,
     onNotificationsToggle: (Boolean) -> Unit,
     onUpcomingRemindersToggle: (Boolean) -> Unit,
+    onSaveDeliveryChannels: (String, String, String, DeliveryChannel, Boolean) -> Unit,
+    onBackupAccountEmailChange: (String) -> Unit,
+    onBackupFrequencyChange: (BackupFrequency) -> Unit,
+    onBackupCompleted: (Long) -> Unit,
+    onSaveProfile: (String, String, String) -> Unit,
+    onProfileAvatarPathChange: (String) -> Unit,
+    onSaveCredentials: (String, String) -> Unit,
+    onLinkAccount: (String, String) -> Unit,
+    onUnlinkAccount: () -> Unit,
+    onVaultLockToggle: (Boolean) -> Unit,
+    onWipeAccountAndData: () -> Unit,
+    onSaveConnectionSettings: (String, String) -> Unit,
+    currentVersionName: String,
+    currentVersionCode: Int,
+    updateStatus: AppUpdateStatus,
+    onCheckForUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onCancelUpdateDownload: () -> Unit,
+    onOpenDownloadedUpdate: () -> Unit,
+    onUpdateNotificationsToggle: (Boolean) -> Unit,
+    onOpenConnectionSettings: () -> Unit,
     onClose: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -871,19 +1054,23 @@ private fun OpenCanvasSectionPanel(
 
     val title = when (section) {
         SettingsSection.ACCOUNT -> strings.sectionAccount
-        SettingsSection.APPEARANCE -> strings.sectionAppearance
-        SettingsSection.ANIMATION -> strings.sectionAnimation
+        SettingsSection.DELIVERY -> strings.sectionDelivery
+        SettingsSection.APPEARANCE -> strings.sectionAppearanceAndMotion
         SettingsSection.LANGUAGE -> strings.sectionLanguage
         SettingsSection.NOTIFICATIONS -> strings.sectionNotifications
+        SettingsSection.BACKUP -> strings.sectionBackup
         SettingsSection.CONNECTION -> strings.sectionConnection
+        SettingsSection.UPDATES -> strings.sectionUpdates
     }
     val icon = when (section) {
         SettingsSection.ACCOUNT -> FmIcons.Person
+        SettingsSection.DELIVERY -> FmIcons.Send
         SettingsSection.APPEARANCE -> FmIcons.Theme
-        SettingsSection.ANIMATION -> FmIcons.GoldenRain
         SettingsSection.LANGUAGE -> FmIcons.Language
         SettingsSection.NOTIFICATIONS -> FmIcons.Notifications
+        SettingsSection.BACKUP -> FmIcons.CloudUpload
         SettingsSection.CONNECTION -> FmIcons.Offline
+        SettingsSection.UPDATES -> FmIcons.SystemUpdate
     }
 
     // Weightless open-canvas layout with zero rectangular card frame eating the screen
@@ -951,81 +1138,110 @@ private fun OpenCanvasSectionPanel(
 
         when (section) {
             SettingsSection.ACCOUNT -> {
-                val displayName = activeAccount?.localizedName(language) ?: strings.appName
-                val relation = activeAccount?.localizedRelation(language) ?: strings.localDemoBadge
-                OpenInfoRow(label = strings.memberDisplayName, value = displayName)
-                OpenHairlineDivider()
-                OpenInfoRow(label = strings.memberRelation, value = relation)
-                if (activeAccount != null) {
-                    OpenHairlineDivider()
-                    OpenInfoRow(label = strings.usernameLabel, value = "@${activeAccount.username}")
-                }
+                AccountSectionPanel(
+                    preferences = preferences,
+                    activeAccount = activeAccount,
+                    messages = messages,
+                    onSaveProfile = onSaveProfile,
+                    onProfileAvatarPathChange = onProfileAvatarPathChange,
+                    onSaveCredentials = onSaveCredentials,
+                    onLinkAccount = onLinkAccount,
+                    onUnlinkAccount = onUnlinkAccount,
+                    onVaultLockToggle = onVaultLockToggle,
+                    onWipeAccountAndData = onWipeAccountAndData
+                )
+            }
+
+            SettingsSection.DELIVERY -> {
+                DeliveryChannelsSectionPanel(
+                    preferences = preferences,
+                    onSaveDeliveryChannels = onSaveDeliveryChannels
+                )
             }
 
             SettingsSection.APPEARANCE -> {
                 val themeOptions = listOf(
-                    Triple(AppThemeStyle.BLACK_GOLD, strings.themeBlackGold, strings.themeBlackGoldDesc),
-                    Triple(AppThemeStyle.WHITE_GOLD, strings.themeWhiteGold, strings.themeWhiteGoldDesc),
-                    Triple(AppThemeStyle.SILVER_BLACK, strings.themeSilverBlack, strings.themeSilverBlackDesc),
-                    Triple(AppThemeStyle.WHITE_SILVER, strings.themeWhiteSilver, strings.themeWhiteSilverDesc)
+                    AppThemeStyle.BLACK_GOLD to strings.themeBlackGold,
+                    AppThemeStyle.WHITE_GOLD to strings.themeWhiteGold,
+                    AppThemeStyle.SILVER_BLACK to strings.themeSilverBlack,
+                    AppThemeStyle.WHITE_SILVER to strings.themeWhiteSilver
                 )
-                themeOptions.forEachIndexed { idx, (style, label, desc) ->
-                    val optionPalette = fmPaletteFor(style)
-                    OpenThemeOptionRow(
-                        label = label,
-                        description = desc,
-                        bgSwatch = optionPalette.previewBgSwatch,
-                        accentSwatch = optionPalette.previewAccentSwatch,
-                        selected = preferences.themeStyle == style,
-                        onClick = { onThemeStyleChange(style) },
-                        testTag = "theme_option_${style.testKey}"
-                    )
-                    if (idx < themeOptions.lastIndex) {
-                        OpenHairlineDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = FmSpacing.Xs),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    themeOptions.forEach { (style, label) ->
+                        val optionPalette = fmPaletteFor(style)
+                        ThemeSplitCircleSwatch(
+                            accessibilityLabel = label,
+                            bgSwatch = optionPalette.previewBgSwatch,
+                            accentSwatch = optionPalette.previewAccentSwatch,
+                            accentHighlight = if (optionPalette.isLight) optionPalette.accentPrimary else optionPalette.accentSpecular,
+                            selected = preferences.themeStyle == style,
+                            onClick = { onThemeStyleChange(style) },
+                            testTag = "theme_option_${style.testKey}"
+                        )
                     }
                 }
-            }
 
-            SettingsSection.ANIMATION -> {
-                OpenToggleRow(
+                OpenHairlineDivider()
+
+                CompactToggleRow(
+                    icon = FmIcons.GoldenRain,
                     label = strings.goldenRainLabel,
-                    description = strings.goldenRainDesc,
                     checked = preferences.goldenRainEnabled,
                     onCheckedChange = onGoldenRainToggle,
                     testTag = "toggle_golden_rain"
                 )
-                OpenHairlineDivider()
-                Text(
-                    text = strings.animationIntensityLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(FmSpacing.Sm)
+
+                AnimatedVisibility(
+                    visible = preferences.goldenRainEnabled,
+                    enter = expandVertically(tween(220, easing = FmMotion.EaseOutElegant)) + fadeIn(tween(180)),
+                    exit = shrinkVertically(tween(180, easing = FmMotion.EaseOutElegant)) + fadeOut(tween(140))
                 ) {
-                    listOf(
-                        RainIntensity.SUBTLE to strings.intensitySubtle,
-                        RainIntensity.BALANCED to strings.intensityBalanced,
-                        RainIntensity.EXPRESSIVE to strings.intensityExpressive
-                    ).forEach { (level, label) ->
-                        OpenUnderlinedOption(
-                            label = label,
-                            selected = preferences.rainIntensity == level,
-                            onClick = { onRainIntensityChange(level) },
-                            modifier = Modifier.weight(1f),
-                            testTag = "rain_intensity_${level.name.lowercase()}"
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = FmSpacing.Xs),
+                        horizontalArrangement = Arrangement.spacedBy(FmSpacing.Sm)
+                    ) {
+                        listOf(
+                            RainIntensity.SUBTLE to strings.intensitySubtle,
+                            RainIntensity.BALANCED to strings.intensityBalanced,
+                            RainIntensity.EXPRESSIVE to strings.intensityExpressive
+                        ).forEach { (level, label) ->
+                            OpenUnderlinedOption(
+                                label = label,
+                                selected = preferences.rainIntensity == level,
+                                onClick = { onRainIntensityChange(level) },
+                                modifier = Modifier.weight(1f),
+                                testTag = "rain_intensity_${level.name.lowercase()}"
+                            )
+                        }
                     }
                 }
+
                 OpenHairlineDivider()
-                OpenToggleRow(
+
+                CompactToggleRow(
+                    icon = FmIcons.Tune,
                     label = strings.reducedMotionLabel,
-                    description = strings.reducedMotionDesc,
                     checked = preferences.reducedMotion,
                     onCheckedChange = onReducedMotionToggle,
                     testTag = "toggle_reduced_motion"
                 )
+                OpenHairlineDivider()
+                CompactToggleRow(
+                    icon = FmIcons.TextFields,
+                    label = strings.useSystemFontLabel,
+                    checked = preferences.useSystemFont,
+                    onCheckedChange = onUseSystemFontToggle,
+                    testTag = "toggle_system_font"
+                )
+                Spacer(Modifier.height(FmSpacing.Lg))
             }
 
             SettingsSection.LANGUAGE -> {
@@ -1033,12 +1249,13 @@ private fun OpenCanvasSectionPanel(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(FmSpacing.Lg)
                 ) {
+                    val useSystemFont = LocalUseSystemFont.current
                     listOf(AppLanguage.EN, AppLanguage.AR).forEach { lang ->
                         OpenUnderlinedOption(
                             label = lang.nativeName,
                             selected = preferences.language == lang,
                             onClick = { onLanguageChange(lang) },
-                            fontFamilyOverride = if (lang == AppLanguage.AR) ArefRuqaaFamily else CaveatFamily,
+                            fontFamilyOverride = appDisplayFontFamily(lang, useSystemFont),
                             modifier = Modifier.weight(1f),
                             testTag = "language_option_${lang.code}"
                         )
@@ -1047,27 +1264,53 @@ private fun OpenCanvasSectionPanel(
             }
 
             SettingsSection.NOTIFICATIONS -> {
-                OpenToggleRow(
+                CompactToggleRow(
+                    icon = FmIcons.Notifications,
                     label = strings.notificationsLabel,
-                    description = strings.notificationsDesc,
                     checked = preferences.notificationsEnabled,
                     onCheckedChange = onNotificationsToggle,
                     testTag = "toggle_notifications"
                 )
                 OpenHairlineDivider()
-                OpenToggleRow(
+                CompactToggleRow(
+                    icon = FmIcons.Schedule,
                     label = strings.upcomingAlertsLabel,
-                    description = strings.upcomingAlertsDesc,
                     checked = preferences.upcomingRemindersEnabled,
                     onCheckedChange = onUpcomingRemindersToggle,
                     testTag = "toggle_upcoming_reminders"
                 )
             }
 
+            SettingsSection.BACKUP -> {
+                CloudBackupSectionPanel(
+                    preferences = preferences,
+                    messages = messages,
+                    onBackupAccountEmailChange = onBackupAccountEmailChange,
+                    onBackupFrequencyChange = onBackupFrequencyChange,
+                    onBackupCompleted = onBackupCompleted
+                )
+            }
+
             SettingsSection.CONNECTION -> {
-                OpenInfoRow(label = strings.connectionLabel, value = strings.connectionOfflineValue)
-                OpenHairlineDivider()
-                OpenInfoRow(label = strings.syncStatusLabel, value = strings.syncPendingValue)
+                ConnectionSectionPanel(
+                    preferences = preferences,
+                    onSaveConnection = onSaveConnectionSettings
+                )
+            }
+
+            SettingsSection.UPDATES -> {
+                UpdatesSectionPanel(
+                    preferences = preferences,
+                    currentVersionName = currentVersionName,
+                    currentVersionCode = currentVersionCode,
+                    updateStatus = updateStatus,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onCancelDownload = onCancelUpdateDownload,
+                    onOpenDownloadedUpdate = onOpenDownloadedUpdate,
+                    onUpdateNotificationsToggle = onUpdateNotificationsToggle,
+                    onOpenConnectionSettings = onOpenConnectionSettings
+                )
             }
         }
     }
@@ -1085,223 +1328,198 @@ private fun OpenHairlineDivider() {
 }
 
 @Composable
-private fun OpenInfoRow(label: String, value: String) {
-    val palette = LocalFmPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = palette.textSecondary
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-            color = palette.accentLight
-        )
-    }
-}
-
-@Composable
-private fun OpenThemeOptionRow(
-    label: String,
-    description: String,
+private fun ThemeSplitCircleSwatch(
+    accessibilityLabel: String,
     bgSwatch: Color,
     accentSwatch: Color,
+    accentHighlight: Color,
     selected: Boolean,
     onClick: () -> Unit,
     testTag: String
 ) {
     val palette = LocalFmPalette.current
-    val lineScale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(durationMillis = FmMotion.NormalMs, easing = FmMotion.EaseOutElegant),
-        label = "theme_underline_scale"
-    )
+    val reducedMotion = LocalReducedMotion.current
     val brightCore = if (palette.isLight) palette.accentLight else palette.accentSpecular
+    val interactionSource = remember { MutableInteractionSource() }
 
-    Column(
+    val discScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 0.96f,
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "theme_swatch_scale"
+    )
+    val ringAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = if (reducedMotion) tween(0) else tween(FmMotion.NormalMs),
+        label = "theme_swatch_ring"
+    )
+
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .size(58.dp)
+            .semantics { contentDescription = accessibilityLabel }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                interactionSource = interactionSource,
+                indication = ripple(
+                    bounded = false,
+                    radius = 29.dp,
+                    color = brightCore
+                ),
+                role = androidx.compose.ui.semantics.Role.RadioButton,
                 onClick = onClick
             )
-            .padding(vertical = 6.dp)
-            .testTag(testTag)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FmSpacing.Md),
-            verticalAlignment = Alignment.CenterVertically
+        Canvas(
+            modifier = Modifier
+                .size(50.dp)
+                .graphicsLayer {
+                    scaleX = discScale
+                    scaleY = discScale
+                }
         ) {
-            // Dual interlocking circular preview (canvas background + metallic accent)
-            Box(
-                modifier = Modifier
-                    .width(42.dp)
-                    .height(28.dp)
-                    .drawBehind {
-                        val r = size.height * 0.42f
-                        val cy = size.height / 2f
-                        val c1x = r + 1.dp.toPx()
-                        val c2x = size.width - r - 1.dp.toPx()
-                        drawCircle(color = bgSwatch, radius = r, center = Offset(c1x, cy))
-                        drawCircle(
-                            color = accentSwatch,
-                            radius = r,
-                            center = Offset(c1x, cy),
-                            style = Stroke(width = 1.2.dp.toPx())
-                        )
-                        drawCircle(
-                            color = palette.backgroundPrimary,
-                            radius = r + 1.4.dp.toPx(),
-                            center = Offset(c2x, cy)
-                        )
-                        drawCircle(color = accentSwatch, radius = r, center = Offset(c2x, cy))
-                        drawCircle(
-                            color = if (selected) brightCore else palette.divider,
-                            radius = r,
-                            center = Offset(c2x, cy),
-                            style = Stroke(width = if (selected) 1.4.dp.toPx() else 0.9.dp.toPx())
-                        )
-                    }
-            )
+            val outerR = size.minDimension / 2f
+            val discR = outerR - 4.5.dp.toPx()
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val ovalTopLeft = Offset(cx - discR, cy - discR)
+            val ovalSize = Size(discR * 2f, discR * 2f)
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Normal
+            // Soft selection halo + crisp double metallic ring around selected split circle
+            if (ringAlpha > 0.01f) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            brightCore.copy(alpha = 0.24f * ringAlpha),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, cy),
+                        radius = outerR * 1.18f
                     ),
-                    color = if (selected) brightCore else palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    radius = outerR * 1.18f,
+                    center = Offset(cx, cy)
                 )
-                Spacer(Modifier.height(1.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        colors = listOf(brightCore, palette.accentPrimary, palette.accentMuted),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, size.height)
+                    ),
+                    radius = outerR - 1.dp.toPx(),
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1.9.dp.toPx()),
+                    alpha = ringAlpha
                 )
             }
 
-            // Minimal orbital indicator dot
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .drawBehind {
-                        val r = size.minDimension * 0.40f
-                        if (selected) {
-                            drawCircle(
-                                color = brightCore.copy(alpha = 0.25f),
-                                radius = size.minDimension * 0.56f
-                            )
-                            drawCircle(
-                                color = palette.accentPrimary,
-                                radius = r,
-                                style = Stroke(width = 1.4.dp.toPx())
-                            )
-                            drawCircle(
-                                color = brightCore,
-                                radius = r * 0.48f
-                            )
-                        } else {
-                            drawCircle(
-                                color = palette.divider,
-                                radius = r,
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
-                    }
+            // Left / Top-Left Half: Theme background swatch
+            drawArc(
+                color = bgSwatch,
+                startAngle = 135f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = ovalTopLeft,
+                size = ovalSize
+            )
+
+            // Right / Bottom-Right Half: Theme metallic accent swatch with subtle sheen
+            drawArc(
+                brush = Brush.linearGradient(
+                    colors = listOf(accentHighlight, accentSwatch),
+                    start = Offset(cx - discR * 0.2f, cy - discR * 0.5f),
+                    end = Offset(cx + discR, cy + discR)
+                ),
+                startAngle = -45f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = ovalTopLeft,
+                size = ovalSize
+            )
+
+            // Crisp diagonal split seam between the two halves
+            val diagOffset = discR * 0.7071f
+            drawLine(
+                color = Color.Black.copy(alpha = if (palette.isLight) 0.18f else 0.48f),
+                start = Offset(cx - diagOffset, cy + diagOffset),
+                end = Offset(cx + diagOffset, cy - diagOffset),
+                strokeWidth = 1.dp.toPx()
+            )
+
+            // Inner specular dome & crisp outer rim so dark/light halves stay sharp on any theme
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.22f),
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.28f)
+                    )
+                ),
+                radius = discR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.1.dp.toPx())
+            )
+            drawCircle(
+                color = if (selected) brightCore.copy(alpha = 0.88f) else palette.divider.copy(alpha = 0.85f),
+                radius = discR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.dp.toPx())
             )
         }
-
-        Spacer(Modifier.height(6.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.55f)
-                .height(1.6.dp)
-                .align(Alignment.CenterHorizontally)
-                .graphicsLayer {
-                    scaleX = lineScale
-                    alpha = lineScale
-                }
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            brightCore,
-                            palette.accentPrimary,
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
     }
 }
 
 @Composable
-private fun OpenToggleRow(
+private fun CompactToggleRow(
+    icon: ImageVector,
     label: String,
-    description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String
 ) {
     val palette = LocalFmPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 58.dp)
+            .heightIn(min = 52.dp)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                interactionSource = interactionSource,
+                indication = ripple(
+                    bounded = true,
+                    color = palette.accentPrimary.copy(alpha = 0.20f)
+                ),
                 onClick = { onCheckedChange(!checked) }
             )
-            .padding(vertical = 4.dp)
+            .padding(vertical = 2.dp)
             .testTag(testTag),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = FmSpacing.Md)
+                .padding(end = FmSpacing.Md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FmSpacing.Sm)
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.accentLight,
+                modifier = Modifier.size(20.dp)
+            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,
-                color = palette.textPrimary
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Switch(
+        FmRecessedSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = palette.onAccent,
-                checkedTrackColor = palette.accentPrimary,
-                uncheckedThumbColor = palette.textSecondary,
-                uncheckedTrackColor = palette.surfaceMuted,
-                uncheckedBorderColor = palette.divider
-            )
+            interactionSource = interactionSource
         )
     }
 }

@@ -45,23 +45,31 @@ val ArefRuqaaFamily = FontFamily(
     Font(R.font.aref_ruqaa, FontWeight.Normal)
 )
 
-/** Global calligraphic body style: Caveat for English, Aref Ruqaa for Arabic. */
-fun editorialBodyStyle(language: AppLanguage): TextStyle = TextStyle(
-    fontFamily = if (language == AppLanguage.AR) ArefRuqaaFamily else CaveatFamily,
+fun appDisplayFontFamily(language: AppLanguage, useSystemFont: Boolean = false): FontFamily =
+    if (useSystemFont) FontFamily.Default
+    else if (language == AppLanguage.AR) ArefRuqaaFamily else CaveatFamily
+
+fun appSupportingFontFamily(language: AppLanguage, useSystemFont: Boolean = false): FontFamily =
+    if (useSystemFont) FontFamily.Default
+    else if (language == AppLanguage.AR) IbmPlexArabicFamily else InterFamily
+
+/** Global calligraphic body style: Caveat for English, Aref Ruqaa for Arabic, or device default. */
+fun editorialBodyStyle(language: AppLanguage, useSystemFont: Boolean = false): TextStyle = TextStyle(
+    fontFamily = appDisplayFontFamily(language, useSystemFont),
     fontWeight = FontWeight.Normal,
     fontSize = if (language == AppLanguage.AR) 17.sp else 18.sp,
     lineHeight = if (language == AppLanguage.AR) 26.sp else 24.sp,
-    letterSpacing = if (language == AppLanguage.AR) 0.sp else 0.15.sp
+    letterSpacing = if (useSystemFont || language == AppLanguage.AR) 0.sp else 0.15.sp
 )
 
 /**
- * Unified app-wide typography powered exclusively by Caveat (English) & Aref Ruqaa (Arabic)
- * across every Material 3 display, headline, title, body, and label role.
+ * Unified app-wide typography powered by Caveat (English) & Aref Ruqaa (Arabic),
+ * or the device's default system font when [useSystemFont] is enabled.
  */
-fun futureMeTypography(language: AppLanguage): Typography {
-    val activeFamily = if (language == AppLanguage.AR) ArefRuqaaFamily else CaveatFamily
+fun futureMeTypography(language: AppLanguage, useSystemFont: Boolean = false): Typography {
+    val activeFamily = appDisplayFontFamily(language, useSystemFont)
     val isAr = language == AppLanguage.AR
-    val ls = if (isAr) 0.sp else 0.15.sp
+    val ls = if (useSystemFont || isAr) 0.sp else 0.15.sp
 
     return Typography(
         displayLarge = TextStyle(

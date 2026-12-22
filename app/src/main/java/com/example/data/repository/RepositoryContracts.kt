@@ -33,6 +33,7 @@ interface MessageRepository {
     fun getMessagesForOwner(ownerId: String): List<CapsuleMessage>
     fun saveMessage(message: CapsuleMessage): CapsuleMessage
     fun deleteMessage(ownerId: String, messageId: String): Boolean
+    fun clearMessagesForOwner(ownerId: String)
     fun computeStatistics(ownerId: String, range: StatsRange, nowMillis: Long): CapsuleStatistics
 }
 

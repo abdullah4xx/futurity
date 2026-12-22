@@ -106,6 +106,19 @@ data class MonthlyActivityPoint(
     val count: Int
 )
 
+enum class DeliveryChannel(val testKey: String) {
+    EMAIL("email"),
+    WHATSAPP("whatsapp"),
+    TELEGRAM("telegram")
+}
+
+enum class BackupFrequency(val testKey: String) {
+    OFF("off"),
+    DAILY("daily"),
+    WEEKLY("weekly"),
+    MONTHLY("monthly")
+}
+
 data class AppPreferences(
     val language: AppLanguage = AppLanguage.EN,
     val themeStyle: AppThemeStyle = AppThemeStyle.BLACK_GOLD,
@@ -114,5 +127,35 @@ data class AppPreferences(
     val reducedMotion: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val upcomingRemindersEnabled: Boolean = true,
-    val hasCompletedOnboarding: Boolean = false
+    val hasCompletedOnboarding: Boolean = false,
+    // Contact & future delivery channel preferences (frontend ready for backend integration)
+    val contactEmail: String = "",
+    val whatsappPhone: String = "",
+    val telegramHandle: String = "",
+    val primaryDeliveryChannel: DeliveryChannel = DeliveryChannel.EMAIL,
+    val enableBackupChannelFallback: Boolean = true,
+    // Account cloud backup preferences (WhatsApp Drive-style frontend state)
+    val backupAccountEmail: String = "",
+    val backupFrequency: BackupFrequency = BackupFrequency.WEEKLY,
+    val backupIncludeVoice: Boolean = true,
+    val backupWifiOnly: Boolean = true,
+    val backupEncrypted: Boolean = true,
+    val lastBackupAtMillis: Long = 0L,
+    // Single-user Profile & Account Security preferences (frontend ready for backend)
+    val profileName: String = "",
+    val profileUsername: String = "",
+    val profileBio: String = "",
+    val profileAvatarPath: String = "",
+    val linkedAccountEmail: String = "",
+    val linkedAuthProvider: String = "",
+    val vaultLockEnabled: Boolean = false,
+    val accountPassword: String = "",
+    // Custom backend connection settings (frontend ready for user's backend)
+    val serverUrl: String = "",
+    val serverPassword: String = "",
+    // App update preferences
+    val updateNotificationsEnabled: Boolean = true,
+    val lastUpdateCheckAtMillis: Long = 0L,
+    // Typography preference (false = app signature fonts, true = device default system font)
+    val useSystemFont: Boolean = false
 )

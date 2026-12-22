@@ -1,11 +1,15 @@
 package com.example
 
+import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -35,15 +39,19 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.core.localization.LocalAppStrings
+import com.example.core.util.DeleteAuthHelper
+import com.example.data.model.DeliveryStatus
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.VaultScreen
 import com.example.ui.state.FutureMeViewModel
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FutureMeTheme
 import com.example.ui.theme.LocalFmPalette
 import kotlinx.coroutines.delay
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -56,10 +64,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class MainScreen {
+    HOME,
+    SETTINGS,
+    VAULT
+}
+
 @Composable
 fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
+    var currentScreen by rememberSaveable { mutableStateOf(MainScreen.HOME) }
 
     val targetLanguage = state.preferences.language
     val reducedMotion = state.preferences.reducedMotion
@@ -95,12 +110,22 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
     FutureMeTheme(
         language = displayedLanguage,
         reducedMotion = reducedMotion,
-        themeStyle = state.preferences.themeStyle
+        themeStyle = state.preferences.themeStyle,
+        useSystemFont = state.preferences.useSystemFont
     ) {
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val palette = LocalFmPalette.current
+        val strings = LocalAppStrings.current
         val context = LocalContext.current
         val view = LocalView.current
+
+        val legacyVaultUnlockLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                currentScreen = MainScreen.VAULT
+            }
+        }
 
         LaunchedEffect(palette.isLight, view) {
             val window = (context as? ComponentActivity)?.window ?: return@LaunchedEffect
@@ -133,12 +158,17 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                     }
             ) {
                 AnimatedContent(
-                    targetState = showSettings,
+                    targetState = currentScreen,
                     transitionSpec = {
                         if (reducedMotion) {
                             fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                         } else {
-                            val dir = if (targetState) 1 else -1
+                            val dir = when {
+                                targetState == MainScreen.SETTINGS -> 1
+                                targetState == MainScreen.VAULT -> -1
+                                initialState == MainScreen.VAULT -> 1
+                                else -> -1
+                            }
                             val sign = if (isRtl) -dir else dir
                             (slideInHorizontally(
                                 animationSpec = tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant),
@@ -150,24 +180,70 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                 ) + fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
                         }
                     },
-                    label = "home_settings_transition"
-                ) { inSettings ->
-                    if (inSettings) {
-                        SettingsScreen(
-                            onBack = { showSettings = false },
+                    label = "home_screen_transition"
+                ) { screen ->
+                    when (screen) {
+                        MainScreen.SETTINGS -> SettingsScreen(
+                            onBack = { currentScreen = MainScreen.HOME },
                             preferences = state.preferences,
                             activeAccount = state.activeAccount,
+                            messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
                             onThemeStyleChange = viewModel::setThemeStyle,
                             onLanguageChange = viewModel::updateLanguage,
                             onGoldenRainToggle = viewModel::setGoldenRainEnabled,
                             onRainIntensityChange = viewModel::setRainIntensity,
                             onReducedMotionToggle = viewModel::setReducedMotion,
+                            onUseSystemFontToggle = viewModel::setUseSystemFont,
                             onNotificationsToggle = viewModel::setNotificationsEnabled,
-                            onUpcomingRemindersToggle = viewModel::setUpcomingRemindersEnabled
+                            onUpcomingRemindersToggle = viewModel::setUpcomingRemindersEnabled,
+                            onSaveDeliveryChannels = viewModel::saveDeliveryChannels,
+                            onBackupAccountEmailChange = viewModel::setBackupAccountEmail,
+                            onBackupFrequencyChange = viewModel::setBackupFrequency,
+                            onBackupCompleted = viewModel::recordBackupTimestamp,
+                            onSaveProfile = viewModel::saveProfile,
+                            onProfileAvatarPathChange = viewModel::setProfileAvatarPath,
+                            onSaveCredentials = viewModel::saveAccountCredentials,
+                            onLinkAccount = viewModel::linkAccount,
+                            onUnlinkAccount = viewModel::unlinkAccount,
+                            onVaultLockToggle = viewModel::setVaultLockEnabled,
+                            onWipeAccountAndData = viewModel::wipeAccountAndData,
+                            onSaveConnectionSettings = viewModel::saveConnectionSettings,
+                            currentVersionName = viewModel.appVersionName,
+                            currentVersionCode = viewModel.appVersionCode,
+                            updateStatus = updateStatus,
+                            onCheckForUpdates = viewModel::checkForUpdates,
+                            onDownloadUpdate = viewModel::downloadAvailableUpdate,
+                            onCancelUpdateDownload = viewModel::cancelUpdateDownload,
+                            onOpenDownloadedUpdate = { viewModel.openDownloadedUpdate(context) },
+                            onUpdateNotificationsToggle = viewModel::setUpdateNotificationsEnabled
                         )
-                    } else {
-                        HomeScreen(
-                            onSettingsClick = { showSettings = true },
+
+                        MainScreen.VAULT -> VaultScreen(
+                            messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
+                            onBack = { currentScreen = MainScreen.HOME },
+                            onDeleteMessage = { id -> viewModel.deleteMessage(id, "") }
+                        )
+
+                        MainScreen.HOME -> HomeScreen(
+                            onSettingsClick = { currentScreen = MainScreen.SETTINGS },
+                            onVaultClick = {
+                                if (state.preferences.vaultLockEnabled) {
+                                    DeleteAuthHelper.authenticateForDelete(
+                                        context = context,
+                                        title = strings.accountVaultUnlockTitle,
+                                        subtitle = strings.accountVaultUnlockSub,
+                                        onSuccess = { currentScreen = MainScreen.VAULT },
+                                        onCancelled = {},
+                                        onRequestLegacyCredentialIntent = { intent ->
+                                            legacyVaultUnlockLauncher.launch(intent)
+                                        },
+                                        onUnavailable = { currentScreen = MainScreen.VAULT }
+                                    )
+                                } else {
+                                    currentScreen = MainScreen.VAULT
+                                }
+                            },
+                            sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
                             onSendMessage = { text, deliveryAt ->
                                 viewModel.saveTextMessage(
                                     existingId = null,

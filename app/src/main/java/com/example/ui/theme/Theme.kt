@@ -17,6 +17,7 @@ import com.example.core.localization.stringsFor
 import com.example.data.model.AppThemeStyle
 
 val LocalFmPalette = staticCompositionLocalOf { BlackGoldPalette }
+val LocalUseSystemFont = staticCompositionLocalOf { false }
 
 private fun FmPalette.toMaterialColorScheme(): ColorScheme = if (isLight) {
     lightColorScheme(
@@ -87,10 +88,11 @@ fun FutureMeTheme(
     language: AppLanguage = AppLanguage.EN,
     reducedMotion: Boolean = false,
     themeStyle: AppThemeStyle = AppThemeStyle.BLACK_GOLD,
+    useSystemFont: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-    val typography = futureMeTypography(language)
+    val typography = futureMeTypography(language, useSystemFont)
     val strings = stringsFor(language)
     val palette = fmPaletteFor(themeStyle)
 
@@ -99,6 +101,7 @@ fun FutureMeTheme(
         LocalAppStrings provides strings,
         LocalReducedMotion provides reducedMotion,
         LocalFmPalette provides palette,
+        LocalUseSystemFont provides useSystemFont,
         LocalLayoutDirection provides layoutDirection
     ) {
         MaterialTheme(

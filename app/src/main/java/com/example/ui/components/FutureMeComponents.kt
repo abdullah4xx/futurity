@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -59,6 +61,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +74,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,12 +86,16 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -98,6 +107,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -117,6 +127,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontFamily
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.LocalAppLanguage
 import com.example.core.localization.LocalAppStrings
@@ -130,6 +141,8 @@ import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmRadius
 import com.example.ui.theme.FmSpacing
 import com.example.ui.theme.LocalFmPalette
+import com.example.ui.theme.LocalUseSystemFont
+import com.example.ui.theme.appDisplayFontFamily
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -203,7 +216,8 @@ fun FmStackedBrandTitle(
 ) {
     val language = LocalAppLanguage.current
     val palette = LocalFmPalette.current
-    val family = if (language == AppLanguage.AR) ArefRuqaaFamily else CaveatFamily
+    val useSystemFont = LocalUseSystemFont.current
+    val family = appDisplayFontFamily(language, useSystemFont)
     val lineHeight = if (language == AppLanguage.AR) (fontSize.value * 1.35f).sp else (fontSize.value * 1.12f).sp
 
     val text = buildAnnotatedString {
@@ -224,7 +238,7 @@ fun FmStackedBrandTitle(
             fontSize = fontSize,
             lineHeight = lineHeight,
             fontWeight = FontWeight.Normal,
-            letterSpacing = if (language == AppLanguage.AR) 0.sp else 0.15.sp
+            letterSpacing = if (useSystemFont || language == AppLanguage.AR) 0.sp else 0.15.sp
         ),
         modifier = modifier
     )
@@ -240,13 +254,14 @@ fun FmWordmark(
     letterSpacing: TextUnit = 0.2.sp
 ) {
     val palette = LocalFmPalette.current
+    val useSystemFont = LocalUseSystemFont.current
     Text(
         text = buildAnnotatedString {
             withStyle(SpanStyle(color = palette.textPrimary)) { append("Future") }
             withStyle(SpanStyle(color = palette.accentPrimary)) { append("Me") }
         },
         style = MaterialTheme.typography.headlineMedium.copy(
-            fontFamily = CaveatFamily,
+            fontFamily = if (useSystemFont) FontFamily.Default else CaveatFamily,
             fontSize = fontSize,
             fontWeight = FontWeight.Normal,
             letterSpacing = letterSpacing
@@ -724,8 +739,9 @@ fun FmPillInputBar(
                     layout(0, 0) {
                         val endMarginPx = 4.dp.roundToPx()
                         val bottomAnchorPx = 84.dp.roundToPx()
-                        placeable.placeRelative(
-                            x = -placeable.width - endMarginPx,
+                        val targetX = if (isRtl) endMarginPx else -placeable.width - endMarginPx
+                        placeable.place(
+                            x = targetX,
                             y = -bottomAnchorPx - placeable.height
                         )
                     }
@@ -878,15 +894,18 @@ fun FmPillInputBar(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = { focusRequester.requestFocus() }
+                        onClick = { if (!(showingMic && value.isEmpty())) focusRequester.requestFocus() }
                     )
                     .padding(start = 22.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 val isAr = LocalAppLanguage.current == AppLanguage.AR
+                val isInputLocked = showingMic && value.isEmpty()
                 BasicTextField(
                     value = value,
-                    onValueChange = onValueChange,
+                    onValueChange = { if (!isInputLocked) onValueChange(it) },
+                    enabled = !isInputLocked,
+                    readOnly = isInputLocked,
                     textStyle = MaterialTheme.typography.labelLarge.copy(
                         fontSize = if (isAr) 16.sp else 18.sp,
                         lineHeight = if (isAr) 22.sp else 22.sp,
@@ -1134,7 +1153,7 @@ fun FmPillInputBar(
                     containerSize = 52.dp,
                     enabled = true,
                     pressed = capPressed || hasText || showingMic || isRecordingAny,
-                    mirrorForRtl = isRtl,
+                    mirrorForRtl = false,
                     contentDescription = if (showingMic) strings.recordVoice else strings.newMessage
                 )
             }
@@ -1394,6 +1413,28 @@ fun FmShinyGoldBackIcon(
         mirrorHorizontally = !isRtl,
         contentDescription = contentDescription,
         testTag = "settings_back_gold_icon",
+        modifier = modifier
+    )
+}
+
+/**
+ * Renders the user-provided solid envelope emblem (R.drawable.ic_vault_envelope)
+ * masked in the same sweeping liquid metallic gold/silver shimmer as the settings starburst.
+ */
+@Composable
+fun FmShinyGoldVaultIcon(
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 25.dp,
+    pressed: Boolean = false,
+    contentDescription: String? = null
+) {
+    FmShinyGoldDrawableIcon(
+        drawableResId = R.drawable.ic_vault_envelope,
+        iconSize = iconSize,
+        pressed = pressed,
+        mirrorHorizontally = false,
+        contentDescription = contentDescription,
+        testTag = "home_vault_envelope_icon",
         modifier = modifier
     )
 }
@@ -2021,3 +2062,682 @@ fun FmFilterChip(
         }
     }
 }
+
+/**
+ * Precision-crafted Material 3 Switch with a deeply carved-inward recessed channel,
+ * smooth continuous inner shadow (zero banding), subtle bottom chamfer catchlight,
+ * restrained metallic-tint active channel with a sculpted 3D pearl sphere thumb,
+ * and fluid Material 3 ripple.
+ */
+@Composable
+fun FmRecessedSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    testTag: String? = null
+) {
+    val palette = LocalFmPalette.current
+    val reducedMotion = LocalReducedMotion.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val thumbFraction by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            tween(0)
+        } else {
+            spring(dampingRatio = 0.70f, stiffness = 460f)
+        },
+        label = "recessed_switch_pos"
+    )
+
+    val thumbDiameterDp by animateDpAsState(
+        targetValue = when {
+            pressed -> 26.dp
+            checked -> 23.dp
+            else -> 18.dp
+        },
+        animationSpec = if (reducedMotion) {
+            tween(0)
+        } else {
+            spring(dampingRatio = 0.65f, stiffness = 500f)
+        },
+        label = "recessed_switch_thumb_size"
+    )
+
+    // Smooth Material 3 state wave on toggle
+    val rippleWave = remember { Animatable(0f) }
+    var isFirstCompose by remember { mutableStateOf(true) }
+    LaunchedEffect(checked) {
+        if (isFirstCompose) {
+            isFirstCompose = false
+        } else if (!reducedMotion) {
+            rippleWave.snapTo(0f)
+            rippleWave.animateTo(1f, tween(durationMillis = 320, easing = FmMotion.EaseOutElegant))
+            rippleWave.snapTo(0f)
+        }
+    }
+
+    val brightCore = if (palette.isLight) palette.accentLight else palette.accentSpecular
+
+    // Restrained, deeply shaded recessed pocket colors (avoids overwhelming solid bright gold)
+    val wellTop by animateColorAsState(
+        targetValue = when {
+            checked -> lerp(palette.accentDeep, Color.Black, if (palette.isLight) 0.22f else 0.70f)
+            palette.isLight -> Color(0xFFB5AFA5)
+            else -> Color(0xFF050608)
+        },
+        animationSpec = if (reducedMotion) tween(0) else tween(FmMotion.FastMs),
+        label = "recessed_well_top"
+    )
+    val wellMid by animateColorAsState(
+        targetValue = when {
+            checked -> lerp(palette.accentDeep, palette.accentMuted, if (palette.isLight) 0.50f else 0.45f)
+            palette.isLight -> Color(0xFFCBC5BA)
+            else -> Color(0xFF14161B)
+        },
+        animationSpec = if (reducedMotion) tween(0) else tween(FmMotion.FastMs),
+        label = "recessed_well_mid"
+    )
+    val wellBottom by animateColorAsState(
+        targetValue = when {
+            checked -> lerp(palette.accentMuted, palette.accentPrimary, if (palette.isLight) 0.55f else 0.58f)
+            palette.isLight -> Color(0xFFE0DBD0)
+            else -> Color(0xFF21242C)
+        },
+        animationSpec = if (reducedMotion) tween(0) else tween(FmMotion.FastMs),
+        label = "recessed_well_bottom"
+    )
+
+    // Clean sculpted 3D pearl-ivory / brushed-pewter sphere (never loud yellow/gold-on-gold)
+    val thumbHighlight by animateColorAsState(
+        targetValue = when {
+            checked -> Color(0xFFFFFFFF)
+            palette.isLight -> Color(0xFFFFFFFF)
+            else -> Color(0xFFEAE7DF)
+        },
+        animationSpec = if (reducedMotion) tween(0) else tween(FmMotion.FastMs),
+        label = "recessed_thumb_highlight"
+    )
+    val thumbMidtone by animateColorAsState(
+        targetValue = when {
+            checked -> if (palette.isSilver) Color(0xFFE9EDF2) else Color(0xFFF3EDE0)
+            palette.isLight -> Color(0xFFE5E0D5)
+            else -> Color(0xFFB3AFA6)
+        },
+        animationSpec = if (reducedMotion) tween(0) else tween(FmMotion.FastMs),
+        label = "recessed_thumb_mid"
+    )
+    val thumbShadowEdge by animateColorAsState(
+        targetValue = when {
+            checked -> lerp(palette.accentMuted, Color(0xFF8C8476), 0.55f)
+            palette.isLight -> Color(0xFFB8B2A6)
+            else -> Color(0xFF696760)
+        },
+        animationSpec = if (reducedMotion) tween(0) else tween(FmMotion.FastMs),
+        label = "recessed_thumb_shadow"
+    )
+
+    val trackWidth = 54.dp
+    val trackHeight = 32.dp
+    val thumbCenterPadding = 16.dp
+    val travelSpan = trackWidth - thumbCenterPadding * 2f
+    val visualFraction = if (isRtl) 1f - thumbFraction else thumbFraction
+    val thumbCenterOffsetFromStart = thumbCenterPadding + (travelSpan * visualFraction)
+    val thumbOffsetFromBoxCenter = thumbCenterOffsetFromStart - (trackWidth / 2f)
+
+    Box(
+        modifier = modifier
+            .size(width = 58.dp, height = 48.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = null,
+                onValueChange = onCheckedChange
+            )
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(width = 58.dp, height = 36.dp)) {
+            val padX = (size.width - trackWidth.toPx()) / 2f
+            val padY = (size.height - trackHeight.toPx()) / 2f
+            val w = trackWidth.toPx()
+            val h = trackHeight.toPx()
+            val cornerR = h / 2f
+
+            // 1. Subtle machined exterior bevel around the recessed slot
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.0f to Color.Black.copy(alpha = if (palette.isLight) 0.18f else 0.78f),
+                    0.5f to Color.Transparent,
+                    1.0f to if (checked) {
+                        palette.accentPrimary.copy(alpha = if (palette.isLight) 0.34f else 0.24f)
+                    } else {
+                        Color.White.copy(alpha = if (palette.isLight) 0.85f else 0.16f)
+                    }
+                ),
+                topLeft = Offset(padX - 0.7.dp.toPx(), padY - 0.5.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(w + 1.4.dp.toPx(), h + 1.4.dp.toPx()),
+                cornerRadius = CornerRadius(cornerR + 0.8.dp.toPx(), cornerR + 0.8.dp.toPx()),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+
+            val pillPath = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = padX,
+                        top = padY,
+                        right = padX + w,
+                        bottom = padY + h,
+                        cornerRadius = CornerRadius(cornerR, cornerR)
+                    )
+                )
+            }
+
+            clipPath(pillPath) {
+                // 2. Smooth concave cylinder bed gradient
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0.0f to wellTop,
+                        0.46f to wellMid,
+                        1.0f to wellBottom,
+                        startY = padY,
+                        endY = padY + h
+                    ),
+                    topLeft = Offset(padX, padY),
+                    size = androidx.compose.ui.geometry.Size(w, h)
+                )
+
+                // 3. Continuous silky overhead inner shadow (no stepped bands)
+                val shadowAlpha = if (palette.isLight) 0.32f else 0.78f
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = shadowAlpha),
+                        0.22f to Color.Black.copy(alpha = shadowAlpha * 0.42f),
+                        0.52f to Color.Black.copy(alpha = shadowAlpha * 0.08f),
+                        0.76f to Color.Transparent,
+                        startY = padY,
+                        endY = padY + h
+                    ),
+                    topLeft = Offset(padX, padY),
+                    size = androidx.compose.ui.geometry.Size(w, h)
+                )
+
+                // 4. Tight inner-lip overhang shadow hugging only the upper/side inner wall
+                translate(left = padX + 0.4.dp.toPx(), top = padY + 1.0.dp.toPx()) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = if (palette.isLight) 0.28f else 0.72f),
+                            0.42f to Color.Black.copy(alpha = if (palette.isLight) 0.08f else 0.22f),
+                            0.72f to Color.Transparent
+                        ),
+                        size = androidx.compose.ui.geometry.Size(w, h),
+                        cornerRadius = CornerRadius(cornerR, cornerR),
+                        style = Stroke(width = 2.2.dp.toPx())
+                    )
+                }
+
+                // 5. Delicate bottom inner catchlight on the lower curved lip
+                translate(left = padX, top = padY - 0.3.dp.toPx()) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.76f to Color.Transparent,
+                            1.0f to if (checked) {
+                                palette.accentLight.copy(alpha = if (palette.isLight) 0.38f else 0.42f)
+                            } else {
+                                Color.White.copy(alpha = if (palette.isLight) 0.72f else 0.20f)
+                            }
+                        ),
+                        size = androidx.compose.ui.geometry.Size(w, h),
+                        cornerRadius = CornerRadius(cornerR, cornerR),
+                        style = Stroke(width = 1.1.dp.toPx())
+                    )
+                }
+
+                // 6. Cast drop shadow on the pocket floor directly beneath the raised sphere
+                val thumbCx = padX + thumbCenterOffsetFromStart.toPx()
+                val cy = padY + h / 2f
+                val thumbR = (thumbDiameterDp / 2f).toPx()
+                val castRadius = thumbR * 1.48f
+                val castCenter = Offset(thumbCx + 0.7.dp.toPx(), cy + 2.4.dp.toPx())
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = if (palette.isLight) 0.34f else 0.78f),
+                            Color.Black.copy(alpha = if (palette.isLight) 0.12f else 0.30f),
+                            Color.Transparent
+                        ),
+                        center = castCenter,
+                        radius = castRadius
+                    ),
+                    radius = castRadius,
+                    center = castCenter
+                )
+            }
+
+            // 7. Crisp inner cutout rim stroke
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.0f to Color.Black.copy(alpha = if (palette.isLight) 0.28f else 0.88f),
+                    0.55f to if (checked) palette.accentBorder.copy(alpha = 0.46f) else palette.divider.copy(alpha = 0.48f),
+                    1.0f to if (checked) palette.accentPrimary.copy(alpha = 0.42f) else palette.divider.copy(alpha = 0.32f)
+                ),
+                topLeft = Offset(padX, padY),
+                size = androidx.compose.ui.geometry.Size(w, h),
+                cornerRadius = CornerRadius(cornerR, cornerR),
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+
+        // Moving 3D pearl sphere thumb + Material 3 radial ripple
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffsetFromBoxCenter)
+                .size(44.dp)
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(
+                        bounded = false,
+                        radius = 22.dp,
+                        color = if (checked) palette.accentPrimary else palette.textSecondary
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(44.dp)) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val rippleTint = if (checked) palette.accentPrimary else palette.textSecondary
+                if (pressed) {
+                    drawCircle(
+                        color = rippleTint.copy(alpha = 0.18f),
+                        radius = 21.dp.toPx(),
+                        center = Offset(cx, cy)
+                    )
+                }
+                val p = rippleWave.value
+                if (p > 0.01f && p < 0.99f) {
+                    val r = 11.dp.toPx() + 11.dp.toPx() * p
+                    drawCircle(
+                        color = rippleTint.copy(alpha = 0.24f * (1f - p)),
+                        radius = r,
+                        center = Offset(cx, cy)
+                    )
+                }
+            }
+
+            // Sculpted 3D pearl sphere thumb
+            Canvas(modifier = Modifier.size(thumbDiameterDp)) {
+                val r = size.minDimension / 2f
+                val lightCenter = Offset(size.width * 0.32f, size.height * 0.28f)
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.0f to thumbHighlight,
+                        0.45f to thumbMidtone,
+                        0.88f to thumbShadowEdge,
+                        1.0f to lerp(thumbShadowEdge, Color.Black, if (palette.isLight) 0.12f else 0.30f),
+                        center = lightCenter,
+                        radius = r * 1.6f
+                    ),
+                    radius = r
+                )
+
+                drawCircle(
+                    brush = Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = if (checked || palette.isLight) 0.88f else 0.56f),
+                        0.50f to Color.Transparent,
+                        0.84f to Color.Black.copy(alpha = if (palette.isLight) 0.14f else 0.26f),
+                        1.0f to (if (checked) brightCore else Color.White).copy(alpha = 0.22f)
+                    ),
+                    radius = r - 0.5.dp.toPx(),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Flat matte-black button with fine gold borders and golden typography.
+ */
+@Composable
+fun FmSculptedButton(
+    text: String,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    prominent: Boolean = true,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    testTag: String? = null
+) {
+    val palette = LocalFmPalette.current
+    val reducedMotion = LocalReducedMotion.current
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.985f else 1f,
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.8f, stiffness = 500f),
+        label = "flat_gold_btn_scale"
+    )
+
+    val backgroundColor = if (palette.isLight) {
+        if (prominent) Color(0xFFFAF7F0) else Color(0xFFF3EDE0)
+    } else {
+        if (prominent) Color(0xFF0A0805) else Color(0xFF14110B)
+    }
+
+    val borderColor = if (prominent) {
+        palette.accentPrimary.copy(alpha = if (enabled) 0.85f else 0.4f)
+    } else {
+        palette.divider.copy(alpha = 0.7f)
+    }
+
+    val contentColor = if (prominent) {
+        palette.accentLight
+    } else {
+        palette.textPrimary
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.5f
+            }
+            .clip(RoundedCornerShape(FmRadius.Pill))
+            .background(backgroundColor)
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(borderColor, borderColor.copy(alpha = 0.5f))
+                ),
+                shape = RoundedCornerShape(FmRadius.Pill)
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = ripple(color = palette.accentPrimary),
+                role = Role.Button,
+                onClick = onClick
+            )
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = FmSpacing.Lg)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * Recessed Material 3 Expressive Wavy Progress Bar.
+ * Sits inside a carved-inward metallic channel with continuous inner shadow and fills
+ * genuinely from 0% to 100% with an animated sinusoidal liquid-accent ribbon wave.
+ */
+@Composable
+fun FmWavyProgressBar(
+    progress: Float?,
+    modifier: Modifier = Modifier,
+    reducedMotion: Boolean = LocalReducedMotion.current
+) {
+    val palette = LocalFmPalette.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val brightCore = if (palette.isLight) palette.accentLight else palette.accentSpecular
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
+        animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = 220, easing = LinearEasing),
+        label = "wavy_progress_fill"
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "wavy_progress_motion")
+    val wavePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavy_phase"
+    )
+    val indeterminatePos by infiniteTransition.animateFloat(
+        initialValue = -0.28f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wavy_indeterminate_pos"
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(22.dp)
+    ) {
+        val trackH = 14.dp.toPx()
+        val padY = (size.height - trackH) / 2f
+        val padX = 2.dp.toPx()
+        val w = (size.width - padX * 2f).coerceAtLeast(1f)
+        val cornerR = trackH / 2f
+
+        // 1. Exterior machined bezel
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                0.0f to Color.Black.copy(alpha = if (palette.isLight) 0.16f else 0.72f),
+                0.5f to Color.Transparent,
+                1.0f to Color.White.copy(alpha = if (palette.isLight) 0.75f else 0.14f)
+            ),
+            topLeft = Offset(padX - 0.5.dp.toPx(), padY - 0.5.dp.toPx()),
+            size = androidx.compose.ui.geometry.Size(w + 1.dp.toPx(), trackH + 1.dp.toPx()),
+            cornerRadius = CornerRadius(cornerR + 0.5.dp.toPx(), cornerR + 0.5.dp.toPx()),
+            style = Stroke(width = 1.dp.toPx())
+        )
+
+        val channelPath = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    left = padX,
+                    top = padY,
+                    right = padX + w,
+                    bottom = padY + trackH,
+                    cornerRadius = CornerRadius(cornerR, cornerR)
+                )
+            )
+        }
+
+        clipPath(channelPath) {
+            // 2. Deeply recessed channel bed
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0.0f to if (palette.isLight) Color(0xFFB5AFA4) else Color(0xFF040507),
+                    0.50f to if (palette.isLight) Color(0xFFCCC6BA) else Color(0xFF0E1015),
+                    1.0f to if (palette.isLight) Color(0xFFE0DBD0) else Color(0xFF1A1D25),
+                    startY = padY,
+                    endY = padY + trackH
+                ),
+                topLeft = Offset(padX, padY),
+                size = androidx.compose.ui.geometry.Size(w, trackH)
+            )
+
+            // Smooth overhead inner shadow
+            val shadowAlpha = if (palette.isLight) 0.30f else 0.80f
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0.0f to Color.Black.copy(alpha = shadowAlpha),
+                    0.35f to Color.Black.copy(alpha = shadowAlpha * 0.28f),
+                    0.75f to Color.Transparent,
+                    startY = padY,
+                    endY = padY + trackH
+                ),
+                topLeft = Offset(padX, padY),
+                size = androidx.compose.ui.geometry.Size(w, trackH)
+            )
+
+            // Subtle unfilled baseline track
+            val cy = padY + trackH / 2f
+            drawLine(
+                color = palette.divider.copy(alpha = 0.42f),
+                start = Offset(padX + 6.dp.toPx(), cy),
+                end = Offset(padX + w - 6.dp.toPx(), cy),
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // 3. Wavy liquid-accent progress ribbon proportional to real download ratio
+            val activePhase = if (reducedMotion) 0f else wavePhase
+            val innerMargin = 4.dp.toPx()
+            val spanW = (w - innerMargin * 2f).coerceAtLeast(1f)
+
+            val segStartFrac: Float
+            val segEndFrac: Float
+            val ampFactor: Float
+            if (progress != null) {
+                segStartFrac = 0f
+                segEndFrac = animatedProgress
+                ampFactor = when {
+                    segEndFrac <= 0.01f -> 0f
+                    segEndFrac >= 0.99f -> 0f
+                    else -> ((segEndFrac / 0.06f).coerceIn(0f, 1f)) *
+                        (((1f - segEndFrac) / 0.05f).coerceIn(0f, 1f))
+                }
+            } else {
+                val startRaw = if (reducedMotion) 0.25f else indeterminatePos
+                segStartFrac = startRaw.coerceIn(0f, 1f)
+                segEndFrac = (startRaw + 0.34f).coerceIn(0f, 1f)
+                ampFactor = if (reducedMotion) 0f else 1f
+            }
+
+            if (segEndFrac > segStartFrac + 0.004f) {
+                val rawStartPx = spanW * segStartFrac
+                val rawEndPx = spanW * segEndFrac
+                val waveLenPx = 22.dp.toPx()
+                val amplitudePx = 2.9.dp.toPx() * ampFactor
+                val stepPx = 2.dp.toPx()
+
+                fun xFor(d: Float): Float = if (isRtl) {
+                    (padX + w - innerMargin) - d
+                } else {
+                    (padX + innerMargin) + d
+                }
+
+                fun yFor(d: Float): Float {
+                    val theta = (d / waveLenPx) * (2.0 * PI).toFloat() - activePhase
+                    return cy + sin(theta) * amplitudePx
+                }
+
+                val wavePath = Path()
+                var d = rawStartPx
+                wavePath.moveTo(xFor(d), yFor(d))
+                while (d < rawEndPx) {
+                    d = (d + stepPx).coerceAtMost(rawEndPx)
+                    wavePath.lineTo(xFor(d), yFor(d))
+                }
+
+                // Soft glow around the active wavy stream
+                drawPath(
+                    path = wavePath,
+                    color = palette.accentPrimary.copy(alpha = 0.28f),
+                    style = Stroke(
+                        width = 6.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+
+                // Main sculpted metallic wavy fill bar
+                val gradStart = if (isRtl) Offset(padX + w, cy) else Offset(padX, cy)
+                val gradEnd = if (isRtl) Offset(padX, cy) else Offset(padX + w, cy)
+                drawPath(
+                    path = wavePath,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(palette.accentDeep, palette.accentPrimary, brightCore),
+                        startX = gradStart.x,
+                        endX = gradEnd.x
+                    ),
+                    style = Stroke(
+                        width = 3.8.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+
+                // Fine specular highlight crest along the wave
+                drawPath(
+                    path = wavePath,
+                    color = Color.White.copy(alpha = if (palette.isLight) 0.55f else 0.42f),
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+
+                // Luminous droplet at advancing tip
+                val tipCenter = Offset(xFor(rawEndPx), yFor(rawEndPx))
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.90f),
+                            brightCore.copy(alpha = 0.72f),
+                            Color.Transparent
+                        ),
+                        center = tipCenter,
+                        radius = 4.8.dp.toPx()
+                    ),
+                    radius = 4.8.dp.toPx(),
+                    center = tipCenter
+                )
+            }
+
+            // Bottom inner catchlight lip
+            translate(left = padX, top = padY - 0.3.dp.toPx()) {
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.72f to Color.Transparent,
+                        1.0f to palette.accentLight.copy(alpha = if (palette.isLight) 0.36f else 0.28f)
+                    ),
+                    size = androidx.compose.ui.geometry.Size(w, trackH),
+                    cornerRadius = CornerRadius(cornerR, cornerR),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+        }
+    }
+}
+
+
+

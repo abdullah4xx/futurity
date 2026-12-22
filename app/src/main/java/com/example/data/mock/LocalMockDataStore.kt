@@ -5,8 +5,10 @@ import com.example.core.localization.AppLanguage
 import com.example.data.model.AccountStatus
 import com.example.data.model.AppPreferences
 import com.example.data.model.AppThemeStyle
+import com.example.data.model.BackupFrequency
 import com.example.data.model.CapsuleMessage
 import com.example.data.model.CapsuleStatistics
+import com.example.data.model.DeliveryChannel
 import com.example.data.model.DeliveryStatus
 import com.example.data.model.MessageType
 import com.example.data.model.MonthlyActivityPoint
@@ -164,6 +166,12 @@ class LocalMockDataStore(
         return removed
     }
 
+    override fun clearMessagesForOwner(ownerId: String) {
+        if (messages.removeAll { it.ownerId == ownerId }) {
+            persistMessages()
+        }
+    }
+
     override fun computeStatistics(
         ownerId: String,
         range: StatsRange,
@@ -212,7 +220,35 @@ class LocalMockDataStore(
                 reducedMotion = obj.optBoolean("reducedMotion", false),
                 notificationsEnabled = obj.optBoolean("notificationsEnabled", true),
                 upcomingRemindersEnabled = obj.optBoolean("upcomingRemindersEnabled", true),
-                hasCompletedOnboarding = obj.optBoolean("hasCompletedOnboarding", false)
+                hasCompletedOnboarding = obj.optBoolean("hasCompletedOnboarding", false),
+                contactEmail = obj.optString("contactEmail", ""),
+                whatsappPhone = obj.optString("whatsappPhone", ""),
+                telegramHandle = obj.optString("telegramHandle", ""),
+                primaryDeliveryChannel = runCatching {
+                    DeliveryChannel.valueOf(obj.optString("primaryDeliveryChannel", DeliveryChannel.EMAIL.name))
+                }.getOrDefault(DeliveryChannel.EMAIL),
+                enableBackupChannelFallback = obj.optBoolean("enableBackupChannelFallback", true),
+                backupAccountEmail = obj.optString("backupAccountEmail", ""),
+                backupFrequency = runCatching {
+                    BackupFrequency.valueOf(obj.optString("backupFrequency", BackupFrequency.WEEKLY.name))
+                }.getOrDefault(BackupFrequency.WEEKLY),
+                backupIncludeVoice = obj.optBoolean("backupIncludeVoice", true),
+                backupWifiOnly = obj.optBoolean("backupWifiOnly", true),
+                backupEncrypted = obj.optBoolean("backupEncrypted", true),
+                lastBackupAtMillis = obj.optLong("lastBackupAtMillis", 0L),
+                profileName = obj.optString("profileName", ""),
+                profileUsername = obj.optString("profileUsername", ""),
+                profileBio = obj.optString("profileBio", ""),
+                profileAvatarPath = obj.optString("profileAvatarPath", ""),
+                linkedAccountEmail = obj.optString("linkedAccountEmail", ""),
+                linkedAuthProvider = obj.optString("linkedAuthProvider", ""),
+                vaultLockEnabled = obj.optBoolean("vaultLockEnabled", false),
+                accountPassword = obj.optString("accountPassword", ""),
+                serverUrl = obj.optString("serverUrl", ""),
+                serverPassword = obj.optString("serverPassword", ""),
+                updateNotificationsEnabled = obj.optBoolean("updateNotificationsEnabled", true),
+                lastUpdateCheckAtMillis = obj.optLong("lastUpdateCheckAtMillis", 0L),
+                useSystemFont = obj.optBoolean("useSystemFont", false)
             )
         }.getOrDefault(AppPreferences())
     }
@@ -228,6 +264,30 @@ class LocalMockDataStore(
             put("notificationsEnabled", preferences.notificationsEnabled)
             put("upcomingRemindersEnabled", preferences.upcomingRemindersEnabled)
             put("hasCompletedOnboarding", preferences.hasCompletedOnboarding)
+            put("contactEmail", preferences.contactEmail)
+            put("whatsappPhone", preferences.whatsappPhone)
+            put("telegramHandle", preferences.telegramHandle)
+            put("primaryDeliveryChannel", preferences.primaryDeliveryChannel.name)
+            put("enableBackupChannelFallback", preferences.enableBackupChannelFallback)
+            put("backupAccountEmail", preferences.backupAccountEmail)
+            put("backupFrequency", preferences.backupFrequency.name)
+            put("backupIncludeVoice", preferences.backupIncludeVoice)
+            put("backupWifiOnly", preferences.backupWifiOnly)
+            put("backupEncrypted", preferences.backupEncrypted)
+            put("lastBackupAtMillis", preferences.lastBackupAtMillis)
+            put("profileName", preferences.profileName)
+            put("profileUsername", preferences.profileUsername)
+            put("profileBio", preferences.profileBio)
+            put("profileAvatarPath", preferences.profileAvatarPath)
+            put("linkedAccountEmail", preferences.linkedAccountEmail)
+            put("linkedAuthProvider", preferences.linkedAuthProvider)
+            put("vaultLockEnabled", preferences.vaultLockEnabled)
+            put("accountPassword", preferences.accountPassword)
+            put("serverUrl", preferences.serverUrl)
+            put("serverPassword", preferences.serverPassword)
+            put("updateNotificationsEnabled", preferences.updateNotificationsEnabled)
+            put("lastUpdateCheckAtMillis", preferences.lastUpdateCheckAtMillis)
+            put("useSystemFont", preferences.useSystemFont)
         }
         store.putString(KEY_PREFS, obj.toString())
     }

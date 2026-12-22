@@ -47,10 +47,21 @@
   --r-sheet: 24px;
   --r-pill: 999px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --fast: 160ms;
-  --normal: 260ms;
-  --slow: 420ms;
+  /* Motion lives here, in one place: four durations and two curves.
+     tap = press and release, fast = a state flipping, move = something
+     that travels, screen = a whole screen arriving. Only transform and
+     opacity are ever animated, so nothing here forces layout. */
+  --t-tap: 110ms;
+  --t-fast: 160ms;
+  --t-move: 260ms;
+  --t-screen: 380ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* older names stay as aliases so nothing is retimed twice */
+  --ease: var(--ease-out);
+  --fast: var(--t-fast);
+  --normal: var(--t-move);
+  --slow: var(--t-screen);
   --reveal: 560ms;
   --display: "Caveat", "Aref Ruqaa", ui-serif, Georgia, serif;
   --ui: "Inter", "Aref Ruqaa", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -728,7 +739,7 @@ h1, h2, h3, p { margin: 0; }
 
   .app {
     display: grid;
-    grid-template-columns: 268px minmax(0, 1fr) 440px;
+    grid-template-columns: 268px minmax(0, 1fr);
     height: 100dvh;
     overflow: hidden;
   }
@@ -758,20 +769,36 @@ h1, h2, h3, p { margin: 0; }
      under the content, only narrower than the window. */
   /* the bar belongs to the letters it acts on, so it sits under that column,
      not under the window. */
-  .fab { display: flex; left: 268px; right: 440px; width: min(420px, calc(100% - var(--s8))); margin: 0 auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
-  .vault { padding: var(--s7) var(--s7) 140px; max-width: none; margin: 0; overflow-y: auto; height: 100dvh; }
+  .fab { display: flex; left: 268px; right: 0; width: min(420px, calc(100% - var(--s8))); margin: 0 auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .vault { padding: var(--s7) var(--s7) 140px; max-width: 780px; margin: 0 auto; overflow-y: auto; height: 100dvh; }
   .vault__title { font-size: 34px; }
   #vault-new { display: inline-flex; }
   .letters { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); }
 
+  /* the panel is what the bar opens, at every size: from the right on a
+     desktop, from below on a phone, and it closes again. */
   .panel {
-    position: static; inset: auto; transform: none;
+    inset: 0 0 0 auto; left: auto; width: 460px;
     border-left: 1px solid rgba(36, 36, 36, 0.7); border-top: 0;
-    background: rgba(6, 6, 6, 0.55);
-    height: 100dvh;
+    background: #060606;
+    transform: translateX(100%);
+    box-shadow: -30px 0 70px rgba(0, 0, 0, 0.55);
   }
+  .panel.is-open { transform: none; }
   .panel__pane { padding: var(--s7) var(--s6) var(--s7); }
-  .panel__close { display: none; }
   .letter__body { font-size: 20px; }
   .toast { bottom: 28px; }
+}
+
+/* ── motion: the pieces that are not a transition ───────────────────── */
+@keyframes paneIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes noteIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Movement is removed, not shortened, for anyone who asked for less. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

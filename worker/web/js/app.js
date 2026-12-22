@@ -5,6 +5,35 @@ import { createEnvelope, openEnvelope, newMek, sealText, openText, KdfUnsupporte
 import { newMessageId } from "./ids.js";
 
 const $ = (id) => document.getElementById(id);
+
+/* ── motion ──────────────────────────────────────────────────────────
+   One vocabulary for the whole page, matching the tokens in the css:
+   tap for a press, fast for a state flipping, move for something that
+   travels, screen for a whole screen. Only transform and opacity are
+   animated, so none of this costs a layout. */
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
+const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+const EASE_IN_OUT = "cubic-bezier(0.4, 0, 0.2, 1)";
+const T_FAST = { duration: 160, easing: EASE_IN_OUT };
+const T_MOVE = { duration: 260, easing: EASE_OUT };
+const T_SCREEN = { duration: 380, easing: EASE_OUT };
+const WIDE = window.matchMedia("(min-width: 1000px)");
+
+function motion(el, frames, timing) {
+  if (!el || typeof el.animate !== "function" || REDUCED.matches) return null;
+  return el.animate(frames, { ...timing, fill: "none" });
+}
+
+// The mark turns a quarter only when something has been sealed: it is the
+// vault turning, not a decoration.
+function turnMark() {
+  const mark = document.querySelector(".rail__brand .mark");
+  motion(mark, [
+    { transform: "rotate(0deg) scale(1)" },
+    { transform: "rotate(90deg) scale(1.06)", offset: 0.7 },
+    { transform: "rotate(90deg) scale(1)" },
+  ], { duration: 420, easing: EASE_IN_OUT });
+}
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
@@ -44,7 +73,12 @@ const say = (error) => ERRORS[error && error.code] || ERRORS[(error && error.mes
 /* ── views ─────────────────────────────────────────────────────────── */
 
 function show(view) {
-  for (const id of ["view-auth", "view-signup", "view-unlock", "view-vault", "view-settings"]) $(id).hidden = id !== view;
+  for (const id of ["view-auth", "view-signup", "view-unlock", "view-vault", "view-settings"]) {
+    const el = $(id);
+    const on = id === view;
+    el.hidden = !on;
+    if (on) motion(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], T_SCREEN);
+  }
   window.scrollTo(0, 0);
 }
 
@@ -64,6 +98,7 @@ function bindViewport() {
 
 function setNote(el, text) {
   el.textContent = text || "";
+  if (el.textContent) motion(el, [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], T_FAST);
 }
 
 function busy(button, on, label) {
@@ -467,7 +502,6 @@ function render() {
     card.style.animationDelay = `${Math.min(index, 6) * 70}ms`;
     list.append(card);
   });
-  if (shown.length > 0 && shown.length < 5) list.append(ghostCard());
   $("panel-stat").textContent = upcoming.length
     ? `${upcoming.length} sealed · ${delivered.length} opened`
     : delivered.length
@@ -615,7 +649,7 @@ function openedCard(letter) {
   meta.append(when, open);
   card.append(meta);
 
-  const act = () => openLetter(letter);
+  const act = () => openLetter(letter, card);
   card.addEventListener("click", act);
   card.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -688,16 +722,17 @@ function openCompose() {
 }
 
 function showPane(which) {
+  const next = which === "compose" ? $("panel-compose") : $("panel-reader");
   $("panel-compose").hidden = which !== "compose";
   $("panel-reader").hidden = which !== "reader";
+  motion(next, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], T_FAST);
 }
 
+// One action per control: the close button closes the panel, it does not
+// step back to a screen the person did not ask for.
 function closePanel() {
-  if (!$("panel-reader").hidden) {
-    showPane("compose");
-    return;
-  }
   $("panel").classList.remove("is-open");
+  showPane("compose");
 }
 
 async function onSeal(event) {
@@ -744,6 +779,7 @@ async function onSeal(event) {
     $("compose-count").textContent = "0 characters";
     $("compose-note").textContent = "";
     rainBurst();
+    turnMark();
     toast("Sealed inside your vault.");
     $("panel").classList.remove("is-open");
     showPane("compose");
@@ -763,9 +799,23 @@ async function onSeal(event) {
 
 /* ── reader ────────────────────────────────────────────────────────── */
 
-async function openLetter(letter) {
+async function openLetter(letter, fromCard) {
+  const panel = $("panel");
+  const wasOpen = panel.classList.contains("is-open");
   showPane("reader");
-  $("panel").classList.add("is-open");
+  panel.classList.add("is-open");
+  // Continuity: the thing that opened should be visibly the thing it became.
+  // On a phone the sheet rises from the card's own place in the list; on a
+  // desktop it travels in from the edge the reader lives on.
+  if (!wasOpen && fromCard) {
+    if (WIDE.matches) {
+      motion(panel, [{ transform: "translateX(48px)", opacity: 0.55 }, { transform: "none", opacity: 1 }], T_MOVE);
+    } else {
+      const top = Math.max(0, fromCard.getBoundingClientRect().top);
+      motion(panel, [{ transform: `translateY(${top}px)`, opacity: 0.6 }, { transform: "none", opacity: 1 }], T_MOVE);
+    }
+    motion(fromCard, [{ opacity: 1, transform: "none" }, { opacity: 0.3, transform: "scale(0.985)" }], T_FAST);
+  }
   $("reader-title").textContent = "";
   $("reader-body").textContent = "Opening…";
   $("reader-meta").textContent = "";

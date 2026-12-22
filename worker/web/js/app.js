@@ -44,8 +44,22 @@ const say = (error) => ERRORS[error && error.code] || ERRORS[(error && error.mes
 /* ── views ─────────────────────────────────────────────────────────── */
 
 function show(view) {
-  for (const id of ["view-auth", "view-unlock", "view-vault"]) $(id).hidden = id !== view;
+  for (const id of ["view-auth", "view-signup", "view-unlock", "view-vault"]) $(id).hidden = id !== view;
   window.scrollTo(0, 0);
+}
+
+// The on-screen keyboard shrinks the visual viewport but not a fixed sheet, so
+// the composer and reader follow the visible height instead of the layout one.
+function bindViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const sync = () => {
+    document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+    document.documentElement.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`);
+  };
+  sync();
+  vv.addEventListener("resize", sync);
+  vv.addEventListener("scroll", sync);
 }
 
 function setNote(el, text) {
@@ -53,16 +67,18 @@ function setNote(el, text) {
 }
 
 function busy(button, on, label) {
-  if (!button.dataset.label) button.dataset.label = button.textContent;
+  // keep the markup, not just the words: the primary buttons carry a sun cap
+  if (!button.dataset.label) button.dataset.label = button.innerHTML;
   button.disabled = on;
   button.classList.toggle("btn--loading", on);
-  button.textContent = on && label ? label : button.dataset.label;
+  button.innerHTML = on && label ? `<span>${label}</span>` : button.dataset.label;
 }
 
 /* ── boot ──────────────────────────────────────────────────────────── */
 
 async function boot() {
   paintGrain();
+  bindViewport();
   bindAuth();
   bindVault();
   bindPanel();
@@ -99,31 +115,74 @@ function showUnlock() {
 /* ── auth ──────────────────────────────────────────────────────────── */
 
 function bindAuth() {
-  const tabs = document.querySelector(".tabs");
-  $("tab-login").addEventListener("click", () => switchTab("login"));
-  $("tab-signup").addEventListener("click", () => switchTab("signup"));
   $("form-login").addEventListener("submit", onLogin);
-  bindLiveValidation();
   $("form-signup").addEventListener("submit", onSignup);
   $("form-unlock").addEventListener("submit", onUnlock);
+  $("go-signup").addEventListener("click", () => {
+    setNote($("login-note"), "");
+    setNote($("signup-note"), "");
+    show("view-signup");
+    $("signup-invite").focus();
+  });
+  $("go-login").addEventListener("click", () => {
+    setNote($("signup-note"), "");
+    setNote($("login-note"), "");
+    show("view-auth");
+    $("login-username").focus();
+  });
   $("unlock-switch").addEventListener("click", async () => {
     await api.logout(state.token).catch(() => {});
     forget();
     show("view-auth");
   });
-  function switchTab(which) {
-    const signup = which === "signup";
-    tabs.classList.toggle("is-signup", signup);
-    $("tab-login").classList.toggle("is-active", !signup);
-    $("tab-signup").classList.toggle("is-active", signup);
-    $("tab-login").setAttribute("aria-selected", String(!signup));
-    $("tab-signup").setAttribute("aria-selected", String(signup));
-    $("form-login").hidden = signup;
-    $("form-signup").hidden = !signup;
-    setNote($("login-note"), "");
-    setNote($("signup-note"), "");
-    (signup ? $("signup-name") : $("login-username")).focus();
-  }
+  bindInviteKey();
+  bindLiveValidation();
+}
+
+// The invitation is the one thing that makes this account possible, so it gets
+// its own block and its own state line instead of a fourth input in a column.
+const INVITE_SHAPE = /^FM-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
+
+function bindInviteKey() {
+  const input = $("signup-invite");
+  const key = $("key");
+  const state = $("key-state");
+  const hint = $("key-hint");
+  const rest = "The code you were given. It opens one vault, once.";
+
+  const format = (raw) => {
+    let v = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (v.length <= 2) return v;
+    if (v.startsWith("FM")) v = v.slice(2);
+    const body = v.slice(0, 8);
+    const parts = ["FM"];
+    if (body.length) parts.push(body.slice(0, 4));
+    if (body.length > 4) parts.push(body.slice(4));
+    return parts.join("-");
+  };
+
+  const paint = () => {
+    const value = input.value.trim().toUpperCase();
+    const full = value.replace(/-/g, "").length >= 10;
+    const ok = INVITE_SHAPE.test(value);
+    key.classList.toggle("is-valid", ok);
+    key.classList.toggle("is-error", full && !ok);
+    state.textContent = ok ? "Ready" : full ? "Check it" : value ? "Almost" : "Waiting";
+    hint.textContent = full && !ok ? "That code is not the right shape. It reads FM-XXXX-XXXX." : rest;
+    hint.classList.toggle("is-error", full && !ok);
+  };
+
+  input.addEventListener("input", () => {
+    const atEnd = input.selectionStart === input.value.length;
+    const next = format(input.value);
+    if (next !== input.value) {
+      input.value = next;
+      if (atEnd) input.setSelectionRange(next.length, next.length);
+    }
+    paint();
+  });
+  input.addEventListener("blur", paint);
+  paint();
 }
 
 // Google's mobile form guidance: tell the person what is wrong while they type,
@@ -134,8 +193,6 @@ const LIVE_RULES = {
       ? ""
       : "3-32 characters: letters, numbers, dot, dash or underscore.",
   "signup-password": (value) => (value.length >= 8 ? "" : "At least 8 characters."),
-  "signup-invite": (value) =>
-    /^FM-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(value.trim().toUpperCase()) ? "" : "Looks like FM-XXXX-XXXX.",
 };
 
 function bindLiveValidation() {
@@ -240,6 +297,8 @@ async function onSignup(event) {
     writeCachedUser(res.user);
     $("signup-password").value = "";
     $("signup-invite").value = "";
+    $("key").classList.remove("is-valid", "is-error");
+    $("key-state").textContent = "Waiting";
     toast("Your vault is open.");
     enterVault();
   } catch (e) {

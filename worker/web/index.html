@@ -44,15 +44,9 @@
         </ul>
       </div>
       <div class="auth__panel">
-        <div class="tabs" role="tablist" aria-label="Account">
-          <button id="tab-login" class="tab is-active" role="tab" aria-selected="true" type="button">Sign in</button>
-          <button id="tab-signup" class="tab" role="tab" aria-selected="false" type="button">Create account</button>
-          <span class="tabs__ink" id="tab-ink" aria-hidden="true"></span>
-        </div>
-
         <form id="form-login" class="form" novalidate>
           <h2 class="form__title">Welcome back</h2>
-          <p class="form__sub">A letter to your future self, sealed until the day you choose.</p>
+          <p class="form__sub">Your letters are still sealed. Open the vault to read what has arrived.</p>
           <label class="field">
             <span class="field__label">Username</span>
             <input id="login-username" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
@@ -64,29 +58,71 @@
           <button id="login-submit" class="btn btn--primary btn--block" type="submit">Enter Futurity</button>
           <p class="form__note" id="login-note" role="alert"></p>
         </form>
+        <div class="auth__switch">
+          <span>First time here?</span>
+          <button id="go-signup" class="auth__switch-link" type="button">Create your vault</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
-        <form id="form-signup" class="form" hidden novalidate>
-          <h2 class="form__title">A vault of your own</h2>
-          <p class="form__sub">The invitation code you were given opens it.</p>
-          <label class="field">
-            <span class="field__label">Display name</span>
-            <input id="signup-name" name="displayName" type="text" autocomplete="name" placeholder="How the vault greets you">
-          </label>
-          <label class="field">
-            <span class="field__label">Username</span>
-            <input id="signup-username" name="username" type="text" inputmode="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
-          </label>
-          <label class="field">
-            <span class="field__label">Password</span>
-            <input id="signup-password" name="password" type="password" autocomplete="new-password" placeholder="8 characters or more">
-          </label>
-          <label class="field">
-            <span class="field__label">Invitation code</span>
-            <input id="signup-invite" name="invite" type="text" inputmode="text" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" placeholder="FM-XXXX-XXXX">
-          </label>
-          <button id="signup-submit" class="btn btn--primary btn--block" type="submit">Create my vault</button>
+  <!-- ── create account: its own screen, key first ──────────────────── -->
+  <section id="view-signup" class="view" hidden>
+    <div class="signup">
+      <header class="signup__bar">
+        <button id="go-login" class="signup__back" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
+          <span>Sign in</span>
+        </button>
+        <svg class="mark" aria-hidden="true"><use href="#sunburst"/></svg>
+      </header>
+
+      <div class="signup__intro">
+        <h1 class="signup__title">A vault of your own</h1>
+        <p class="signup__lede">Write to the person you are becoming. It stays sealed until the day you choose.</p>
+        <ul class="signup__facts">
+          <li>Invitation only</li>
+          <li>Sealed on your device</li>
+          <li>No reset, no recovery</li>
+        </ul>
+      </div>
+
+      <div class="signup__card">
+        <form id="form-signup" class="signup__form" novalidate>
+          <div class="key" id="key">
+            <div class="key__head">
+              <span class="key__label" id="key-label">Invitation code</span>
+              <span class="key__state" id="key-state">Waiting</span>
+            </div>
+            <input id="signup-invite" name="invite" class="key__input" type="text" inputmode="text"
+                   autocomplete="one-time-code" spellcheck="false" autocapitalize="characters"
+                   placeholder="FM-XXXX-XXXX" maxlength="12" aria-labelledby="key-label" aria-describedby="key-hint">
+            <p class="key__hint" id="key-hint">The code you were given. It opens one vault, once.</p>
+          </div>
+
+          <div class="signup__rule" aria-hidden="true"></div>
+
+          <div class="signup__fields">
+            <label class="field">
+              <span class="field__label">Your name <em class="field__opt">optional</em></span>
+              <input id="signup-name" name="displayName" type="text" autocomplete="name" dir="auto" placeholder="How the vault greets you">
+            </label>
+            <label class="field">
+              <span class="field__label">Username</span>
+              <input id="signup-username" name="username" type="text" inputmode="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
+            </label>
+            <label class="field">
+              <span class="field__label">Password</span>
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" placeholder="8 characters or more">
+            </label>
+          </div>
+
+          <button id="signup-submit" class="btn btn--primary btn--send btn--block" type="submit">
+            <span>Create my vault</span>
+            <svg class="btn__cap" aria-hidden="true"><use href="#plane"/></svg>
+          </button>
           <p class="form__note" id="signup-note" role="alert"></p>
-          <p class="form__hint">Your password is the only key. Nobody, not even the server, can open your letters without it.</p>
+          <p class="signup__foot">Your password is the only key. Nobody, not even the server, can open your letters without it.</p>
         </form>
       </div>
     </div>
@@ -161,11 +197,11 @@
           <form id="form-compose" class="form form--tight" novalidate>
             <label class="field">
               <span class="field__label">Title (optional)</span>
-              <input id="compose-title" type="text" maxlength="120" placeholder="Give this moment a name">
+              <input id="compose-title" type="text" maxlength="120" dir="auto" placeholder="Give this moment a name">
             </label>
             <label class="field field--grow">
               <span class="field__label">Your letter</span>
-              <textarea id="compose-body" rows="9" placeholder="Write honestly to the person you are becoming…"></textarea>
+              <textarea id="compose-body" rows="9" dir="auto" placeholder="Write honestly to the person you are becoming…"></textarea>
             </label>
             <div class="compose__when">
               <label class="field">

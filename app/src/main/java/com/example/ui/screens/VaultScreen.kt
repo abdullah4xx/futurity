@@ -414,7 +414,12 @@ fun VaultScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(sortedMessages, key = { it.id }) { msg ->
-                            val isLocked = msg.status != DeliveryStatus.DELIVERED
+                            // A letter opens when the service has delivered it, when its own date has
+                            // passed, or when the service refused it outright — the words are the
+                            // person's either way, and a card that can never open is silent data loss.
+                            val isLocked = msg.status != DeliveryStatus.DELIVERED &&
+                                !msg.notSealed &&
+                                msg.deliveryAtMillis > System.currentTimeMillis()
                             val isDissolving = msg.id in dissolvingIds
                             TelegramDissolveContainer(
                                 seed = msg.id.hashCode(),
@@ -979,6 +984,20 @@ private fun SealedEnvelopeCard(
                     exit = fadeOut() + shrinkVertically()
                 ) {
                     Column(modifier = Modifier.padding(top = 14.dp)) {
+                        if (message.notSealed) {
+                            Text(
+                                text = strings.vaultNotSealedNotice,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = supportingFamily,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp
+                                ),
+                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .padding(bottom = 10.dp)
+                                    .testTag("vault_not_sealed_notice")
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

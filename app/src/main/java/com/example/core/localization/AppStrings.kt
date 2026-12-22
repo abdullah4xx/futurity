@@ -558,6 +558,13 @@ class AppStrings(
             "Require fingerprint or device lock when opening your sealed vault."
         }
 
+    val vaultNotSealedNotice: String
+        get() = if (language == AppLanguage.AR) {
+            "لم تُختم هذه الرسالة: الخدمة رفضتها. كلماتك محفوظة هنا."
+        } else {
+            "This letter was not sealed: the service refused it. Your words are kept here."
+        }
+
     val deliveryMustBeFuture: String
         get() = if (language == AppLanguage.AR) {
             "اختر يومًا لم يأتِ بعد. لا يمكن ختم رسالة بتاريخ مضى."

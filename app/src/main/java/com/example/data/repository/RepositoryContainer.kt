@@ -243,7 +243,7 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
     }
 
     private suspend fun asMessage(row: MessageRow): CapsuleMessage {
-        val payload = if (row.status == "delivered" && row.ciphertextB64 != null) recoverably {
+        val payload = if (row.ciphertextB64 != null) recoverably {
             runtime.session.withKey(row.ownerId) { key ->
                 val bytes = FuturityCipher.decryptText(key, row.id, row.ownerId, JSONObject(row.ciphertextB64))
                 try { JSONObject(bytes.toString(Charsets.UTF_8)) } finally { bytes.fill(0) }
@@ -253,6 +253,7 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
         val status = when (row.status) { "delivered" -> DeliveryStatus.DELIVERED; "draft" -> DeliveryStatus.DRAFT; else -> DeliveryStatus.UPCOMING }
         return CapsuleMessage(row.id, row.ownerId, payload?.optString("title") ?: row.draftTitle.orEmpty(),
             payload?.optString("body") ?: row.draftBody.orEmpty(), type, row.createdAt, row.deliveryAt, status,
+            notSealed = row.localState == "failed",
             recipientId = row.ownerId, recipientName = payload?.optString("recipientName")?.takeIf(String::isNotBlank),
             isMemory = payload?.optBoolean("isMemory") ?: (status != DeliveryStatus.DRAFT),
             voiceMeta = if (type == MessageType.VOICE) VoiceRecordingMeta(row.id, (row.durationMs ?: 0) / 1000, isSimulated = false) else null)

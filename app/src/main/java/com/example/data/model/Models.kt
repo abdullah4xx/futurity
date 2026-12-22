@@ -80,7 +80,9 @@ data class CapsuleMessage(
     val recipientId: String? = null,
     val recipientName: String? = null,
     val isMemory: Boolean = false,
-    val voiceMeta: VoiceRecordingMeta? = null
+    val voiceMeta: VoiceRecordingMeta? = null,
+    /** The service refused this letter outright, so it will never be sealed by itself. */
+    val notSealed: Boolean = false
 )
 
 data class MemoryEntry(

@@ -30,12 +30,24 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
 
     suspend fun start() {
         recoverably { runtime.local.refreshPrivateBase() }
-        preferences = runtime.local.appPrefs(runtime.local.settings(null))
+        // A cold start restores the identity and the device-wrapped key, so a signed-in person opens
+        // straight into the app and their letters still decrypt.
+        val restored = recoverably { runtime.session.restore() }
+        preferences = runtime.local.appPrefs(runtime.local.settings(restored?.id))
         val stored = recoverably { runtime.session.storedSession() }
         recoverably { runtime.session.validateStoredSession() }
         if (stored != null && runtime.session.storedSession() == null) {
             FuturityOutbox.cancel(app, stored.first)
             runtime.wipe(stored.first)
+            return
+        }
+        if (restored != null) {
+            profileDisplayName = preferences.profileName.takeIf { it.isNotBlank() }
+            // Work queued before the restart is scheduled again; otherwise it waits for the next save.
+            for (queued in dao.outbox(restored.id)) {
+                FuturityOutbox.enqueue(app, queued, (queued.notBefore - System.currentTimeMillis()).coerceAtLeast(0))
+            }
+            recoverably { refresh(restored.id, full = true) }
         }
     }
 

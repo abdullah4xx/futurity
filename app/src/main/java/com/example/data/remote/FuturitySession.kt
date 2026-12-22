@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import android.content.Context
+import android.util.Base64
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.example.core.crypto.FuturityCipher
@@ -57,8 +58,15 @@ internal class FuturitySession(private val context: Context, internal val api: F
                         JSONObject().put("current", password).put("keyEnvelope", wrapped))
                 }
                 withContext(Dispatchers.IO) {
-                    if (!securePrefs.edit().putString("owner", identity.id).putString("token", token).commit())
-                        throw IOException("Could not save device session")
+                    val identityJson = JSONObject().put("user", login.getJSONObject("user")).toString()
+                    val wrappedKey = Base64.encodeToString(newlyOpened, Base64.NO_WRAP)
+                    val saved = securePrefs.edit()
+                        .putString("owner", identity.id)
+                        .putString("token", token)
+                        .putString("identity", identityJson)
+                        .putString("mek", wrappedKey)
+                        .commit()
+                    if (!saved) throw IOException("Could not save device session")
                 }
                 mek?.fill(0)
                 mek = newlyOpened
@@ -70,6 +78,29 @@ internal class FuturitySession(private val context: Context, internal val api: F
                 chars.fill('\u0000')
             }
         }
+    }
+
+    /**
+     * Restores a signed-in device without the password: the identity and the device-wrapped message key
+     * are kept in the encrypted store, so a cold start opens the app instead of asking to sign in again.
+     */
+    suspend fun restore(): UserAccount? = withContext(Dispatchers.IO) {
+        val owner = securePrefs.getString("owner", null) ?: return@withContext null
+        val token = securePrefs.getString("token", null) ?: return@withContext null
+        val identity = securePrefs.getString("identity", null) ?: return@withContext null
+        val wrapped = securePrefs.getString("mek", null) ?: return@withContext null
+        if (token.isBlank()) return@withContext null
+        val bytes = try { Base64.decode(wrapped, Base64.NO_WRAP) } catch (_: IllegalArgumentException) { null }
+            ?: return@withContext null
+        if (bytes.size != 32) { bytes.fill(0); return@withContext null }
+        val account = try { JSONObject(identity).account() } catch (_: Exception) { null }
+        if (account == null || account.id != owner) { bytes.fill(0); return@withContext null }
+        mutex.withLock {
+            mek?.fill(0)
+            mek = bytes
+            _account.value = account
+        }
+        account
     }
 
     suspend fun validateStoredSession() {

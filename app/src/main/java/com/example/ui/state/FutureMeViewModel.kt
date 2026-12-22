@@ -322,9 +322,10 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         localFilePath: String?,
         isSimulated: Boolean,
         waveformPeaks: List<Float>,
-        deliveryAtMillis: Long
+        deliveryAtMillis: Long,
+        onResult: (Boolean) -> Unit = {}
     ): CapsuleMessage? {
-        val ownerId = _uiState.value.activeAccount?.id ?: return null
+        val ownerId = _uiState.value.activeAccount?.id ?: run { onResult(false); return null }
         val now = System.currentTimeMillis()
         val message = CapsuleMessage(
             id = RepositoryContainer.messageId(now),
@@ -346,7 +347,9 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             )
         )
         viewModelScope.launch {
-            if (recoverably { dataStore.saveMessage(message) } != null) triggerGoldenRainBurst("SAVE")
+            val saved = recoverably { dataStore.saveMessage(message) } != null
+            onResult(saved)
+            if (saved) triggerGoldenRainBurst("SAVE")
         }
         return message
     }

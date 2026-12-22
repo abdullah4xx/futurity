@@ -251,14 +251,15 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                         onResult = done
                                     )
                                 },
-                                onVoiceRecorded = { file, durationMs, deliveryAt ->
+                                onVoiceRecorded = { file, durationMs, deliveryAt, done ->
                                     viewModel.saveVoiceMessage(
                                         title = "",
                                         durationSeconds = (durationMs / 1000).toInt(),
                                         localFilePath = file.absolutePath,
                                         isSimulated = false,
                                         waveformPeaks = emptyList(),
-                                        deliveryAtMillis = deliveryAt
+                                        deliveryAtMillis = deliveryAt,
+                                        onResult = done
                                     )
                                 },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
@@ -318,7 +319,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                 onVaultClick = { viewModel.navigateTo(AppRoute.Vault) },
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
                                 onSendMessage = { _, _, done -> done(false) },
-                                onVoiceRecorded = { _, _, _ -> },
+                                onVoiceRecorded = { _, _, _, done -> done(false) },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
                                 rainIntensity = state.preferences.rainIntensity
                             )

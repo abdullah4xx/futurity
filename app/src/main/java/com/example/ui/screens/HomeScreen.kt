@@ -129,7 +129,7 @@ fun HomeScreen(
     onVaultClick: () -> Unit = {},
     sealedCount: Int = 0,
     onSendMessage: (String, Long, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
-    onVoiceRecorded: (File, Long, Long) -> Unit = { _, _, _ -> },
+    onVoiceRecorded: (File, Long, Long, (Boolean) -> Unit) -> Unit = { _, _, _, done -> done(false) },
     goldenRainEnabled: Boolean = true,
     rainIntensity: RainIntensity = RainIntensity.BALANCED
 ) {
@@ -563,8 +563,13 @@ fun HomeScreen(
                         pendingVoiceFilePath = null
                         pendingVoiceDurationMs = 0L
                         if (file.exists()) {
-                            onVoiceRecorded(file, dur, deliveryAtMillis)
-                            statusNotice = "${strings.voiceSavedStatus} • ${formatVoiceDuration(dur)}"
+                            // Same rule as a written letter: the recording is only announced once it
+                            // is actually saved, so a failed save cannot pass for a sealed capsule.
+                            onVoiceRecorded(file, dur, deliveryAtMillis) { saved ->
+                                if (saved) {
+                                    statusNotice = "${strings.voiceSavedStatus} • ${formatVoiceDuration(dur)}"
+                                }
+                            }
                         }
                     } else {
                         val trimmed = draftText.trim()

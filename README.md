@@ -9,14 +9,14 @@
 [![Backend CI](https://github.com/abdullah4xx/futurity/actions/workflows/backend.yml/badge.svg)](https://github.com/abdullah4xx/futurity/actions/workflows/backend.yml)
 [![License](https://img.shields.io/badge/license-MIT-EDEDED?labelColor=0A0A0B)](LICENSE)
 
-<p align="center">
+<p align="left">
   <img src="docs/screenshots/onboarding-1.png" width="24%" alt="First launch">
   <img src="docs/screenshots/onboarding-2.png" width="24%" alt="Sync and backup">
   <img src="docs/screenshots/onboarding-3.png" width="24%" alt="Appearance">
   <img src="docs/screenshots/sign-in.png" width="24%" alt="Sign in">
 </p>
 
-<p align="center">
+<p align="left">
   <img src="docs/screenshots/home.png" width="24%" alt="Home, signed in">
   <img src="docs/screenshots/vault.png" width="24%" alt="The vault, with one sealed capsule">
 </p>

@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, futurity/android-owner-ui]
+    branches: [main, futurity/android-owner-ui, home-next-letter]
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -8,6 +8,35 @@ import { createInvites, listInvites, revokeInvite, listUsers } from "./admin.js"
 
 const REVOKE_RE = /^\/admin\/invites\/(inv_[0-9a-f]{12})\/revoke$/;
 
+// Only the three calls the vault page makes are forwarded. The proxy is not a
+// tunnel: the path set is closed, and the private worker still resolves the
+// caller from the bearer token itself.
+const LETTERS_RE = /^\/letters\/(sync|messages\/[^/]+)$/;
+
+async function proxyLetters(request, env, path) {
+  if (!env.LETTERS) return err("internal_error");
+  const url = new URL(request.url);
+  const headers = new Headers();
+  const authorization = request.headers.get("Authorization");
+  if (authorization) headers.set("Authorization", authorization);
+  const contentType = request.headers.get("Content-Type");
+  if (contentType) headers.set("Content-Type", contentType);
+
+  const init = { method: request.method, headers, redirect: "manual" };
+  if (request.method !== "GET" && request.method !== "HEAD") init.body = await request.arrayBuffer();
+
+  const upstream = await env.LETTERS.fetch(`https://letters${path}${url.search}`, init);
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      "Content-Type": upstream.headers.get("Content-Type") || "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -75,6 +104,12 @@ export default {
         if (method === "GET") return await getSettings(request, env, ctx, auth);
         if (method === "PUT") return await putSettings(request, env, ctx, auth);
         return err("method_not_allowed");
+      }
+
+      // ---- the vault page's letters, forwarded to the private worker -----
+      if (p.startsWith("/letters/")) {
+        if (!LETTERS_RE.test(p)) return err("not_found");
+        return await proxyLetters(request, env, p.slice("/letters".length));
       }
 
       // ---- admin ---------------------------------------------------------

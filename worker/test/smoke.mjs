@@ -118,7 +118,17 @@ async function main() {
   const health = await call(PUBLIC_BASE, "/health");
   ok(health.status === 200 && health.body.ok === true, "public /health answers ok", `${health.status}`);
   const root = await call(PUBLIC_BASE, "/");
-  ok(root.status === 200 && root.body.service === "futurity-accounts", "public / names the service");
+  ok(
+    root.status === 200 && root.bytes.toString("utf8").includes("<title>Futurity"),
+    "public / serves the vault page",
+    `${root.status}`
+  );
+  const lettersAnon = await call(PUBLIC_BASE, "/letters/sync");
+  ok(
+    lettersAnon.status === 401 && lettersAnon.body && lettersAnon.body.error === "unauthorized",
+    "/letters is forwarded and refuses an anonymous caller",
+    `${lettersAnon.status}`
+  );
   const config = await call(PUBLIC_BASE, "/config");
   ok(config.status === 200 && typeof config.body.privateBaseUrl === "string", "/config names the private worker");
   if (PRIVATE_BASE) {

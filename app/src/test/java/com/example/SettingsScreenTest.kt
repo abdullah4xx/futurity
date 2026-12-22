@@ -80,7 +80,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `tapping settings starburst opens downward speed dial sections`() {
+    fun `speed dial sections are open on entry and tapping one opens its card`() {
         composeTestRule.setContent {
             FutureMeTheme(
                 language = AppLanguage.AR,
@@ -96,9 +96,9 @@ class SettingsScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("settings_speed_dial_button").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
-
+        // The dial now starts expanded, so the starburst collapses it rather than opening it. The
+        // sections are therefore asserted straight away instead of after a tap.
+        composeTestRule.onNodeWithTag("settings_speed_dial_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speed_dial_item_account").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speed_dial_item_language").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speed_dial_label_language").performClick()

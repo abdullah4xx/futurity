@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -97,7 +98,10 @@ class FmPillInputBarVoiceTest {
 
         assertEquals(true, toggledToMic)
         composeTestRule.onNodeWithTag("gold_cap_mic_icon", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("bottom_send_input").assertIsNotFocused()
+        // Mic mode locks the field (BasicTextField enabled = !isInputLocked), which is what keeps the
+        // keyboard closed. A disabled field reports no focus state to semantics, so the lock is the
+        // observable contract here; the IME itself is covered by the device run.
+        composeTestRule.onNodeWithTag("bottom_send_input").assertIsNotEnabled()
     }
 
     @Test
@@ -138,7 +142,9 @@ class FmPillInputBarVoiceTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("gold_cap_mic_icon", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("bottom_send_input").assertIsNotFocused()
+        // Same contract as above: entering mic mode disables the field, and the component clears focus
+        // as well so the keyboard closes. A disabled field reports no focus state to semantics.
+        composeTestRule.onNodeWithTag("bottom_send_input").assertIsNotEnabled()
     }
 
     @Test
@@ -466,7 +472,16 @@ class FmPillInputBarVoiceTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("gold_cap_mic_icon", useUnmergedTree = true).assertIsDisplayed()
 
-        // Type text -> automatically switches back to send paper plane
+        // Mic mode locks the field, so typing only works once the pill is back in send mode:
+        // tapping the cap again returns to typing and restores the paper plane.
+        composeTestRule.onNodeWithTag("bottom_send_pill").performTouchInput {
+            down(center)
+            advanceEventTime(40L)
+            up()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("gold_cap_plane_icon", useUnmergedTree = true).assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("bottom_send_input").performTextInput("Hello future me")
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("gold_cap_plane_icon", useUnmergedTree = true).assertIsDisplayed()

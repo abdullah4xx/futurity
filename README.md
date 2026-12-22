@@ -53,7 +53,7 @@ Accounts are invite-only. Signup happens on the web page with an invite code the
 
 ## Install
 
-**Android.** Download the newest APK from [Releases](https://github.com/abdullah4xx/futurity/releases). It installs beside any older preview build (`com.futurity.app`), requires Android 7.0 or newer, and needs no Google services.
+**Android.** Download the newest APK from [Releases](https://github.com/abdullah4xx/futurity/releases). Until the first signed release is published, the newest installable APK is the `futurity-owner-ui-apks` artifact on the latest [Android CI run](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml). It installs beside any older preview build (`com.futurity.app`), requires Android 7.0 or newer, and needs no Google services.
 
 **Web.** [futurity.abdullah684u.workers.dev](https://futurity.abdullah684u.workers.dev) is the vault in a browser: sign up with an invite code, then read, write and manage the same letters from a desktop.
 

@@ -19,4 +19,4 @@ crons = ["* * * * *"]
 GITHUB_OWNER = "abdullah4xx"
 GITHUB_REPO = "futurity-private"
 GITHUB_BRANCH = "main"
-TELEGRAM_BOT_USERNAME = "futureme_bot"
+TELEGRAM_BOT_USERNAME = "futur_itybot"

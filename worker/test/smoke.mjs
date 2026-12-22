@@ -290,7 +290,7 @@ async function main() {
       if (!process.env.TELEGRAM_WEBHOOK_SECRET) {
         skip("the webhook link round trip", "TELEGRAM_WEBHOOK_SECRET is not available to the smoke run");
       } else {
-        const chatId = 555000 + Number(suffix.slice(-3));
+        const chatId = 500000 + (Date.now() % 400000); // Telegram chat ids are integers
         const start = await call(PRIVATE_BASE, "/telegram/webhook", {
           method: "POST",
           headers: { "X-Telegram-Bot-Api-Secret-Token": process.env.TELEGRAM_WEBHOOK_SECRET },

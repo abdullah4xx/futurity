@@ -209,7 +209,7 @@ async function main() {
   if (!secret) {
     skip("the webhook round trip", "TELEGRAM_WEBHOOK_SECRET is not available to this run");
   } else {
-    const chat = 900000 + Number(suffix.slice(-3));
+    const chat = 900000 + (Date.now() % 90000);
     const wrong = await call(PRIVATE_BASE, "/telegram/webhook", {
       method: "POST", body: { message: { chat: { id: chat }, text: `/start ${link.body.code}` } },
       headers: { "X-Telegram-Bot-Api-Secret-Token": "nope" },

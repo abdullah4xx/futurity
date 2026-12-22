@@ -516,6 +516,17 @@ fun AccountSectionPanel(
 
         AccountHairlineDivider()
 
+        // The one fact that decides how a person treats their password.
+        Text(
+            text = strings.accountPasswordOnlyKeyNote,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textSecondary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = FmSpacing.Sm)
+                .testTag("account_password_only_key_note")
+        )
+
         // 5. Vault Biometric Lock (clean 1-line switch row)
         val vaultLockInteraction = remember { MutableInteractionSource() }
         Row(

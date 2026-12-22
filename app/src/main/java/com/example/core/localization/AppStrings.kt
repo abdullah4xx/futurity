@@ -558,6 +558,13 @@ class AppStrings(
             "Require fingerprint or device lock when opening your sealed vault."
         }
 
+    val accountPasswordOnlyKeyNote: String
+        get() = if (language == AppLanguage.AR) {
+            "كلمة المرور هي مفتاحك الوحيد. لا يمكن استعادتها."
+        } else {
+            "Your password is the only key. It cannot be reset."
+        }
+
     val accountVaultUnlockTitle: String
         get() = if (language == AppLanguage.AR) "فتح خزنة FutureMe" else "Unlock FutureMe Vault"
 

@@ -756,7 +756,7 @@ h1, h2, h3, p { margin: 0; }
 
   /* the write bar is the same bar at every size: same shape, same place
      under the content, only narrower than the window. */
-  .fab { left: 0; right: 0; width: min(420px, calc(100% - var(--s8))); margin: 0 auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .fab { display: flex; left: 0; right: 0; width: min(420px, calc(100% - var(--s8))); margin: 0 auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
   .vault { padding: var(--s7) var(--s7) 140px; max-width: none; margin: 0; overflow-y: auto; height: 100dvh; }
   .vault__title { font-size: 34px; }
   #vault-new { display: inline-flex; }
@@ -771,6 +771,5 @@ h1, h2, h3, p { margin: 0; }
   .panel__pane { padding: var(--s7) var(--s6) var(--s7); }
   .panel__close { display: none; }
   .letter__body { font-size: 20px; }
-  .fab { display: none; }
   .toast { bottom: 28px; }
 }

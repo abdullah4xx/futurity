@@ -4,6 +4,7 @@
 
 [العربية](#ar) · [Install](#install) · [What it is](#what-it-is) · [What it does](#what-it-does) · [Build from source](#build-from-source) · [The backend](#the-backend) · [How the letters stay private](#how-the-letters-stay-private) · [Repository layout](#repository-layout)
 
+[![Latest release](https://img.shields.io/github/v/release/abdullah4xx/futurity?label=release&color=EDEDED&labelColor=0A0A0B)](https://github.com/abdullah4xx/futurity/releases/latest)
 [![Android CI](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml/badge.svg)](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml)
 [![Backend CI](https://github.com/abdullah4xx/futurity/actions/workflows/backend.yml/badge.svg)](https://github.com/abdullah4xx/futurity/actions/workflows/backend.yml)
 [![License](https://img.shields.io/badge/license-MIT-EDEDED?labelColor=0A0A0B)](LICENSE)
@@ -59,7 +60,7 @@ Accounts are invite-only. Signup happens on the web page with an invite code the
 
 ## Install
 
-**Android.** Download the newest APK from [Releases](https://github.com/abdullah4xx/futurity/releases). Until the first signed release is published, the newest installable APK is the `futurity-owner-ui-apks` artifact on the latest [Android CI run](https://github.com/abdullah4xx/futurity/actions/workflows/futurity-android-owner-ui.yml). It installs beside any older preview build (`com.futurity.app`), requires Android 7.0 or newer, and needs no Google services.
+**Android.** Download the newest APK from [Releases](https://github.com/abdullah4xx/futurity/releases). `v1.1.0` is the first signed release. It installs beside any older preview build (`com.futurity.app`), requires Android 7.0 or newer, and needs no Google services.
 
 **Web.** [futurity.abdullah684u.workers.dev](https://futurity.abdullah684u.workers.dev) is the vault in a browser: sign up with an invite code, then read, write and manage the same letters from a desktop.
 

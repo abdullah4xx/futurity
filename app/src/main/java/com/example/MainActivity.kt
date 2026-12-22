@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +44,7 @@ import com.example.core.localization.LocalAppStrings
 import com.example.core.util.DeleteAuthHelper
 import com.example.data.model.DeliveryStatus
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.FuturitySplash
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
@@ -56,6 +58,7 @@ import kotlinx.coroutines.delay
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -67,20 +70,16 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-private enum class MainScreen {
-    HOME,
-    SETTINGS,
-    VAULT
-}
-
 @Composable
 fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
-    var currentScreen by rememberSaveable { mutableStateOf(MainScreen.HOME) }
+    var splashFinished by rememberSaveable { mutableStateOf(false) }
 
     val targetLanguage = state.preferences.language
     val reducedMotion = state.preferences.reducedMotion
+    // Reduced motion asks for no animation, so there is no opening moment to hold.
+    val visibleRoute = if (splashFinished || reducedMotion) state.currentRoute else AppRoute.Splash
     var displayedLanguage by remember { mutableStateOf(targetLanguage) }
     val languageReveal = remember { Animatable(1f) }
 
@@ -126,7 +125,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
             contract = ActivityResultContracts.StartActivityForResult()
         ) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
-                currentScreen = MainScreen.VAULT
+                viewModel.navigateTo(AppRoute.Vault)
             }
         }
 
@@ -161,10 +160,30 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                     }
             ) {
                 AnimatedContent(
-                    targetState = state.currentRoute,
+                    targetState = visibleRoute,
                     transitionSpec = {
+                        val from = initialState
+                        val to = targetState
+                        val directional = to is AppRoute.Settings || to is AppRoute.Vault ||
+                            from is AppRoute.Settings || from is AppRoute.Vault
                         if (reducedMotion) {
                             fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        } else if (directional) {
+                            val dir = when {
+                                to is AppRoute.Settings -> 1
+                                to is AppRoute.Vault -> -1
+                                from is AppRoute.Vault -> 1
+                                else -> -1
+                            }
+                            val sign = if (isRtl) -dir else dir
+                            (slideInHorizontally(
+                                animationSpec = tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant),
+                                initialOffsetX = { fullWidth -> (fullWidth * 0.16f * sign).toInt() }
+                            ) + fadeIn(tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant))) togetherWith
+                                (slideOutHorizontally(
+                                    animationSpec = tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant),
+                                    targetOffsetX = { fullWidth -> (-fullWidth * 0.10f * sign).toInt() }
+                                ) + fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
                         } else {
                             (fadeIn(tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant))) togetherWith
                                 (fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
@@ -174,10 +193,9 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                 ) { route ->
                     when (route) {
                         is AppRoute.Splash -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(palette.backgroundPrimary)
+                            FuturitySplash(
+                                reducedMotion = reducedMotion,
+                                onFinished = { splashFinished = true }
                             )
                         }
 
@@ -221,7 +239,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                     }
                                 },
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
-                                onSendMessage = { text, deliveryAt ->
+                                onSendMessage = { text, deliveryAt, done ->
                                     viewModel.saveTextMessage(
                                         existingId = null,
                                         title = "",
@@ -229,7 +247,8 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                         deliveryAtMillis = deliveryAt,
                                         recipientId = null,
                                         recipientName = null,
-                                        asDraft = false
+                                        asDraft = false,
+                                        onResult = done
                                     )
                                 },
                                 onVoiceRecorded = { file, durationMs, deliveryAt ->
@@ -288,7 +307,8 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                             VaultScreen(
                                 messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
                                 onBack = { viewModel.navigateBack() },
-                                onDeleteMessage = { id -> viewModel.deleteMessage(id, "") }
+                                onDeleteMessage = { id -> viewModel.deleteMessage(id, "") },
+                                openVoice = viewModel::openVoice
                             )
                         }
 
@@ -297,7 +317,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                 onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
                                 onVaultClick = { viewModel.navigateTo(AppRoute.Vault) },
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
-                                onSendMessage = { _, _ -> },
+                                onSendMessage = { _, _, done -> done(false) },
                                 onVoiceRecorded = { _, _, _ -> },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
                                 rainIntensity = state.preferences.rainIntensity

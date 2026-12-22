@@ -76,6 +76,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,7 +115,7 @@ fun AccountSectionPanel(
     messages: List<CapsuleMessage>,
     onSaveProfile: (displayName: String, username: String, bio: String) -> Unit,
     onProfileAvatarPathChange: (String) -> Unit,
-    onSaveCredentials: (username: String, password: String) -> Unit,
+    onSaveCredentials: suspend (current: String, newPassword: String) -> Boolean,
     onLinkAccount: (email: String, provider: String) -> Unit,
     onUnlinkAccount: () -> Unit,
     onVaultLockToggle: (Boolean) -> Unit,
@@ -134,7 +136,7 @@ fun AccountSectionPanel(
     val username = preferences.profileUsername.ifBlank {
         activeAccount?.username ?: ""
     }
-    val savedPassword = preferences.accountPassword
+    val savedPassword = ""
 
     val initials = remember(displayName) {
         displayName.trim()
@@ -162,7 +164,6 @@ fun AccountSectionPanel(
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showCredentialsDialog by remember { mutableStateOf(false) }
     var showPickerUnavailableDialog by remember { mutableStateOf(false) }
-    var showWipeFallbackDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(feedbackBanner) {
         if (feedbackBanner != null) {
@@ -194,17 +195,6 @@ fun AccountSectionPanel(
                 onLinkAccount(email, "google")
                 feedbackBanner = strings.accountSavedFeedback
             }
-        }
-    }
-
-    val legacyWipeAuthLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            onWipeAccountAndData()
-            feedbackBanner = strings.accountWipedFeedback
-        } else {
-            feedbackBanner = strings.vaultDeleteAuthFailed
         }
     }
 
@@ -329,7 +319,7 @@ fun AccountSectionPanel(
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clip(RoundedCornerShape(FmRadius.Input))
-                .clickable { showCredentialsDialog = true }
+                .clickable(enabled = activeAccount != null) { showCredentialsDialog = true }
                 .padding(vertical = 4.dp)
                 .testTag("account_username_row"),
             verticalAlignment = Alignment.CenterVertically,
@@ -575,27 +565,7 @@ fun AccountSectionPanel(
         HoldToWipeAccountButton(
             label = strings.accountHoldToDeleteSimple,
             dangerColor = dangerColor,
-            reducedMotion = reducedMotion,
-            onHoldCompleted = {
-                DeleteAuthHelper.authenticateForDelete(
-                    context = context,
-                    title = strings.accountWipeAuthTitle,
-                    subtitle = strings.accountWipeAuthSub,
-                    onSuccess = {
-                        onWipeAccountAndData()
-                        feedbackBanner = strings.accountWipedFeedback
-                    },
-                    onCancelled = {
-                        feedbackBanner = strings.vaultDeleteAuthFailed
-                    },
-                    onRequestLegacyCredentialIntent = { intent ->
-                        legacyWipeAuthLauncher.launch(intent)
-                    },
-                    onUnavailable = {
-                        showWipeFallbackDialog = true
-                    }
-                )
-            }
+            reducedMotion = reducedMotion
         )
 
         Spacer(Modifier.height(FmSpacing.Lg))
@@ -669,8 +639,9 @@ fun AccountSectionPanel(
 
     // Dialog: Edit Username & Password together
     if (showCredentialsDialog) {
-        var userDraft by rememberSaveable { mutableStateOf(username) }
-        var passDraft by rememberSaveable { mutableStateOf(savedPassword) }
+        var currentDraft by remember { mutableStateOf<String?>(null) }
+        var passDraft by remember { mutableStateOf("") }
+        var inFlight by remember { mutableStateOf(false) }
         var showDraftPass by remember { mutableStateOf(false) }
 
         AlertDialog(
@@ -687,8 +658,9 @@ fun AccountSectionPanel(
                 Column(verticalArrangement = Arrangement.spacedBy(FmSpacing.Sm)) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         OutlinedTextField(
-                            value = userDraft,
-                            onValueChange = { userDraft = it.replace(" ", "") },
+                            value = username,
+                            onValueChange = {},
+                            readOnly = true,
                             singleLine = true,
                             label = { Text(strings.accountUsernameField) },
                             prefix = { Text("@", color = brightCore) },
@@ -713,7 +685,7 @@ fun AccountSectionPanel(
                             value = passDraft,
                             onValueChange = { passDraft = it },
                             singleLine = true,
-                            label = { Text(strings.accountPasswordField) },
+                            label = { Text(if (currentDraft == null) strings.accountCurrentPassword else strings.accountNewPassword) },
                             visualTransformation = if (showDraftPass) {
                                 VisualTransformation.None
                             } else {
@@ -749,14 +721,29 @@ fun AccountSectionPanel(
             },
             confirmButton = {
                 TextButton(
+                    enabled = !inFlight && passDraft.isNotEmpty(),
                     onClick = {
-                        onSaveCredentials(userDraft, passDraft)
-                        feedbackBanner = strings.accountSavedFeedback
-                        showCredentialsDialog = false
+                        val current = currentDraft
+                        if (current == null) {
+                            currentDraft = passDraft
+                            passDraft = ""
+                            showDraftPass = false
+                        } else {
+                            val newPassword = passDraft
+                            passDraft = ""
+                            currentDraft = null
+                            inFlight = true
+                            scope.launch {
+                                val changed = onSaveCredentials(current, newPassword)
+                                inFlight = false
+                                feedbackBanner = if (changed) strings.accountPasswordUpdated else strings.loginErrorInvalid
+                                if (changed) showCredentialsDialog = false
+                            }
+                        }
                     },
                     modifier = Modifier.testTag("credentials_save_button")
                 ) {
-                    Text(text = strings.save, color = brightCore)
+                    Text(text = if (currentDraft == null) strings.next else strings.save, color = brightCore)
                 }
             },
             dismissButton = {
@@ -793,58 +780,14 @@ fun AccountSectionPanel(
         )
     }
 
-    if (showWipeFallbackDialog) {
-        AlertDialog(
-            onDismissRequest = { showWipeFallbackDialog = false },
-            containerColor = palette.surfaceElevated,
-            icon = {
-                Icon(
-                    imageVector = FmIcons.Warning,
-                    contentDescription = null,
-                    tint = dangerColor
-                )
-            },
-            title = {
-                Text(
-                    text = strings.accountWipeAuthTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = strings.accountWipeUnavailableBody,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showWipeFallbackDialog = false
-                        onWipeAccountAndData()
-                        feedbackBanner = strings.accountWipedFeedback
-                    },
-                    modifier = Modifier.testTag("account_wipe_fallback_confirm")
-                ) {
-                    Text(text = strings.vaultConfirmDeleteAction, color = dangerColor)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showWipeFallbackDialog = false }) {
-                    Text(text = strings.close, color = palette.textSecondary)
-                }
-            }
-        )
-    }
+
 }
 
 @Composable
 private fun HoldToWipeAccountButton(
     label: String,
     dangerColor: Color,
-    reducedMotion: Boolean,
-    onHoldCompleted: () -> Unit
+    reducedMotion: Boolean
 ) {
     val holdProgress = remember { Animatable(0f) }
     val palette = LocalFmPalette.current
@@ -857,29 +800,7 @@ private fun HoldToWipeAccountButton(
             .clip(RoundedCornerShape(FmRadius.Pill))
             .background(dangerColor.copy(alpha = 0.11f))
             .border(1.dp, dangerColor.copy(alpha = 0.55f), RoundedCornerShape(FmRadius.Pill))
-            .pointerInput(reducedMotion) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    val fillJob = scope.launch {
-                        holdProgress.snapTo(0f)
-                        if (reducedMotion) {
-                            holdProgress.snapTo(1f)
-                        } else {
-                            holdProgress.animateTo(
-                                targetValue = 1f,
-                                animationSpec = tween(durationMillis = 1600, easing = LinearEasing)
-                            )
-                        }
-                        onHoldCompleted()
-                        holdProgress.snapTo(0f)
-                    }
-                    waitForUpOrCancellation()
-                    if (fillJob.isActive) {
-                        fillJob.cancel()
-                        scope.launch { holdProgress.animateTo(0f, tween(200)) }
-                    }
-                }
-            }
+            .semantics { disabled() }
             .testTag("account_hold_wipe_button"),
         contentAlignment = Alignment.Center
     ) {

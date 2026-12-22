@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in the app or the backend does not do what it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste a real letter, a password, a session token or any other secret here. Describe the problem instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app
+        2. Seal a letter for tomorrow
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings shows it, or the release you installed.
+      placeholder: 1.1.0
+  - type: input
+    id: android
+    attributes:
+      label: Android version and device
+      placeholder: Android 15, OPPO ColorOS 15
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Android app
+        - Web vault
+        - A Cloudflare Worker
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Anything else
+      description: A screenshot of the screen, or the worker's response, with secrets removed.

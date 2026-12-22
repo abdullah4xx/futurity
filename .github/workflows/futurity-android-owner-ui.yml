@@ -1,0 +1,97 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main, futurity/android-owner-ui]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install the app SDK
+        run: |
+          sdk="$RUNNER_TEMP/futurity-android-sdk"
+          mkdir -p "$sdk/cmdline-tools"
+          archive="$RUNNER_TEMP/futurity-cmdline-tools.zip"
+          curl --fail --silent --show-error --location --retry 2 \
+            https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip \
+            -o "$archive"
+          printf '%s  %s\n' 004febf4fc1c08a429c3a8bb9811ce5b48c69652 "$archive" | sha1sum -c -
+          unzip -q "$archive" -d "$sdk/cmdline-tools"
+          mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/24.0"
+          manager="$sdk/cmdline-tools/24.0/bin/sdkmanager"
+          (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > "$RUNNER_TEMP/android-licenses.log")
+          "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+      - name: Cache Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Create disposable signing keys
+        run: |
+          keytool -genkeypair -keystore debug.keystore -alias androiddebugkey -keyalg RSA \
+            -storepass android -keypass android -dname 'CN=Android Debug' -validity 365 -noprompt
+          keytool -genkeypair -keystore disposable-release.jks -alias upload -keyalg RSA -keysize 2048 \
+            -storepass disposable -keypass disposable -dname 'CN=Disposable Draft' -validity 365 -noprompt
+      - name: Debug build and instrumentation APK
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
+      - name: Publish the installable APKs before any test can fail the job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: futurity-owner-ui-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-configuration-cache --max-workers=2
+      - name: Release draft build
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/disposable-release.jks
+          STORE_PASSWORD: disposable
+          KEY_PASSWORD: disposable
+        run: ./gradlew :app:assembleRelease --no-configuration-cache --max-workers=2
+      - name: Lint report
+        continue-on-error: true
+        run: ./gradlew :app:lintDebug --no-configuration-cache --max-workers=2
+      - name: Collect the reports
+        if: always()
+        run: |
+          mkdir -p build-reports
+          cp -r app/build/reports/tests/testDebugUnitTest build-reports/unit-tests 2>/dev/null || true
+          cp app/build/reports/lint-results-debug.html build-reports/ 2>/dev/null || true
+          cp app/build/reports/lint-results-debug.sarif build-reports/ 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: futurity-owner-ui-reports
+          path: build-reports
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: futurity-owner-ui-release
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: ignore
+          retention-days: 7

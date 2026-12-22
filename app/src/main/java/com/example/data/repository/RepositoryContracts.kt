@@ -12,8 +12,8 @@ import com.example.data.model.UserAccount
  */
 interface AuthRepository {
     fun getActiveAccount(): UserAccount?
-    fun signIn(username: String, password: String): Result<UserAccount>
-    fun signOut()
+    suspend fun signIn(username: String, password: String): Result<UserAccount>
+    suspend fun signOut()
     fun switchAccount(accountId: String): Result<UserAccount>
 }
 
@@ -30,17 +30,19 @@ interface FamilyRepository {
 }
 
 interface MessageRepository {
-    fun getMessagesForOwner(ownerId: String): List<CapsuleMessage>
-    fun saveMessage(message: CapsuleMessage): CapsuleMessage
-    fun deleteMessage(ownerId: String, messageId: String): Boolean
-    fun clearMessagesForOwner(ownerId: String)
-    fun computeStatistics(ownerId: String, range: StatsRange, nowMillis: Long): CapsuleStatistics
+    suspend fun getMessagesForOwner(ownerId: String): List<CapsuleMessage>
+    suspend fun saveMessage(message: CapsuleMessage): CapsuleMessage
+    suspend fun deleteMessage(ownerId: String, messageId: String): Boolean
+    suspend fun clearMessagesForOwner(ownerId: String)
+    suspend fun computeStatistics(ownerId: String, range: StatsRange, nowMillis: Long): CapsuleStatistics
 }
 
 interface PreferencesRepository {
     fun loadPreferences(): AppPreferences
-    fun savePreferences(preferences: AppPreferences)
+    suspend fun savePreferences(preferences: AppPreferences)
 }
+
+interface FutureMeDataStore : AuthRepository, FamilyRepository, MessageRepository, PreferencesRepository
 
 /** Simple storage abstraction so local persistence works cleanly on Android and in JVM tests. */
 interface LocalKeyValueStore {

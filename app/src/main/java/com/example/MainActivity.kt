@@ -42,9 +42,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.localization.LocalAppStrings
 import com.example.core.util.DeleteAuthHelper
 import com.example.data.model.DeliveryStatus
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.VaultScreen
+import com.example.ui.state.AppRoute
 import com.example.ui.state.FutureMeViewModel
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FutureMeTheme
@@ -158,116 +161,146 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                     }
             ) {
                 AnimatedContent(
-                    targetState = currentScreen,
+                    targetState = state.currentRoute,
                     transitionSpec = {
                         if (reducedMotion) {
                             fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                         } else {
-                            val dir = when {
-                                targetState == MainScreen.SETTINGS -> 1
-                                targetState == MainScreen.VAULT -> -1
-                                initialState == MainScreen.VAULT -> 1
-                                else -> -1
-                            }
-                            val sign = if (isRtl) -dir else dir
-                            (slideInHorizontally(
-                                animationSpec = tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant),
-                                initialOffsetX = { fullWidth -> (fullWidth * 0.16f * sign).toInt() }
-                            ) + fadeIn(tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant))) togetherWith
-                                (slideOutHorizontally(
-                                    animationSpec = tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant),
-                                    targetOffsetX = { fullWidth -> (-fullWidth * 0.10f * sign).toInt() }
-                                ) + fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
+                            (fadeIn(tween(FmMotion.NormalMs, easing = FmMotion.EaseOutElegant))) togetherWith
+                                (fadeOut(tween(FmMotion.FastMs, easing = FmMotion.EaseOutElegant)))
                         }
                     },
-                    label = "home_screen_transition"
-                ) { screen ->
-                    when (screen) {
-                        MainScreen.SETTINGS -> SettingsScreen(
-                            onBack = { currentScreen = MainScreen.HOME },
-                            preferences = state.preferences,
-                            activeAccount = state.activeAccount,
-                            messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
-                            onThemeStyleChange = viewModel::setThemeStyle,
-                            onLanguageChange = viewModel::updateLanguage,
-                            onGoldenRainToggle = viewModel::setGoldenRainEnabled,
-                            onRainIntensityChange = viewModel::setRainIntensity,
-                            onReducedMotionToggle = viewModel::setReducedMotion,
-                            onUseSystemFontToggle = viewModel::setUseSystemFont,
-                            onNotificationsToggle = viewModel::setNotificationsEnabled,
-                            onUpcomingRemindersToggle = viewModel::setUpcomingRemindersEnabled,
-                            onSaveDeliveryChannels = viewModel::saveDeliveryChannels,
-                            onBackupAccountEmailChange = viewModel::setBackupAccountEmail,
-                            onBackupFrequencyChange = viewModel::setBackupFrequency,
-                            onBackupCompleted = viewModel::recordBackupTimestamp,
-                            onSaveProfile = viewModel::saveProfile,
-                            onProfileAvatarPathChange = viewModel::setProfileAvatarPath,
-                            onSaveCredentials = viewModel::saveAccountCredentials,
-                            onLinkAccount = viewModel::linkAccount,
-                            onUnlinkAccount = viewModel::unlinkAccount,
-                            onVaultLockToggle = viewModel::setVaultLockEnabled,
-                            onWipeAccountAndData = viewModel::wipeAccountAndData,
-                            onSaveConnectionSettings = viewModel::saveConnectionSettings,
-                            currentVersionName = viewModel.appVersionName,
-                            currentVersionCode = viewModel.appVersionCode,
-                            updateStatus = updateStatus,
-                            onCheckForUpdates = viewModel::checkForUpdates,
-                            onDownloadUpdate = viewModel::downloadAvailableUpdate,
-                            onCancelUpdateDownload = viewModel::cancelUpdateDownload,
-                            onOpenDownloadedUpdate = { viewModel.openDownloadedUpdate(context) },
-                            onUpdateNotificationsToggle = viewModel::setUpdateNotificationsEnabled
-                        )
+                    label = "app_route_transition"
+                ) { route ->
+                    when (route) {
+                        is AppRoute.Splash -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(palette.backgroundPrimary)
+                            )
+                        }
 
-                        MainScreen.VAULT -> VaultScreen(
-                            messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
-                            onBack = { currentScreen = MainScreen.HOME },
-                            onDeleteMessage = { id -> viewModel.deleteMessage(id, "") }
-                        )
+                        is AppRoute.Onboarding -> {
+                            OnboardingScreen(
+                                onFinishOnboarding = { viewModel.completeOnboarding() }
+                            )
+                        }
 
-                        MainScreen.HOME -> HomeScreen(
-                            onSettingsClick = { currentScreen = MainScreen.SETTINGS },
-                            onVaultClick = {
-                                if (state.preferences.vaultLockEnabled) {
-                                    DeleteAuthHelper.authenticateForDelete(
-                                        context = context,
-                                        title = strings.accountVaultUnlockTitle,
-                                        subtitle = strings.accountVaultUnlockSub,
-                                        onSuccess = { currentScreen = MainScreen.VAULT },
-                                        onCancelled = {},
-                                        onRequestLegacyCredentialIntent = { intent ->
-                                            legacyVaultUnlockLauncher.launch(intent)
-                                        },
-                                        onUnavailable = { currentScreen = MainScreen.VAULT }
-                                    )
-                                } else {
-                                    currentScreen = MainScreen.VAULT
+                        is AppRoute.Login -> {
+                            AuthScreen(
+                                onLoginSuccess = { email ->
+                                    viewModel.signIn(email, "futureme")
+                                },
+                                onBack = {
+                                    // if needed
                                 }
-                            },
-                            sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
-                            onSendMessage = { text, deliveryAt ->
-                                viewModel.saveTextMessage(
-                                    existingId = null,
-                                    title = "",
-                                    content = text,
-                                    deliveryAtMillis = deliveryAt,
-                                    recipientId = null,
-                                    recipientName = null,
-                                    asDraft = false
-                                )
-                            },
-                            onVoiceRecorded = { file, durationMs, deliveryAt ->
-                                viewModel.saveVoiceMessage(
-                                    title = "",
-                                    durationSeconds = (durationMs / 1000).toInt(),
-                                    localFilePath = file.absolutePath,
-                                    isSimulated = false,
-                                    waveformPeaks = emptyList(),
-                                    deliveryAtMillis = deliveryAt
-                                )
-                            },
-                            goldenRainEnabled = state.preferences.goldenRainEnabled,
-                            rainIntensity = state.preferences.rainIntensity
-                        )
+                            )
+                        }
+
+                        is AppRoute.Home -> {
+                            HomeScreen(
+                                onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
+                                onVaultClick = {
+                                    if (state.preferences.vaultLockEnabled) {
+                                        DeleteAuthHelper.authenticateForDelete(
+                                            context = context,
+                                            title = strings.accountVaultUnlockTitle,
+                                            subtitle = strings.accountVaultUnlockSub,
+                                            onSuccess = { viewModel.navigateTo(AppRoute.Vault) },
+                                            onCancelled = {},
+                                            onRequestLegacyCredentialIntent = { intent ->
+                                                legacyVaultUnlockLauncher.launch(intent)
+                                            },
+                                            onUnavailable = { viewModel.navigateTo(AppRoute.Vault) }
+                                        )
+                                    } else {
+                                        viewModel.navigateTo(AppRoute.Vault)
+                                    }
+                                },
+                                sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
+                                onSendMessage = { text, deliveryAt ->
+                                    viewModel.saveTextMessage(
+                                        existingId = null,
+                                        title = "",
+                                        content = text,
+                                        deliveryAtMillis = deliveryAt,
+                                        recipientId = null,
+                                        recipientName = null,
+                                        asDraft = false
+                                    )
+                                },
+                                onVoiceRecorded = { file, durationMs, deliveryAt ->
+                                    viewModel.saveVoiceMessage(
+                                        title = "",
+                                        durationSeconds = (durationMs / 1000).toInt(),
+                                        localFilePath = file.absolutePath,
+                                        isSimulated = false,
+                                        waveformPeaks = emptyList(),
+                                        deliveryAtMillis = deliveryAt
+                                    )
+                                },
+                                goldenRainEnabled = state.preferences.goldenRainEnabled,
+                                rainIntensity = state.preferences.rainIntensity
+                            )
+                        }
+
+                        is AppRoute.Settings -> {
+                            SettingsScreen(
+                                onBack = { viewModel.navigateBack() },
+                                preferences = state.preferences,
+                                activeAccount = state.activeAccount,
+                                messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
+                                onThemeStyleChange = viewModel::setThemeStyle,
+                                onLanguageChange = viewModel::updateLanguage,
+                                onGoldenRainToggle = viewModel::setGoldenRainEnabled,
+                                onRainIntensityChange = viewModel::setRainIntensity,
+                                onReducedMotionToggle = viewModel::setReducedMotion,
+                                onUseSystemFontToggle = viewModel::setUseSystemFont,
+                                onNotificationsToggle = viewModel::setNotificationsEnabled,
+                                onUpcomingRemindersToggle = viewModel::setUpcomingRemindersEnabled,
+                                onSaveDeliveryChannels = viewModel::saveDeliveryChannels,
+                                onBackupAccountEmailChange = viewModel::setBackupAccountEmail,
+                                onBackupFrequencyChange = viewModel::setBackupFrequency,
+                                onBackupCompleted = viewModel::recordBackupTimestamp,
+                                onSaveProfile = viewModel::saveProfile,
+                                onProfileAvatarPathChange = viewModel::setProfileAvatarPath,
+                                onSaveCredentials = viewModel::saveAccountCredentials,
+                                onLinkAccount = viewModel::linkAccount,
+                                onUnlinkAccount = viewModel::unlinkAccount,
+                                onVaultLockToggle = viewModel::setVaultLockEnabled,
+                                onWipeAccountAndData = viewModel::wipeAccountAndData,
+                                onSaveConnectionSettings = viewModel::saveConnectionSettings,
+                                currentVersionName = viewModel.appVersionName,
+                                currentVersionCode = viewModel.appVersionCode,
+                                updateStatus = updateStatus,
+                                onCheckForUpdates = viewModel::checkForUpdates,
+                                onDownloadUpdate = viewModel::downloadAvailableUpdate,
+                                onCancelUpdateDownload = viewModel::cancelUpdateDownload,
+                                onOpenDownloadedUpdate = { viewModel.openDownloadedUpdate(context) },
+                                onUpdateNotificationsToggle = viewModel::setUpdateNotificationsEnabled
+                            )
+                        }
+
+                        is AppRoute.Vault -> {
+                            VaultScreen(
+                                messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
+                                onBack = { viewModel.navigateBack() },
+                                onDeleteMessage = { id -> viewModel.deleteMessage(id, "") }
+                            )
+                        }
+
+                        else -> {
+                            HomeScreen(
+                                onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
+                                onVaultClick = { viewModel.navigateTo(AppRoute.Vault) },
+                                sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
+                                onSendMessage = { _, _ -> },
+                                onVoiceRecorded = { _, _, _ -> },
+                                goldenRainEnabled = state.preferences.goldenRainEnabled,
+                                rainIntensity = state.preferences.rainIntensity
+                            )
+                        }
                     }
                 }
             }

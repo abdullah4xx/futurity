@@ -38,6 +38,7 @@ sealed class AppRoute {
     data object Timeline : AppRoute()
     data object Statistics : AppRoute()
     data object Settings : AppRoute()
+    data object Vault : AppRoute()
     data class Composer(val editMessageId: String? = null) : AppRoute()
     data object VoiceRecorder : AppRoute()
     data class MessageDetails(val messageId: String) : AppRoute()

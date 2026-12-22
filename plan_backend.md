@@ -1,5 +1,9 @@
 # FutureMe — Backend Build Spec
 
+> The product is Futurity. The old name still appears throughout this document
+> only because the spec was written before the rename; the two repository names
+> are updated, everything else is left as written.
+
 One build. Accounts, sessions, message and voice storage, encryption, delivery, and the Telegram channel. This document is the whole job.
 
 - Owner: Abdullah (GitHub `abdullah4xx`)
@@ -66,7 +70,7 @@ What the finished system must do, end to end: create an account with an invite c
 
 ### 2.1 The Android repository
 
-- `https://github.com/abdullah4xx/futureme`, branch `main`, start from commit `2f378f87c2f80b4981b09ce87c234e4eab527ce0`.
+- `https://github.com/abdullah4xx/futurity`, branch `main`, start from commit `2f378f87c2f80b4981b09ce87c234e4eab527ce0`.
 - Today it is the Android app only. Package `com.aistudio.futureme.kvqmxr`, `namespace com.example`, `minSdk 24`, `compileSdk 37`, Kotlin with Jetpack Compose. Room, DataStore, OkHttp, Retrofit and Moshi are commented out of the Gradle build, so every account and message currently lives in memory in `LocalMockDataStore` and dies with the process. There is no README and no LICENSE.
 - You add `worker/` and `worker-private/` at the root, and the app's data layer described in section 9.
 
@@ -157,7 +161,7 @@ worker-private/
 
 ### 2.4 The private content repository
 
-- `https://github.com/abdullah4xx/futureme-private`, **private**, branch `main`, created once by the owner with a one-line README commit.
+- `https://github.com/abdullah4xx/futurity-private`, **private**, branch `main`, created once by the owner with a one-line README commit.
 - Layout and example paths are in section 3.3.
 - The Workers reach it with a fine-grained personal access token, scoped to this one repository, `Contents: Read and write`. It lives in a Worker secret and nowhere else.
 
@@ -341,7 +345,7 @@ Why each piece exists:
 - `write_quota` counts writes per account per hour so a looping or malicious client cannot burn the GitHub token's quota. One row per account per hour window; the limit is 60 writes.
 - `storage_state` holds one row, `github`, with the time until which GitHub has told us to stop (rate limit) and the last error. Every GitHub call checks it first; this is what stops a retry storm from burning the token's quota.
 
-### 3.3 The content repository — `abdullah4xx/futureme-private`
+### 3.3 The content repository — `abdullah4xx/futurity-private`
 
 One folder per account, one file per message, one file per voice note. Nothing else, and no index files: the index lives in D1, and a second index inside Git would be a second source of truth that drifts.
 
@@ -1200,7 +1204,7 @@ What the server can see about a letter: its owner, its type (text or voice), whe
 
 ### 7.1 The repository, the token, and the one module that touches it
 
-- Repository: `abdullah4xx/futureme-private`, private, branch `main`, with one initial commit so the branch exists.
+- Repository: `abdullah4xx/futurity-private`, private, branch `main`, with one initial commit so the branch exists.
 - Token: a fine-grained personal access token, scoped to that one repository, `Contents: Read and write`, nothing else. Stored as the Worker secret `GITHUB_TOKEN`. It never appears in the repo, in a log, or in a response.
 - Every call carries:
 
@@ -1228,7 +1232,7 @@ Given `userId`, `createdAt`, `id`, and the message file bytes `content`:
 **Step 1 — the head.**
 
 ```
-GET /repos/abdullah4xx/futureme-private/git/ref/heads/main
+GET /repos/abdullah4xx/futurity-private/git/ref/heads/main
 → 200 { "object": { "sha": "3f2a9c1…", "type": "commit" } }
 ```
 
@@ -1241,7 +1245,7 @@ blobSha = sha1("blob " + content.length + "\0" + content)      // lowercase hex
 `crypto.subtle.digest("SHA-1", …)` is available in Workers. Then:
 
 ```
-GET /repos/abdullah4xx/futureme-private/contents/users/u_9f2c1a77b3e04d58/messages/2026/12/msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W.json?ref=main
+GET /repos/abdullah4xx/futurity-private/contents/users/u_9f2c1a77b3e04d58/messages/2026/12/msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W.json?ref=main
 → 200 { "sha": "<blob sha of the current file>" }   or   404
 ```
 
@@ -1250,7 +1254,7 @@ If the existing sha equals `blobSha`, the file is already exactly what we would 
 **Step 3 — the blob.**
 
 ```
-POST /repos/abdullah4xx/futureme-private/git/blobs
+POST /repos/abdullah4xx/futurity-private/git/blobs
 { "content": "<base64 of content>", "encoding": "base64" }
 → 201 { "sha": "9c1f…" }
 ```
@@ -1258,7 +1262,7 @@ POST /repos/abdullah4xx/futureme-private/git/blobs
 **Step 4 — the tree.**
 
 ```
-POST /repos/abdullah4xx/futureme-private/git/trees
+POST /repos/abdullah4xx/futurity-private/git/trees
 {
   "base_tree": "3f2a9c1…",
   "tree": [
@@ -1272,7 +1276,7 @@ POST /repos/abdullah4xx/futureme-private/git/trees
 **Step 5 — the commit.**
 
 ```
-POST /repos/abdullah4xx/futureme-private/git/commits
+POST /repos/abdullah4xx/futurity-private/git/commits
 { "message": "msg 01JQ8Z3K4M5N6P7Q8R9S0T2V3W text", "tree": "77bd…", "parents": ["3f2a9c1…"] }
 → 201 { "sha": "5e04…" }
 ```
@@ -1280,7 +1284,7 @@ POST /repos/abdullah4xx/futureme-private/git/commits
 **Step 6 — move the branch.**
 
 ```
-PATCH /repos/abdullah4xx/futureme-private/git/refs/heads/main
+PATCH /repos/abdullah4xx/futurity-private/git/refs/heads/main
 { "sha": "5e04…", "force": false }
 → 200
 ```
@@ -1657,7 +1661,7 @@ Everything here is run by the owner. Write these commands into `worker/README.md
 
 ### 11.1 Prerequisites the owner creates once
 
-1. **The private repository**: `abdullah4xx/futureme-private`, private, with one initial commit on `main` so the branch exists.
+1. **The private repository**: `abdullah4xx/futurity-private`, private, with one initial commit on `main` so the branch exists.
 2. **A fine-grained personal access token** for that repository only, `Contents: Read and write`, nothing else. It is the `GITHUB_TOKEN` secret of the private worker.
 3. **A Telegram bot** from `@BotFather` (`/newbot`). Its token is `TELEGRAM_BOT_TOKEN`. The bot's username goes into `[vars]` as `TELEGRAM_BOT_USERNAME` so the deep link is right.
 4. **A webhook secret** for Telegram: any 32-byte random hex string, used as `TELEGRAM_WEBHOOK_SECRET` and passed to Telegram when the webhook is registered.

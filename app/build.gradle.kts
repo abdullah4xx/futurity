@@ -129,6 +129,7 @@ dependencies {
   implementation("org.bouncycastle:bcprov-jdk18on:1.83")
   implementation("androidx.security:security-crypto:1.1.0")
   implementation("androidx.work:work-runtime-ktx:2.10.1")
+  implementation("androidx.core:core-splashscreen:1.0.1")
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

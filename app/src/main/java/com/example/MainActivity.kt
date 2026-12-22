@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +44,7 @@ import com.example.core.localization.LocalAppStrings
 import com.example.core.util.DeleteAuthHelper
 import com.example.data.model.DeliveryStatus
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.FuturitySplash
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
@@ -56,6 +58,7 @@ import kotlinx.coroutines.delay
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -71,6 +74,9 @@ class MainActivity : FragmentActivity() {
 fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
+    var splashFinished by rememberSaveable { mutableStateOf(false) }
+    // Reduced motion asks for no animation, so there is no opening moment to hold.
+    val visibleRoute = if (splashFinished || reducedMotion) state.currentRoute else AppRoute.Splash
 
     val targetLanguage = state.preferences.language
     val reducedMotion = state.preferences.reducedMotion
@@ -154,7 +160,7 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                     }
             ) {
                 AnimatedContent(
-                    targetState = state.currentRoute,
+                    targetState = visibleRoute,
                     transitionSpec = {
                         val from = initialState
                         val to = targetState
@@ -187,10 +193,9 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                 ) { route ->
                     when (route) {
                         is AppRoute.Splash -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(palette.backgroundPrimary)
+                            FuturitySplash(
+                                reducedMotion = reducedMotion,
+                                onFinished = { splashFinished = true }
                             )
                         }
 

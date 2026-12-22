@@ -570,15 +570,8 @@ fun AccountSectionPanel(
             )
         }
 
-        Spacer(Modifier.height(FmSpacing.Md))
-
-        // 6. Clean Hold-to-Delete Account pill
-        HoldToWipeAccountButton(
-            label = strings.accountHoldToDeleteSimple,
-            dangerColor = dangerColor,
-            reducedMotion = reducedMotion
-        )
-
+        // The hold-to-delete account pill is gone until the service can actually delete an account.
+        // It animated a hold and erased nothing, which is the one lie a person would never expect here.
         Spacer(Modifier.height(FmSpacing.Lg))
     }
 

@@ -57,6 +57,7 @@ const state = {
   loaded: new Map(),
   filter: "all",
   busy: false,
+  painted: new Set(),
 };
 
 const ERRORS = {
@@ -456,13 +457,18 @@ function openSettings() {
   show("view-settings");
 }
 
-async function loadLetters() {
+// quiet: the vault is already on screen and only its contents changed, so
+// it does not go back to "Opening the vault…" and the letters it already
+// shows do not fly in again.
+async function loadLetters({ quiet = false } = {}) {
   const list = $("letters");
-  list.innerHTML = "";
-  const loading = document.createElement("p");
-  loading.className = "vault__loading";
-  loading.textContent = "Opening the vault…";
-  list.append(loading);
+  if (!quiet) {
+    list.innerHTML = "";
+    const loading = document.createElement("p");
+    loading.className = "vault__loading";
+    loading.textContent = "Opening the vault…";
+    list.append(loading);
+  }
   try {
     const res = await api.sync(state.token);
     state.letters = (res.messages || []).filter((m) => !m.deleted && m.status !== "deleted");
@@ -516,17 +522,18 @@ function render() {
 
   $("vault-empty").hidden = shown.length > 0;
   list.hidden = shown.length === 0;
+  const seen = new Set();
   shown.forEach((letter, index) => {
     const card = isUpcoming(letter) ? sealedCard(letter) : openedCard(letter);
-    card.style.animationDelay = `${Math.min(index, 6) * 70}ms`;
+    // a card that was already on screen is not arriving: only the new one
+    // is allowed to enter, so a refresh does not re-run the whole list
+    if (state.painted.has(letter.id)) card.style.animation = "none";
+    else card.style.animationDelay = `${Math.min(index, 6) * 70}ms`;
     card.addEventListener("pointerdown", () => press(card));
     list.append(card);
+    seen.add(letter.id);
   });
-  $("panel-stat").textContent = upcoming.length
-    ? `${upcoming.length} sealed · ${delivered.length} opened`
-    : delivered.length
-      ? `${delivered.length} opened`
-      : "";
+  state.painted = seen;
 }
 
 function renderFilters(upcomingCount, deliveredCount) {
@@ -738,9 +745,30 @@ function showPane(which) {
 
 // One action per control: the close button closes the panel, it does not
 // step back to a screen the person did not ask for.
+let paneSwap = 0;
 function closePanel() {
   setPanel(false);
-  showPane("compose");
+  releaseCard();
+  if ($("panel-reader").hidden) {
+    showPane("compose");
+    return;
+  }
+  // a letter being read leaves with the sheet. Swapping the pane the moment
+  // the close is pressed yanks the letter out from under the slide, so the
+  // swap waits until the sheet is off screen and cannot be seen.
+  clearTimeout(paneSwap);
+  paneSwap = setTimeout(() => {
+    if (!$("panel").classList.contains("is-open")) showPane("compose");
+  }, reducedMotion ? 0 : 380);
+}
+
+// the card that opened the letter stepped back; closing the letter is the
+// moment it comes forward again
+function releaseCard() {
+  const card = state.openCard;
+  state.openCard = null;
+  if (!card || !card.isConnected) return;
+  motion(card, [{ opacity: 0.3, transform: "scale(0.985)" }, { opacity: 1, transform: "none" }], T_FAST);
 }
 
 async function onSeal(event) {
@@ -786,12 +814,12 @@ async function onSeal(event) {
     resetDelivery();
     $("compose-count").textContent = "0 characters";
     $("compose-note").textContent = "";
-    rainBurst();
+    rainBurst(46, $("fab"));
     turnMark();
     toast("Sealed inside your vault.");
     setPanel(false);
     showPane("compose");
-    await loadLetters();
+    await loadLetters({ quiet: true });
   } catch (e) {
     if (e.code === "unauthorized") {
       forget();
@@ -823,6 +851,7 @@ async function openLetter(letter, fromCard) {
       motion(panel, [{ transform: `translateY(${top}px)`, opacity: 0.6 }, { transform: "none", opacity: 1 }], T_MOVE);
     }
     motion(fromCard, [{ opacity: 1, transform: "none" }, { opacity: 0.3, transform: "scale(0.985)" }], T_FAST);
+    state.openCard = fromCard;
   }
   $("reader-title").textContent = "";
   $("reader-body").textContent = "Opening…";
@@ -847,7 +876,7 @@ async function openLetter(letter, fromCard) {
     article.classList.remove("is-revealed");
     void article.offsetWidth;
     article.classList.add("is-revealed");
-    rainBurst(46);
+    rainBurst(46, article);
   } catch (e) {
     $("reader-body").textContent = say(e);
   }
@@ -864,7 +893,7 @@ function askDelete(letter) {
       try {
         await api.deleteMessage(state.token, letter.id);
         toast("Capsule deleted.");
-        await loadLetters();
+        await loadLetters({ quiet: true });
       } catch (e) {
         toast(say(e));
       }
@@ -940,7 +969,10 @@ function paintGrain() {
 
 const RAIN_SHADES = ["#9c7b32", "#c9a44c", "#e5c46d", "#fff0bd"];
 
-function rainBurst(count = 72) {
+// GoldenRain.kt: a "controlled localized cascade around a saved capsule
+// confirmation", not a full-screen shower. The particles start in a band
+// around the thing that caused them.
+function rainBurst(count = 46, origin = null) {
   if (reducedMotion) return;
   const canvas = $("rain");
   const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -950,9 +982,13 @@ function rainBurst(count = 72) {
   ctx.scale(ratio, ratio);
   const width = window.innerWidth;
   const height = window.innerHeight;
+  const box = origin && origin.isConnected ? origin.getBoundingClientRect() : null;
+  const bandLeft = box ? Math.max(0, box.left - 24) : 0;
+  const bandRight = box ? Math.min(width, box.right + 24) : width;
+  const bandTop = box ? Math.max(0, box.top - 30) : 0;
   const particles = Array.from({ length: count }, () => ({
-    x: Math.random() * width,
-    y: -20 - Math.random() * height * 0.35,
+    x: bandLeft + Math.random() * Math.max(40, bandRight - bandLeft),
+    y: bandTop - 10 - Math.random() * 140,
     size: 0.8 + Math.random() * 1.8,
     speed: 90 + Math.random() * 190,
     drift: (Math.random() - 0.5) * 40,

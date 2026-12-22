@@ -240,6 +240,21 @@ fun FutureMeApp(viewModel: FutureMeViewModel = viewModel()) {
                                     }
                                 },
                                 sealedCount = state.messages.count { !it.pendingSeal && isLetterLocked(it, System.currentTimeMillis()) },
+                                nextLetterTitle = state.messages
+                                    .filter {
+                                        !it.pendingSeal && !it.notSealed && !it.unsynced && !it.unreadable &&
+                                            isLetterLocked(it, System.currentTimeMillis())
+                                    }
+                                    .minByOrNull { it.deliveryAtMillis }
+                                    ?.let { it.title.ifBlank { it.content.take(60).trim() } }
+                                    ?.takeIf { it.isNotBlank() },
+                                nextLetterAtMillis = state.messages
+                                    .filter {
+                                        !it.pendingSeal && !it.notSealed && !it.unsynced && !it.unreadable &&
+                                            isLetterLocked(it, System.currentTimeMillis())
+                                    }
+                                    .minByOrNull { it.deliveryAtMillis }
+                                    ?.deliveryAtMillis,
                                 onSendMessage = { text, deliveryAt, done ->
                                     viewModel.saveTextMessage(
                                         existingId = null,

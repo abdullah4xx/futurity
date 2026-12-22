@@ -128,6 +128,8 @@ fun HomeScreen(
     onSettingsClick: () -> Unit = {},
     onVaultClick: () -> Unit = {},
     sealedCount: Int = 0,
+    nextLetterTitle: String? = null,
+    nextLetterAtMillis: Long? = null,
     onSendMessage: (String, Long, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
     onVoiceRecorded: (File, Long, Long, (Boolean) -> Unit) -> Unit = { _, _, _, done -> done(false) },
     goldenRainEnabled: Boolean = true,
@@ -469,6 +471,47 @@ fun HomeScreen(
                         color = palette.textSecondary.copy(alpha = 0.62f),
                         textAlign = TextAlign.Start,
                         maxLines = 1
+                    )
+                }
+            }
+
+            // The middle of the screen holds the next letter, so the space answers "when does
+            // something happen" instead of standing empty.
+            if (nextLetterTitle != null && nextLetterAtMillis != null) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 32.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(palette.surfaceElevated.copy(alpha = 0.55f))
+                        .border(
+                            width = 1.dp,
+                            color = palette.accentPrimary.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(24.dp)
+                        )
+                        .padding(horizontal = 22.dp, vertical = 20.dp)
+                        .testTag("home_next_letter_card"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = nextLetterTitle,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = palette.textPrimary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = DateUtils.formatCompactSpan(nextLetterAtMillis),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            letterSpacing = 0.3.sp
+                        ),
+                        color = palette.accentLight,
+                        textAlign = TextAlign.Center
                     )
                 }
             }

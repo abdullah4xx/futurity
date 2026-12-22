@@ -132,6 +132,10 @@ function busy(button, on, label) {
   button.disabled = on;
   button.classList.toggle("btn--loading", on);
   button.innerHTML = on && label ? `<span>${label}</span>` : button.dataset.label;
+  // the word changes, it does not snap: the same 160ms the rest of the page
+  // uses for a state flip
+  const face = button.firstElementChild;
+  if (face) motion(face, [{ opacity: 0.35 }, { opacity: 1 }], T_FAST);
 }
 
 /* ── boot ──────────────────────────────────────────────────────────── */

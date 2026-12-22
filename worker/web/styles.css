@@ -62,7 +62,8 @@
   --fast: var(--t-fast);
   --normal: var(--t-move);
   --slow: var(--t-screen);
-  --reveal: 420ms;
+  /* the reveal is a screen arriving, not a fifth duration */
+  --reveal: var(--t-screen);
   --display: "Caveat", "Aref Ruqaa", ui-serif, Georgia, serif;
   --ui: "Inter", "Aref Ruqaa", system-ui, -apple-system, "Segoe UI", sans-serif;
   --gutter: 22px;
@@ -642,7 +643,7 @@ h1, h2, h3, p { margin: 0; }
 .letter__meta { color: var(--text-3); font-size: 12px; letter-spacing: 0.2px; text-wrap: pretty; border-top: 1px solid var(--divider); padding-top: var(--s3); }
 .letter__rule { display: block; height: 1px; width: 64px; background: linear-gradient(90deg, rgba(214, 175, 98, 0.9), transparent); transform: scaleX(0); transform-origin: left; }
 .letter.is-revealed { animation: reveal var(--reveal) var(--ease) both; }
-.letter.is-revealed .letter__rule { animation: draw 720ms var(--ease) 120ms both; }
+.letter.is-revealed .letter__rule { animation: draw calc(var(--t-screen) * 2) var(--ease) 120ms both; }
 @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes reveal { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 

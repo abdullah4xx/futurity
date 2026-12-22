@@ -390,6 +390,30 @@ h1, h2, h3, p { margin: 0; }
 .unlock .form { align-items: stretch; margin-top: var(--s4); }
 .unlock .form__sub { text-align: center; }
 
+/* ── settings ─────────────────────────────────────────────────────── */
+.settings {
+  min-height: 100dvh;
+  display: flex; flex-direction: column;
+  gap: var(--s5);
+  padding: var(--s3) var(--gutter) calc(var(--s8) + env(safe-area-inset-bottom));
+  max-width: 520px; margin: 0 auto;
+}
+.settings__bar { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.settings__title { font-family: var(--display); font-size: 34px; line-height: 1.05; font-weight: 400; }
+.settings__group {
+  background: rgba(8, 8, 8, 0.72);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-sheet);
+  padding: var(--s4) var(--s5);
+  display: grid; gap: 10px;
+}
+.settings__row { display: flex; align-items: center; gap: var(--s3); }
+.settings__label {
+  font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px;
+  text-transform: uppercase; color: rgba(165, 163, 157, 0.72);
+}
+.settings__body { color: var(--text-2); font-size: 13.5px; line-height: 1.6; text-wrap: pretty; }
+
 /* ── app shell ────────────────────────────────────────────────────── */
 .app { display: block; min-height: 100dvh; }
 
@@ -675,6 +699,8 @@ h1, h2, h3, p { margin: 0; }
 /* ── desktop: a genuinely different layout ────────────────────────── */
 @media (max-width: 999px) {
   .rail__brand .wordmark { display: none; }
+  /* phones have one way to sort a list: the list itself. */
+  .filters { display: none; }
 }
 
 @media (min-width: 1000px) {
@@ -691,6 +717,9 @@ h1, h2, h3, p { margin: 0; }
   .signup__intro { grid-area: intro; }
   .signup__card { grid-area: card; padding: var(--s6); }
   .signup__title { font-size: 52px; }
+
+  .settings { max-width: 560px; padding: var(--s5) 0 var(--s8); }
+  .settings__title { font-size: 52px; }
 
   .auth { grid-template-columns: 1.05fr 0.95fr; gap: var(--s8); align-items: center; padding: var(--s8) var(--s7); }
   .auth__tagline { font-size: 46px; }

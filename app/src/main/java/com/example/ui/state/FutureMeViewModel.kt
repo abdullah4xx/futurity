@@ -93,8 +93,21 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             recoverably { dataStore.start() }
-            if (_uiState.value.activeAccount == null) {
-                // His onboarding screen is the first run's entry point; after it, sign-in.
+            // The stored session is read after the repository starts, so a signed-in person comes back
+            // straight into the app. Sign-in is asked once, never again.
+            val restored = dataStore.getActiveAccount()
+            if (restored != null) {
+                loadAccountData(restored)
+                _uiState.update {
+                    it.copy(
+                        activeAccount = restored,
+                        preferences = dataStore.loadPreferences(),
+                        currentRoute = AppRoute.Home,
+                        backStack = emptyList()
+                    )
+                }
+            } else {
+                // First run opens on his onboarding; after it, sign-in.
                 val prefs = _uiState.value.preferences
                 _uiState.update {
                     it.copy(currentRoute = if (prefs.hasCompletedOnboarding) AppRoute.Login else AppRoute.Onboarding)

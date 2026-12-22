@@ -103,6 +103,7 @@ function bindAuth() {
   $("tab-login").addEventListener("click", () => switchTab("login"));
   $("tab-signup").addEventListener("click", () => switchTab("signup"));
   $("form-login").addEventListener("submit", onLogin);
+  bindLiveValidation();
   $("form-signup").addEventListener("submit", onSignup);
   $("form-unlock").addEventListener("submit", onUnlock);
   $("unlock-switch").addEventListener("click", async () => {
@@ -122,6 +123,36 @@ function bindAuth() {
     setNote($("login-note"), "");
     setNote($("signup-note"), "");
     (signup ? $("signup-name") : $("login-username")).focus();
+  }
+}
+
+// Google's mobile form guidance: tell the person what is wrong while they type,
+// not after a round trip. Only fields with content are judged.
+const LIVE_RULES = {
+  "signup-username": (value) =>
+    /^[a-z0-9][a-z0-9._-]{2,31}$/.test(value.trim().toLowerCase())
+      ? ""
+      : "3-32 characters: letters, numbers, dot, dash or underscore.",
+  "signup-password": (value) => (value.length >= 8 ? "" : "At least 8 characters."),
+  "signup-invite": (value) =>
+    /^FM-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(value.trim().toUpperCase()) ? "" : "Looks like FM-XXXX-XXXX.",
+};
+
+function bindLiveValidation() {
+  for (const [id, rule] of Object.entries(LIVE_RULES)) {
+    const input = $(id);
+    const hint = document.createElement("span");
+    hint.className = "field__hint";
+    hint.setAttribute("aria-live", "polite");
+    input.closest(".field").append(hint);
+    const check = () => {
+      const value = input.value;
+      const problem = value.trim() ? rule(value) : "";
+      hint.textContent = problem;
+      input.closest(".field").classList.toggle("is-error", Boolean(problem));
+    };
+    input.addEventListener("input", check);
+    input.addEventListener("blur", check);
   }
 }
 
@@ -360,7 +391,17 @@ function render() {
 
   $("vault-empty").hidden = shown.length > 0;
   list.hidden = shown.length === 0;
-  for (const letter of shown) list.append(isUpcoming(letter) ? sealedCard(letter) : openedCard(letter));
+  shown.forEach((letter, index) => {
+    const card = isUpcoming(letter) ? sealedCard(letter) : openedCard(letter);
+    card.style.animationDelay = `${Math.min(index, 6) * 70}ms`;
+    list.append(card);
+  });
+  if (shown.length > 0 && shown.length < 5) list.append(ghostCard());
+  $("panel-stat").textContent = upcomingCount
+    ? `${upcomingCount} sealed · ${deliveredCount} opened`
+    : deliveredCount
+      ? `${deliveredCount} opened`
+      : "Nothing sealed yet";
 }
 
 function renderFilters(upcomingCount, deliveredCount) {
@@ -386,6 +427,21 @@ function renderFilters(upcomingCount, deliveredCount) {
     });
     nav.append(button);
   }
+}
+
+function ghostCard() {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "card card--ghost";
+  card.style.animationDelay = "280ms";
+  const plane = document.createElement("span");
+  plane.className = "icon-mask icon-mask--plane";
+  const label = document.createElement("span");
+  label.className = "card--ghost__label";
+  label.textContent = "Seal another letter";
+  card.append(plane, label);
+  card.addEventListener("click", openCompose);
+  return card;
 }
 
 function sealedCard(letter) {
@@ -465,11 +521,16 @@ function openedCard(letter) {
   const preview = document.createElement("p");
   preview.className = "card__preview";
   preview.textContent = opened ? firstLine(opened.body) : "Time has come — open it";
+  if (isArabic(title.textContent)) {
+    title.classList.add("is-rtl");
+    title.dir = "rtl";
+  }
+  if (isArabic(preview.textContent)) {
+    preview.classList.add("is-rtl");
+    preview.dir = "rtl";
+  }
   text.append(title, preview);
-  const pill = document.createElement("span");
-  pill.className = "pill pill--delivered";
-  pill.textContent = "Delivered";
-  top.append(icon, text, pill);
+  top.append(icon, text);
   card.append(top);
 
   const meta = document.createElement("div");
@@ -493,6 +554,8 @@ function openedCard(letter) {
   });
   return card;
 }
+
+const isArabic = (text) => /[\u0600-\u06FF\u0750-\u077F]/.test(String(text || ""));
 
 const firstLine = (body) => String(body || "").replace(/\s+/g, " ").trim().slice(0, 90);
 
@@ -645,6 +708,11 @@ async function openLetter(letter) {
     const opened = state.loaded.get(letter.id);
     $("reader-title").textContent = opened.title || "";
     $("reader-body").textContent = opened.body;
+    const rtl = isArabic(`${opened.title} ${opened.body}`);
+    for (const el of [$("reader-title"), $("reader-body")]) {
+      el.classList.toggle("is-rtl", rtl);
+      el.dir = rtl ? "rtl" : "ltr";
+    }
     $("reader-meta").textContent = `Written ${dateFmt.format(letter.createdAt)} · Opened ${dateFmt.format(letter.deliveryAt)}`;
     const article = document.querySelector(".letter");
     article.classList.remove("is-revealed");

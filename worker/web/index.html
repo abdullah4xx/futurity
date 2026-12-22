@@ -52,7 +52,7 @@
 
         <form id="form-login" class="form" novalidate>
           <h2 class="form__title">Welcome back</h2>
-          <p class="form__sub">Enter your personal vault to continue your story.</p>
+          <p class="form__sub">A letter to your future self, sealed until the day you choose.</p>
           <label class="field">
             <span class="field__label">Username</span>
             <input id="login-username" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
@@ -74,7 +74,7 @@
           </label>
           <label class="field">
             <span class="field__label">Username</span>
-            <input id="signup-username" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
+            <input id="signup-username" name="username" type="text" inputmode="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="e.g. abdullah">
           </label>
           <label class="field">
             <span class="field__label">Password</span>
@@ -82,7 +82,7 @@
           </label>
           <label class="field">
             <span class="field__label">Invitation code</span>
-            <input id="signup-invite" name="invite" type="text" spellcheck="false" autocapitalize="characters" placeholder="FM-XXXX-XXXX">
+            <input id="signup-invite" name="invite" type="text" inputmode="text" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" placeholder="FM-XXXX-XXXX">
           </label>
           <button id="signup-submit" class="btn btn--primary btn--block" type="submit">Create my vault</button>
           <p class="form__note" id="signup-note" role="alert"></p>
@@ -157,6 +157,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
           </div>
+          <div class="compose-card">
           <form id="form-compose" class="form form--tight" novalidate>
             <label class="field">
               <span class="field__label">Title (optional)</span>
@@ -190,6 +191,12 @@
             </div>
             <p class="form__note" id="compose-note" role="alert"></p>
           </form>
+          </div>
+          <div class="panel__foot">
+            <span class="panel__rule"></span>
+            <p class="panel__note">Sealed now. Opened in time.</p>
+            <p class="panel__stat" id="panel-stat"></p>
+          </div>
         </div>
 
         <div class="panel__pane" id="panel-reader" hidden>
@@ -200,6 +207,7 @@
             </button>
           </div>
           <article class="letter">
+            <span class="letter__rule" aria-hidden="true"></span>
             <h3 class="letter__title" id="reader-title"></h3>
             <div class="letter__body" id="reader-body"></div>
             <footer class="letter__meta" id="reader-meta"></footer>

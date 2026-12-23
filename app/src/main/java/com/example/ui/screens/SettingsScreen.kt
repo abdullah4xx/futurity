@@ -744,7 +744,6 @@ fun SettingsScreen(
             onSelectSection = { selectedSection = it },
             onNavigateHome = onNavigateHome,
             onNavigateVault = onNavigateVault,
-            onClosePanel = onBack,
             panel = { section ->
                 OpenCanvasSectionPanel(
                     section = section,
@@ -797,7 +796,7 @@ fun SettingsScreen(
                     onRevokeInvite = onRevokeInvite,
                     onUpdateNotificationsToggle = onUpdateNotificationsToggle,
                     onOpenConnectionSettings = { selectedSection = SettingsSection.CONNECTION },
-                    onClose = onClosePanel
+                    onClose = onBack
                 )
             }
         )
@@ -2089,7 +2088,6 @@ private fun FmTabletSettingsLayout(
     onSelectSection: (SettingsSection) -> Unit,
     onNavigateHome: () -> Unit,
     onNavigateVault: () -> Unit,
-    onClosePanel: () -> Unit,
     panel: @Composable (SettingsSection) -> Unit
 ) {
     val strings = LocalAppStrings.current

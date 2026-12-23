@@ -49,6 +49,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1053,8 +1056,17 @@ private fun SealedEnvelopeCard(
                                     )
                                 }
                         } else {
+                            // The body wraps inside the card and the card grows with it. A letter long
+                            // enough to fill the screen scrolls inside itself rather than running off
+                            // the card, so no part of what the person wrote is ever cut away.
+                            val bodyScroll = rememberScrollState()
                             Text(
                                 text = message.content,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 420.dp)
+                                    .verticalScroll(bodyScroll),
+                                softWrap = true,
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontFamily = appDisplayFontFamily(language, useSystemFont),
                                     fontSize = if (isArabic) 20.sp else 22.sp,

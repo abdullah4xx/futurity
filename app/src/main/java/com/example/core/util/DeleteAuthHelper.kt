@@ -80,6 +80,55 @@ object DeleteAuthHelper {
     }
 
     /**
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.security.keystore.KeyProperties
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/**
+ * Authenticates destructive vault actions (permanent capsule deletion, vault lock changes).
+ *
+ * The prompt is bound to a hardware-backed Android Keystore key that requires user
+ * authentication for every use. The action only runs once the authenticated cipher has
+ * actually performed a cryptographic operation with that key, so an attacker with a
+ * hooking tool cannot skip the check by calling the success callback directly.
+ *
+ * When no biometric is enrolled, the device credential is confirmed through the system's
+ * own confirm-credential screen instead of a prompt whose result would not be
+ * cryptographically bound.
+ */
+object DeleteAuthHelper {
+
+    private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
+    private const val KEY_ALIAS = "futurity_delete_auth_v1"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    /** Fixed, non-secret challenge. The operation is the proof, not the value. */
+    private val AUTH_CHALLENGE = "futurity.delete.auth".toByteArray(Charsets.UTF_8)
+
+    fun Context.findFragmentActivity(): FragmentActivity? {
+        var ctx: Context? = this
+        while (ctx is ContextWrapper) {
+            if (ctx is FragmentActivity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
+    }
+
+    /**
      * Launches biometric/device-credential verification.
      *
      * - [onSuccess]: the user verified identity and the Keystore key completed a

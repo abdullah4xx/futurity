@@ -16,8 +16,8 @@ android {
     applicationId = "com.futurity.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 24
-    versionName = "1.3.11"
+    versionCode = 25
+    versionName = "1.3.12"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

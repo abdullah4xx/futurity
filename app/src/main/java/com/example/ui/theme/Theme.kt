@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -91,10 +92,16 @@ fun FutureMeTheme(
     useSystemFont: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-    val typography = futureMeTypography(language, useSystemFont)
-    val strings = stringsFor(language)
-    val palette = fmPaletteFor(themeStyle)
+    // Memoised so a recomposition does not hand MaterialTheme a brand-new type scale, palette and
+    // string set each time: a fresh Typography object invalidates every Text in the tree, which is
+    // real work on every frame of an animation. This is a performance correction, not a fix for any
+    // device hang.
+    val layoutDirection = remember(language) {
+        if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    }
+    val typography = remember(language, useSystemFont) { futureMeTypography(language, useSystemFont) }
+    val strings = remember(language) { stringsFor(language) }
+    val palette = remember(themeStyle) { fmPaletteFor(themeStyle) }
 
     CompositionLocalProvider(
         LocalAppLanguage provides language,

@@ -92,7 +92,7 @@ jobs:
           arch: x86_64
           profile: ${{ inputs.profile }}
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 -cores 2
           script: |
             mkdir -p out/shots
             # One line on purpose: the action runs each line in its own shell, so variables
@@ -109,6 +109,7 @@ jobs:
             timeout 180 adb pull /sdcard/Android/data/com.futurity.app/files/shots out/shots || true
             timeout 120 adb logcat -d > out/logcat-full.txt || true
             ls -l out/shots || true
+            find out/shots -name '*.png' | head -1 | grep -q . || { echo "no stills were captured"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

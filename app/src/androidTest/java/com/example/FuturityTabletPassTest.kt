@@ -231,22 +231,35 @@ class FuturityTabletPassTest {
             setLandscape()
         }
 
-        // 4. Settings
+        // 4. Settings. Tablet: the snake wound across the width, plus its side panel.
+        // Phone: the untouched constellation snake, opened the way a person opens it.
+        val isTablet = context.resources.configuration.smallestScreenWidthDp >= 600
         scenario.onActivity { model.navigateTo(AppRoute.Settings) }
-        waitForTag("settings_tablet_split")
-        idle(2600L)
-        shot("settings-landscape")
-        // Open one tile so the panel is photographed as well as the grid.
-        runCatching { compose.onNodeWithTag("settings_tile_account").performClick() }
-        waitForTag("settings_tile_panel", 6000L)
-        idle(1600L)
-        shot("settings-open-landscape")
-        setPortrait()
-        shot("settings-open-portrait")
-        runCatching { compose.onNodeWithTag("settings_tile_scrim").performClick() }
-        idle(1200L)
-        shot("settings-portrait")
-        setLandscape()
+        if (isTablet) {
+            waitForTag("settings_tablet_split")
+            idle(2600L)
+            shot("settings-landscape")
+            runCatching { compose.onNodeWithTag("settings_tile_account").performClick() }
+            waitForTag("settings_tile_panel", 6000L)
+            idle(1600L)
+            shot("settings-open-landscape")
+            setPortrait()
+            shot("settings-open-portrait")
+            runCatching { compose.onNodeWithTag("settings_tile_scrim").performClick() }
+            idle(1200L)
+            shot("settings-portrait")
+            setLandscape()
+        } else {
+            waitForTag("settings_speed_dial_button")
+            idle(1200L)
+            runCatching { compose.onNodeWithTag("settings_speed_dial_button").performClick() }
+            waitForTag("speed_dial_item_account", 8000L)
+            idle(3000L)
+            shot("settings-portrait")
+            setLandscape()
+            shot("settings-landscape")
+            setPortrait()
+        }
 
         // Leave nothing behind on the account.
         scenario.onActivity { model.signIn(username!!, password!!) }

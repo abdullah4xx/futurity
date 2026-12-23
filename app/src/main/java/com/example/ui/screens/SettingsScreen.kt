@@ -31,6 +31,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -745,10 +747,8 @@ fun SettingsScreen(
         }
     }
 
-    run {
-        FmSettingsTilesLayout(
-            columns = if (tablet) 3 else 2,
-            sidePanel = tablet,
+    if (tablet) {
+        FmTabletSettingsSnake(
             openSection = openTileSection,
             onOpenSection = { openTileSection = it },
             onCloseSection = { openTileSection = null },
@@ -2091,14 +2091,12 @@ private fun connectionSummaryLabel(connection: ConnectionState, strings: AppStri
     }
 
 /**
- * Tablet settings: the sections are laid out as a spatial grid of tiles, each carrying its icon,
- * its name and the value it currently holds, so the whole of settings is visible at once instead
- * of a list running down the screen. Opening a tile brings its panel in over the right side.
+ * Tablet settings: the phone's snake, wound across the screen. The same gold ring per section with
+ * its icon, the same name and current value beside it, threaded on one continuous ribbon, but the
+ * path runs in two or three sweeps across the width instead of one column down the screen.
  */
 @Composable
-private fun FmSettingsTilesLayout(
-    columns: Int,
-    sidePanel: Boolean,
+private fun FmTabletSettingsSnake(
     openSection: SettingsSection?,
     onOpenSection: (SettingsSection) -> Unit,
     onCloseSection: () -> Unit,
@@ -2122,30 +2120,13 @@ private fun FmSettingsTilesLayout(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 40.dp, top = 34.dp, end = 40.dp, bottom = 24.dp)
+                    .padding(start = 44.dp, top = 30.dp, end = 44.dp, bottom = 20.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!sidePanel) {
-                        IconButton(
-                            onClick = onCloseSection,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .testTag("settings_tiles_back")
-                        ) {
-                            Icon(
-                                imageVector = FmIcons.Back,
-                                contentDescription = strings.back,
-                                tint = palette.accentLight,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(4.dp))
-                    }
                     Text(
                         text = strings.settingsTitle,
                         style = TextStyle(
@@ -2160,7 +2141,6 @@ private fun FmSettingsTilesLayout(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("settings_tablet_title")
                     )
-                    }
                     Text(
                         text = if (isArabic) "كل ما يخص حسابك وخزنتك في مكان واحد" else "Everything about your account and vault, in one place",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
@@ -2168,7 +2148,7 @@ private fun FmSettingsTilesLayout(
                         textAlign = TextAlign.End
                     )
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2183,24 +2163,199 @@ private fun FmSettingsTilesLayout(
                             )
                         )
                 )
-                Spacer(Modifier.height(22.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(sections, key = { it.section.name }) { item ->
-                        FmSettingsTile(
-                            label = item.label,
-                            summary = item.summary,
-                            icon = item.icon,
-                            hasBadge = item.hasBadge,
-                            isArabic = isArabic,
-                            tileHeight = if (columns >= 3) 176.dp else 132.dp,
-                            onClick = { onOpenSection(item.section) },
-                            testTag = "settings_tile_${item.section.testKey}"
+                Spacer(Modifier.height(8.dp))
+                val reveal = remember { Animatable(0f) }
+                LaunchedEffect(Unit) {
+                    reveal.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = if (reducedMotion) 0 else 1250,
+                            easing = FmMotion.EaseOutElegant
                         )
+                    )
+                }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val perRow = if (maxWidth >= 1000.dp) 3 else 2
+                    val rows = ((sections.size + perRow - 1) / perRow).coerceAtLeast(1)
+                    val startPad = 26.dp
+                    val colWidth = (maxWidth - startPad * 2) / perRow
+                    val rowHeight = (maxHeight - 8.dp) / rows
+                    val nodeSize = 52.dp
+
+                    val points = sections.mapIndexed { index, _ ->
+                        val row = index / perRow
+                        val inRow = index % perRow
+                        // Boustrophedon: the line runs one way, drops a row and comes back, so the
+                        // whole width is used and the ribbon stays one unbroken thread.
+                        val snakeColumn = if (row % 2 == 0) inRow else perRow - 1 - inRow
+                        // Arabic reads from the right, so the thread starts there.
+                        val column = if (isArabic) perRow - 1 - snakeColumn else snakeColumn
+                        val cx = startPad + colWidth * (column + 0.5f)
+                        val cy = 8.dp + rowHeight * (row + 0.5f)
+                        Offset(cx.value, cy.value)
+                    }
+                    val density = LocalDensity.current
+
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        if (points.size >= 2) {
+                            val px = points.map { Offset(it.x * density.density, it.y * density.density) }
+                            val path = Path()
+                            path.moveTo(px.first().x, px.first().y)
+                            for (i in 0 until px.size - 1) {
+                                val p0 = px[if (i - 1 >= 0) i - 1 else 0]
+                                val p1 = px[i]
+                                val p2 = px[i + 1]
+                                val p3 = px[if (i + 2 < px.size) i + 2 else px.lastIndex]
+                                val c1 = Offset(p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f)
+                                val c2 = Offset(p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f)
+                                path.cubicTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y)
+                            }
+                            // The thread draws itself along the whole sweep, as on the phone.
+                            val measure = PathMeasure().apply { setPath(path, false) }
+                            val drawn = Path()
+                            measure.getSegment(0f, measure.length * reveal.value.coerceIn(0f, 1f), drawn, true)
+                            // A soft halo under a thin bright core, the same metallic thread as the phone.
+                            drawPath(
+                                path = drawn,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        palette.accentPrimary.copy(alpha = 0.10f),
+                                        palette.accentPrimary.copy(alpha = 0.22f),
+                                        palette.accentPrimary.copy(alpha = 0.10f)
+                                    ),
+                                    start = Offset(0f, 0f),
+                                    end = Offset(size.width, size.height)
+                                ),
+                                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                            drawPath(
+                                path = drawn,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        palette.accentPrimary.copy(alpha = 0.55f),
+                                        palette.accentSpecular.copy(alpha = 0.95f),
+                                        palette.accentPrimary.copy(alpha = 0.55f)
+                                    ),
+                                    start = Offset(0f, 0f),
+                                    end = Offset(size.width, size.height)
+                                ),
+                                style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+
+                    sections.forEachIndexed { index, item ->
+                        val point = points[index]
+                        val isSelected = openSection == item.section
+                        // Node
+                        Box(
+                            modifier = Modifier
+                                .absoluteOffset(x = (point.x.dp - nodeSize / 2), y = (point.y.dp - nodeSize / 2))
+                                .size(nodeSize)
+                                .graphicsLayer {
+                                    val start = 0.10f + index * 0.075f
+                                    val p = ((reveal.value - start) / 0.32f).coerceIn(0f, 1f)
+                                    alpha = p
+                                    scaleX = 0.86f + 0.14f * p
+                                    scaleY = 0.86f + 0.14f * p
+                                }
+                                .testTag("settings_tile_${item.section.testKey}")
+                                .clickable { onOpenSection(item.section) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            palette.accentPrimary.copy(alpha = if (isSelected) 0.22f else 0.12f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    radius = size.minDimension * 0.62f
+                                )
+                                drawCircle(
+                                    color = palette.accentPrimary.copy(alpha = if (isSelected) 0.85f else 0.45f),
+                                    radius = size.minDimension * 0.46f,
+                                    style = Stroke(width = 1.dp.toPx())
+                                )
+                            }
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = if (isSelected) palette.accentSpecular else palette.accentLight,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            if (item.hasBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 6.dp, end = 6.dp)
+                                        .size(7.dp)
+                                        .background(palette.accentPrimary, CircleShape)
+                                )
+                            }
+                        }
+
+                        // Name and current value beside the node, on the trailing side.
+                        Column(
+                            modifier = Modifier
+                                .absoluteOffset(
+                                    x = if (isArabic) {
+                                        point.x.dp - nodeSize / 2 - 12.dp - (colWidth - nodeSize - 20.dp)
+                                    } else {
+                                        point.x.dp + nodeSize / 2 + 12.dp
+                                    },
+                                    y = (point.y.dp - 22.dp)
+                                )
+                                .width(colWidth - nodeSize - 20.dp)
+                                .graphicsLayer {
+                                    val start = 0.16f + index * 0.075f
+                                    val p = ((reveal.value - start) / 0.30f).coerceIn(0f, 1f)
+                                    alpha = p
+                                    translationY = (1f - p) * 10f * density
+                                }
+                                .clickable { onOpenSection(item.section) }
+                        ) {
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    letterSpacing = 0.15.sp
+                                ),
+                                color = if (isSelected) palette.accentSpecular else palette.textPrimary,
+                                textAlign = if (isArabic) TextAlign.End else TextAlign.Start,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = item.summary,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                                color = palette.textSecondary,
+                                textAlign = if (isArabic) TextAlign.End else TextAlign.Start,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(58.dp)
+                                    .height(1.dp)
+                                    .align(if (isArabic) Alignment.End else Alignment.Start)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            if (isArabic) {
+                                                listOf(Color.Transparent, palette.accentPrimary.copy(alpha = 0.75f))
+                                            } else {
+                                                listOf(palette.accentPrimary.copy(alpha = 0.75f), Color.Transparent)
+                                            }
+                                        )
+                                    )
+                            )
+                        }
                     }
                 }
             }
@@ -2230,11 +2385,11 @@ private fun FmSettingsTilesLayout(
                     )
                     Column(
                         modifier = Modifier
-                            .align(if (sidePanel) Alignment.CenterEnd else Alignment.Center)
-                            .then(if (sidePanel) Modifier.width(560.dp) else Modifier.fillMaxWidth())
+                            .align(Alignment.CenterEnd)
+                            .width(560.dp)
                             .fillMaxHeight()
                             .background(palette.backgroundPrimary)
-                            .padding(horizontal = if (sidePanel) 32.dp else 18.dp, vertical = 28.dp)
+                            .padding(horizontal = 32.dp, vertical = 28.dp)
                             .testTag("settings_tile_panel")
                     ) {
                         Box(
@@ -2243,12 +2398,9 @@ private fun FmSettingsTilesLayout(
                                 .fillMaxWidth()
                                 .verticalScroll(panelScroll)
                         ) {
-                            openSection?.let { section ->
-                                panel(section)
-                            }
+                            openSection?.let { section -> panel(section) }
                         }
                     }
-                    if (sidePanel) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -2265,92 +2417,8 @@ private fun FmSettingsTilesLayout(
                                 )
                             )
                     )
-                    }
                 }
             }
-        }
-    }
-}
-
-/** One settings tile: icon, name, and the value that section currently holds. */
-@Composable
-private fun FmSettingsTile(
-    label: String,
-    summary: String,
-    icon: ImageVector,
-    hasBadge: Boolean,
-    isArabic: Boolean,
-    tileHeight: Dp,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val palette = LocalFmPalette.current
-    val shape = remember { RoundedCornerShape(20.dp) }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val borderAlpha by animateFloatAsState(
-        targetValue = if (pressed) 0.55f else 0.18f,
-        animationSpec = tween(FmMotion.FastMs),
-        label = "settings_tile_border"
-    )
-    Column(
-        modifier = Modifier
-            .height(tileHeight)
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        palette.surfaceElevated.copy(alpha = if (pressed) 0.95f else 0.55f),
-                        palette.surfacePrimary.copy(alpha = 0.78f)
-                    )
-                )
-            )
-            .border(1.dp, palette.accentPrimary.copy(alpha = borderAlpha), shape)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .testTag(testTag)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.accentLight,
-                modifier = Modifier.size(21.dp)
-            )
-            Spacer(Modifier.weight(1f))
-            if (hasBadge) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .background(palette.accentPrimary, CircleShape)
-                )
-            }
-        }
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = if (isArabic) 0.sp else 0.2.sp
-                ),
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = palette.textSecondary.copy(alpha = 0.82f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

@@ -57,7 +57,7 @@ const state = {
   loaded: new Map(),
   filter: "all",
   busy: false,
-  painted: new Set(),
+  cards: new Map(),
   rain: localStorage.getItem("futurity.rain") !== "off",
 };
 
@@ -527,24 +527,97 @@ function render() {
   renderFilters(upcoming.length, delivered.length);
 
   const list = $("letters");
-  list.innerHTML = "";
   const shown =
     state.filter === "upcoming" ? upcoming : state.filter === "delivered" ? delivered : [...upcoming, ...delivered];
 
   $("vault-empty").hidden = shown.length > 0;
   list.hidden = shown.length === 0;
-  const seen = new Set();
+
+  // A letter keeps one card for its whole life on this screen. The card is
+  // not rebuilt when the list refreshes, so an entrance that is playing is
+  // never cancelled and a card that is already there never enters twice.
+  const keep = new Set(shown.map((letter) => letter.id));
+  for (const [id, entry] of state.cards) {
+    if (keep.has(id)) continue;
+    entry.el.remove();
+    state.cards.delete(id);
+  }
+
+  const order = [];
   shown.forEach((letter, index) => {
-    const card = isUpcoming(letter) ? sealedCard(letter) : openedCard(letter);
-    // a card that was already on screen is not arriving: only the new one
-    // is allowed to enter, so a refresh does not re-run the whole list
-    if (state.painted.has(letter.id)) card.style.animation = "none";
-    else card.style.animationDelay = `${Math.min(index, 6) * 70}ms`;
-    card.addEventListener("pointerdown", () => press(card));
-    list.append(card);
-    seen.add(letter.id);
+    let entry = state.cards.get(letter.id);
+    if (!entry) {
+      entry = { el: makeCardEl(), sig: "" };
+      state.cards.set(letter.id, entry);
+      paintCard(entry.el, letter);
+      entry.sig = cardSignature(letter);
+      entry.el.style.animationDelay = `${Math.min(index, 6) * 70}ms`;
+    } else if (entry.sig !== cardSignature(letter)) {
+      // same letter, new state (sealed became delivered): the node stays,
+      // only what it shows changes
+      paintCard(entry.el, letter);
+      entry.sig = cardSignature(letter);
+    }
+    order.push(entry.el);
   });
-  state.painted = seen;
+
+  // the list only holds cards: the loading line and an error note are not
+  // cards, and leaving them under a rendered list is a second scrollbar of
+  // words under the letters
+  for (const child of [...list.children]) {
+    if (!order.includes(child)) child.remove();
+  }
+
+  // place the cards without touching the ones already in the right place:
+  // moving a node restarts its animation, so only out-of-place ones move
+  order.forEach((el, index) => {
+    if (list.children[index] !== el) list.insertBefore(el, list.children[index] || null);
+  });
+}
+
+function cardSignature(letter) {
+  const opened = state.loaded.get(letter.id);
+  return [
+    isUpcoming(letter) ? "sealed" : "open",
+    letter.status || "",
+    letter.deliveryAt,
+    opened ? opened.title : "",
+    opened ? firstLine(opened.body) : "",
+  ].join("|");
+}
+
+// One card element, made once per letter, with the listeners that outlive
+// whatever it is showing.
+function makeCardEl() {
+  const el = document.createElement("article");
+  el.className = "card";
+  el.addEventListener("pointerdown", () => press(el));
+  el.addEventListener("click", (event) => {
+    const letter = el.__letter;
+    if (!letter) return;
+    if (event.target.closest("[data-act='delete']")) return; // its own handler
+    if (isUpcoming(letter)) return;
+    openLetter(letter, el);
+  });
+  el.addEventListener("keydown", (event) => {
+    const letter = el.__letter;
+    if (!letter || isUpcoming(letter)) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openLetter(letter, el);
+    }
+  });
+  return el;
+}
+
+function paintCard(el, letter) {
+  const fresh = isUpcoming(letter) ? sealedCard(letter) : openedCard(letter);
+  el.__letter = letter;
+  el.className = fresh.className;
+  el.tabIndex = fresh.tabIndex;
+  if (fresh.hasAttribute("role")) el.setAttribute("role", fresh.getAttribute("role"));
+  else el.removeAttribute("role");
+  el.replaceChildren(...fresh.childNodes);
 }
 
 function renderFilters(upcomingCount, deliveredCount) {
@@ -592,6 +665,7 @@ function sealedCard(letter) {
   const trash = document.createElement("button");
   trash.type = "button";
   trash.className = "icon-btn card__trash";
+  trash.dataset.act = "delete";
   trash.setAttribute("aria-label", "Delete sealed capsule");
   const mask = document.createElement("span");
   mask.className = "icon-mask icon-mask--trash";
@@ -675,14 +749,6 @@ function openedCard(letter) {
   meta.append(when, open);
   card.append(meta);
 
-  const act = () => openLetter(letter, card);
-  card.addEventListener("click", act);
-  card.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      act();
-    }
-  });
   return card;
 }
 

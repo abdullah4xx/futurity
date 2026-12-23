@@ -18,6 +18,10 @@ on:
       password:
         description: disposable live test password
         required: true
+      variant:
+        description: release or debug (debug is used when instrumentation cannot attach to a signed release build)
+        default: release
+        required: false
       ref:
         description: branch holding the pass
         default: emulator-full-pass
@@ -91,16 +95,30 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
           test -s "$keystore"
           echo "KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
-      - name: Build the release APK and the instrumentation APK
+      - name: Build the app and the instrumentation APK
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
+          VARIANT: ${{ inputs.variant || github.event.client_payload.variant || 'release' }}
+        run: |
+          set -euo pipefail
+          if [ "$VARIANT" = "debug" ]; then
+            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
+          else
+            ./gradlew :app:assembleRelease :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
+          fi
       - name: Show which build is under test
         run: |
           set -euo pipefail
           echo "RELEASE_TAG=${{ inputs.release_tag || github.event.client_payload.release_tag || 'latest' }}" >> "$GITHUB_ENV"
+          echo "VARIANT=${{ inputs.variant || github.event.client_payload.variant || 'release' }}" >> "$GITHUB_ENV"
           find app/build/outputs/apk -name '*.apk' -print
+          if [ "${VARIANT:-release}" = "debug" ]; then
+            echo "APP_APK=$PWD/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+            ls -l app/build/outputs/apk/debug/app-debug.apk
+            sha256sum app/build/outputs/apk/debug/app-debug.apk | tee "$RUNNER_TEMP/release-apk.sha256"
+            exit 0
+          fi
           apk=app/build/outputs/apk/release/app-release.apk
           [ -f "$apk" ] || apk=$(ls app/build/outputs/apk/release/*universal*.apk 2>/dev/null | head -1)
           [ -f "$apk" ] || apk=$(ls app/build/outputs/apk/release/*x86_64*.apk 2>/dev/null | head -1)
@@ -120,6 +138,10 @@ jobs:
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$signer" sign --ks "$KEYSTORE_PATH" --ks-pass env:STORE_PASSWORD --ks-key-alias upload \
             --key-pass env:KEY_PASSWORD --out "$out" "$in"
+          if [ "${VARIANT:-release}" = "debug" ]; then
+            echo "debug build: the test APK is signed with the same debug key, nothing to re-sign"
+            exit 0
+          fi
           "$signer" verify --print-certs "$out" | head -5
           "$signer" verify --print-certs "$APP_APK" | head -5
           ls -l "$out"

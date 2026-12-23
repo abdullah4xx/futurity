@@ -250,15 +250,14 @@ class FuturityTabletPassTest {
             shot("settings-portrait")
             setLandscape()
         } else {
+            // The phone opens its constellation snake by itself; tapping the starburst would close it.
             waitForTag("settings_speed_dial_button")
-            idle(1200L)
-            runCatching { compose.onNodeWithTag("settings_speed_dial_button").performClick() }
             waitForTag("speed_dial_item_account", 8000L)
             idle(3000L)
-            shot("settings-portrait")
-            setLandscape()
-            shot("settings-landscape")
+            shot("settings")
             setPortrait()
+            shot("settings")
+            setLandscape()
         }
 
         // Leave nothing behind on the account.

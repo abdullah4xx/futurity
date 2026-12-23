@@ -58,6 +58,14 @@ jobs:
           "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
           printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
       - if: matrix.language == 'java-kotlin'
+        name: Create the debug keystore the debug build expects
+        run: |
+          keytool -genkeypair \
+            -keystore "$GITHUB_WORKSPACE/debug.keystore" \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+      - if: matrix.language == 'java-kotlin'
         name: Cache Gradle
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -67,11 +75,11 @@ jobs:
           key: codeql-gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             codeql-gradle-${{ runner.os }}-
-      - uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
       - if: matrix.language == 'java-kotlin'
         name: Build for analysis
         run: ./gradlew :app:assembleDebug --no-configuration-cache --max-workers=2
-      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c

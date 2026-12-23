@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -2078,8 +2083,9 @@ private fun connectionSummaryLabel(connection: ConnectionState, strings: AppStri
     }
 
 /**
- * Tablet settings: the sections become a permanent index on the left and the open canvas panel
- * keeps the whole right side, so nothing is hidden behind a floating menu.
+ * Tablet settings: the sections are laid out as a spatial grid of tiles, each carrying its icon,
+ * its name and the value it currently holds, so the whole of settings is visible at once instead
+ * of a list running down the screen. Opening a tile brings its panel in over the right side.
  */
 @Composable
 private fun FmTabletSettingsLayout(
@@ -2095,20 +2101,21 @@ private fun FmTabletSettingsLayout(
     val language = LocalAppLanguage.current
     val isArabic = language == AppLanguage.AR
     val useSystemFont = LocalUseSystemFont.current
-    val indexScroll = rememberScrollState()
+    val reducedMotion = LocalReducedMotion.current
+    var openSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     val panelScroll = rememberScrollState()
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
         Box(modifier = Modifier.fillMaxSize().testTag("settings_tablet_split")) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(start = 40.dp, top = 34.dp, end = 40.dp, bottom = 24.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .width(308.dp)
-                        .fillMaxHeight()
-                        .padding(start = 28.dp, top = 30.dp, end = 14.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = strings.settingsTitle,
@@ -2124,71 +2131,192 @@ private fun FmTabletSettingsLayout(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("settings_tablet_title")
                     )
-                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (isArabic) "كل ما يخص حسابك وخزنتك في مكان واحد" else "Everything about your account and vault, in one place",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                        color = palette.textSecondary.copy(alpha = 0.8f)
+                        color = palette.textSecondary.copy(alpha = 0.78f),
+                        textAlign = TextAlign.End
                     )
-                    Spacer(Modifier.height(18.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(palette.accentPrimary.copy(alpha = 0.42f), Color.Transparent)
-                                )
-                            )
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(indexScroll),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        sections.forEach { item ->
-                            FmTabletIndexRow(
-                                label = item.label,
-                                icon = item.icon,
-                                selected = item.section == selectedSection,
-                                onClick = { onSelectSection(item.section) },
-                                badge = if (item.hasBadge) 1 else 0,
-                                testTag = "settings_index_${item.section.testKey}"
-                            )
-                        }
-                    }
                 }
-
+                Spacer(Modifier.height(14.dp))
                 Box(
                     modifier = Modifier
-                        .padding(vertical = 26.dp)
-                        .width(1.dp)
-                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .height(1.dp)
                         .background(
-                            Brush.verticalGradient(
+                            Brush.horizontalGradient(
                                 listOf(
-                                    Color.Transparent,
-                                    palette.accentPrimary.copy(alpha = 0.28f),
+                                    palette.accentPrimary.copy(alpha = 0.45f),
+                                    palette.accentPrimary.copy(alpha = 0.10f),
                                     Color.Transparent
                                 )
                             )
                         )
                 )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(panelScroll)
-                        .padding(horizontal = 36.dp, vertical = 30.dp)
+                Spacer(Modifier.height(22.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                        panel(selectedSection)
+                    items(sections, key = { it.section.name }) { item ->
+                        FmSettingsTile(
+                            label = item.label,
+                            summary = item.summary,
+                            icon = item.icon,
+                            hasBadge = item.hasBadge,
+                            isArabic = isArabic,
+                            onClick = { openSection = item.section },
+                            testTag = "settings_tile_${item.section.testKey}"
+                        )
                     }
                 }
             }
+
+            AnimatedVisibility(
+                visible = openSection != null,
+                enter = fadeIn(tween(if (reducedMotion) 0 else 220)) + slideInHorizontally(
+                    animationSpec = tween(if (reducedMotion) 0 else 280, easing = FmMotion.EaseOutElegant),
+                    initialOffsetX = { it / 3 }
+                ),
+                exit = fadeOut(tween(if (reducedMotion) 0 else 160)) + slideOutHorizontally(
+                    animationSpec = tween(if (reducedMotion) 0 else 200, easing = FmMotion.EaseOutElegant),
+                    targetOffsetX = { it / 4 }
+                )
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.scrim.copy(alpha = 0.62f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { openSection = null }
+                            )
+                            .testTag("settings_tile_scrim")
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(560.dp)
+                            .fillMaxHeight()
+                            .background(palette.backgroundPrimary)
+                            .padding(horizontal = 32.dp, vertical = 28.dp)
+                            .testTag("settings_tile_panel")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(panelScroll)
+                        ) {
+                            openSection?.let { section ->
+                                panel(section)
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 560.dp)
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        palette.accentPrimary.copy(alpha = 0.45f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One settings tile: icon, name, and the value that section currently holds. */
+@Composable
+private fun FmSettingsTile(
+    label: String,
+    summary: String,
+    icon: ImageVector,
+    hasBadge: Boolean,
+    isArabic: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val palette = LocalFmPalette.current
+    val shape = remember { RoundedCornerShape(20.dp) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (pressed) 0.55f else 0.18f,
+        animationSpec = tween(FmMotion.FastMs),
+        label = "settings_tile_border"
+    )
+    Column(
+        modifier = Modifier
+            .height(136.dp)
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        palette.surfaceElevated.copy(alpha = if (pressed) 0.95f else 0.55f),
+                        palette.surfacePrimary.copy(alpha = 0.78f)
+                    )
+                )
+            )
+            .border(1.dp, palette.accentPrimary.copy(alpha = borderAlpha), shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .testTag(testTag)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.accentLight,
+                modifier = Modifier.size(21.dp)
+            )
+            Spacer(Modifier.weight(1f))
+            if (hasBadge) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(palette.accentPrimary, CircleShape)
+                )
+            }
+        }
+        Column {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = if (isArabic) 0.sp else 0.2.sp
+                ),
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = palette.textSecondary.copy(alpha = 0.82f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

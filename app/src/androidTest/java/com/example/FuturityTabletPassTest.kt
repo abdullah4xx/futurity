@@ -230,7 +230,14 @@ class FuturityTabletPassTest {
         waitForTag("settings_tablet_split")
         idle(2600L)
         shot("settings-landscape")
+        // Open one tile so the panel is photographed as well as the grid.
+        runCatching { compose.onNodeWithTag("settings_tile_account").performClick() }
+        idle(1600L)
+        shot("settings-open-landscape")
         setPortrait()
+        shot("settings-open-portrait")
+        runCatching { compose.onNodeWithTag("settings_tile_scrim").performClick() }
+        idle(1200L)
         shot("settings-portrait")
         setLandscape()
 

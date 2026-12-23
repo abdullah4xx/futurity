@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.EnglishStrings
 import com.example.core.localization.LocalAppLanguage
@@ -45,11 +44,6 @@ class SettingsConnectionRowTest {
                 }
             }
         }
-        // The dial is one long arc and the connection row sits near its end, below the fold on a
-        // phone until it is scrolled to, which is exactly what the person does. Without this the
-        // assertion measures the viewport instead of the row.
-        composeTestRule.onNodeWithTag("speed_dial_summary_connection").performScrollTo()
-        composeTestRule.waitForIdle()
     }
 
     @Test

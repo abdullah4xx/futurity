@@ -13,11 +13,11 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.futurity.app.aelswa"
+    applicationId = "com.futurity.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 12
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

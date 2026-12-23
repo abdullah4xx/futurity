@@ -72,24 +72,33 @@ export async function deliverDue(env, now = Date.now(), userId = null) {
 }
 
 async function sendNotifications(env) {
+  // A paused chat is not selected at all: its reminder is still owed, so the
+  // row stays pending and goes out after /resume instead of being dropped.
   const rows = (await env.DB.prepare(
-    `SELECT id, user_id, message_id, attempts FROM notifications
-      WHERE sent_at IS NULL AND attempts < ?
-      ORDER BY created_at DESC LIMIT ?`
+    `SELECT n.id, n.user_id, n.message_id, n.attempts, l.chat_id
+       FROM notifications n
+       JOIN telegram_links l ON l.user_id = n.user_id
+      WHERE n.sent_at IS NULL AND n.attempts < ? AND l.paused_at IS NULL
+      ORDER BY n.created_at DESC LIMIT ?`
   ).bind(MAX_ATTEMPTS, MAX_NOTIFICATIONS).all()).results || [];
+
+  // An account with no chat at all is a different case: the nudge can never be
+  // sent, so it is closed with not_linked rather than retried forever.
+  const orphans = (await env.DB.prepare(
+    `SELECT n.id FROM notifications n
+       LEFT JOIN telegram_links l ON l.user_id = n.user_id
+      WHERE n.sent_at IS NULL AND l.user_id IS NULL
+      LIMIT ?`
+  ).bind(MAX_NOTIFICATIONS).all()).results || [];
+  for (const row of orphans) {
+    await env.DB.prepare(
+      "UPDATE notifications SET sent_at = ?, last_error = 'not_linked' WHERE id = ?"
+    ).bind(Date.now(), row.id).run();
+  }
 
   let sent = 0;
   for (const row of rows) {
-    const link = await env.DB.prepare(
-      "SELECT chat_id FROM telegram_links WHERE user_id = ?"
-    ).bind(row.user_id).first();
-    if (!link) {
-      await env.DB.prepare(
-        "UPDATE notifications SET sent_at = ?, last_error = 'not_linked' WHERE id = ?"
-      ).bind(Date.now(), row.id).run();
-      continue;
-    }
-    const result = await sendMessage(env, link.chat_id, REMINDER_TEXT);
+    const result = await sendMessage(env, row.chat_id, REMINDER_TEXT);
     if (result.ok) {
       sent += 1;
       await env.DB.prepare("UPDATE notifications SET sent_at = ?, attempts = attempts + 1 WHERE id = ?")

@@ -261,16 +261,17 @@ class FuturityTabletPassTest {
         if (isTablet) {
             waitForTag("settings_tablet_split")
             idle(2600L)
-            shot("settings-landscape")
+            // The snake on its own first, in both orientations, then the panel over it.
+            shot("settings")
+            setPortrait()
+            shot("settings")
+            setLandscape()
             tap("settings_tile_account")
             waitForTag("settings_tile_panel", 6000L)
             idle(1600L)
-            shot("settings-open-landscape")
+            shot("settings-open")
             setPortrait()
-            shot("settings-open-portrait")
-            tap("settings_tile_scrim")
-            idle(1200L)
-            shot("settings-portrait")
+            shot("settings-open")
             setLandscape()
         } else {
             // The phone opens its constellation snake by itself; tapping the starburst would close it.

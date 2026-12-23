@@ -20,14 +20,21 @@
   --gold: #d6b25e;
   --shadow: 0 32px 90px rgba(0, 0, 0, 0.65);
 
-  --display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --display-ar: "Tahoma", "Geeza Pro", "Segoe UI", Arial, sans-serif;
+  --display: "Caveat", "Aref Ruqaa", ui-serif, Georgia, serif;
+  --body: "Inter", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display-ar: "Aref Ruqaa", "Caveat", ui-serif, Georgia, serif;
 
   --max: 1180px;
   --radius: 22px;
   --radius-sm: 14px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Arabic page: the families the app itself draws with — Aref Ruqaa for
+   display, IBM Plex Sans Arabic for text — instead of the Latin stack. */
+html[lang="ar"] {
+  --display: "Aref Ruqaa", "Caveat", ui-serif, Georgia, serif;
+  --body: "IBM Plex Sans Arabic", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html[data-theme="white_gold"] {
@@ -97,9 +104,9 @@ body {
   transition: background 0.35s var(--ease), color 0.35s var(--ease);
 }
 
+/* Arabic sets taller than Latin at the same size, so it gets more leading. */
 html[dir="rtl"] body {
-  font-family: var(--display-ar);
-  line-height: 1.75;
+  line-height: 1.8;
 }
 
 #ambient {

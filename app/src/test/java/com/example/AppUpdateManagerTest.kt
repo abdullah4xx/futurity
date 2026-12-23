@@ -103,8 +103,13 @@ class AppUpdateManagerTest {
         val release = GitHubReleaseSource.parse(releaseJson, installedVersionCode = 20)
         assertNotNull(release)
         assertEquals("9.9.0", release!!.versionName)
-        assertEquals(GitHubReleaseSource.FIXED_ASSET_URL, release.downloadUrl)
-        assertEquals(5242880L, release.fileSizeBytes)
+        // The full APK is the version-stamped universal asset, which is the same file as the
+        // fixed name pinned to this release.
+        assertEquals(
+            "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-9.9.0.apk",
+            release.downloadUrl
+        )
+        assertEquals(1000L, release.fileSizeBytes)
         assertTrue(release.releaseNotesEn.contains("What changed"))
         assertTrue(release.localizedNotes(AppLanguage.AR).contains("التحديثات"))
         assertTrue(AppUpdateManager.compareSemVer("9.9.0", "1.3.0") > 0)

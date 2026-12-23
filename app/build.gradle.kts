@@ -17,7 +17,7 @@ android {
     minSdk = 24
     targetSdk = 37
     versionCode = 10
-    versionName = "1.1.8"
+    versionName = "1.1.8-wrapdiag"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

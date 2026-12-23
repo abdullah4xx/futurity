@@ -1067,6 +1067,17 @@ private fun SealedEnvelopeCard(
                                     .heightIn(max = 420.dp)
                                     .verticalScroll(bodyScroll),
                                 softWrap = true,
+                                // Reports the drawn paragraph and the card it sits in, in one line,
+                                // so a device frame can be explained instead of argued about.
+                                onTextLayout = { layout ->
+                                    android.util.Log.i(
+                                        "FuturityBody",
+                                        "id=${message.id} size=${layout.size.width}x${layout.size.height}" +
+                                            " lines=${layout.lineCount} ovW=${layout.didOverflowWidth}" +
+                                            " ovH=${layout.didOverflowHeight} cardW=${cardSize.width}" +
+                                            " contentW=${cardSize.width - 2 * with(density) { 15.dp.toPx() }}"
+                                    )
+                                },
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontFamily = appDisplayFontFamily(language, useSystemFont),
                                     fontSize = if (isArabic) 20.sp else 22.sp,

@@ -222,11 +222,54 @@ async function main() {
     ok(right.status === 200, "the right secret is accepted");
     const linked = await call(PRIVATE_BASE, "/telegram/link", { token: a.token });
     ok(linked.body.linked === true, "the chat is linked");
-    const text = await call(PRIVATE_BASE, "/telegram/webhook", {
+    ok(linked.body.remindersPaused === false, "reminders start on for a fresh link");
+
+    // A message that is not a command is answered with the hint and nothing
+    // else: no content is stored, and the update still answers 200.
+    const plain = await call(PRIVATE_BASE, "/telegram/webhook", {
       method: "POST", body: { update_id: 12, message: { message_id: 12, chat: { id: chat }, text: "content that must be discarded" } },
       headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
     });
-    ok(text.status === 200, "a plain text update answers 200");
+    ok(plain.status === 200, "an ordinary message answers 200");
+
+    const commands = ["/status", "/letters", "/pause", "/resume", "/help", "/nonsense"];
+    for (let i = 0; i < commands.length; i++) {
+      const res = await call(PRIVATE_BASE, "/telegram/webhook", {
+        method: "POST",
+        body: { update_id: 20 + i, message: { message_id: 20 + i, chat: { id: chat }, from: { username: "smoke" }, text: commands[i] } },
+        headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+      });
+      ok(res.status === 200, `${commands[i]} answers 200`);
+    }
+
+    const paused = await call(PRIVATE_BASE, "/telegram/link", { token: a.token });
+    ok(paused.body.remindersPaused === false, "resume is the state after the /pause, /resume pair");
+    await call(PRIVATE_BASE, "/telegram/webhook", {
+      method: "POST", body: { update_id: 40, message: { message_id: 40, chat: { id: chat }, text: "/pause" } },
+      headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+    });
+    const afterPause = await call(PRIVATE_BASE, "/telegram/link", { token: a.token });
+    ok(afterPause.body.remindersPaused === true, "/pause shows on GET /telegram/link");
+    await call(PRIVATE_BASE, "/telegram/webhook", {
+      method: "POST", body: { update_id: 41, message: { message_id: 41, chat: { id: chat }, text: "/resume" } },
+      headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
+    });
+    const afterResume = await call(PRIVATE_BASE, "/telegram/link", { token: a.token });
+    ok(afterResume.body.remindersPaused === false, "/resume clears it");
+
+    const setup = await call(PRIVATE_BASE, "/telegram/setup", { method: "POST", admin: true, body: {} });
+    if (setup.status === 503 && setup.body && setup.body.error === "bot_token_missing") {
+      skip("the command menu", "TELEGRAM_BOT_TOKEN is not configured on this worker");
+    } else {
+      ok(setup.status === 200 && setup.body.ok === true, "the command menu is registered", `${setup.status} ${JSON.stringify(setup.body)}`);
+      const state = await call(PRIVATE_BASE, "/telegram/setup", { admin: true });
+      const names = (state.body.commands && state.body.commands.default) || [];
+      for (const cmd of ["start", "status", "letters", "pause", "resume", "help", "unlink"]) {
+        ok(names.includes(cmd), `the menu lists /${cmd}`, JSON.stringify(names));
+      }
+      const arNames = (state.body.commands && state.body.commands.ar) || [];
+      ok(arNames.length === names.length, "the Arabic menu carries the same commands", JSON.stringify(arNames));
+    }
     const unlink = await call(PRIVATE_BASE, "/telegram/link", { method: "DELETE", token: a.token });
     ok(unlink.status === 200, "unlink works");
     const again = await call(PRIVATE_BASE, "/telegram/link", { method: "DELETE", token: a.token });

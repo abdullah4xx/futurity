@@ -31,3 +31,9 @@
 # (the post-quantum tables alone are megabytes). The optional JCE providers are not used.
 -dontwarn org.bouncycastle.**
 -dontwarn javax.naming.**
+
+# Classes that only exist on other runtimes: the annotations are compile-time only, and OkHttp's
+# optional Conscrypt and OpenJSSE platforms are not on Android. They are referenced, never loaded.
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**

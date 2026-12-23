@@ -143,8 +143,27 @@ jobs:
             adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
             adb shell settings put global window_animation_scale 0 || true
             adb logcat -c
-            timeout 1500 adb shell am instrument -w -r -e class "$TEST_CLASS" -e timeout_msec 1200000 -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
-            adb pull /sdcard/Android/data/com.futurity.app/files/results.txt out/results.txt || true
+            adb shell am instrument -w -r -e class "$TEST_CLASS" -e timeout_msec 1200000 -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner > out/instrumentation.txt 2>&1 &
+            INSTR_PID=$!
+            elapsed=0
+            printed=0
+            while kill -0 "$INSTR_PID" 2>/dev/null; do
+              sleep 20
+              elapsed=$((elapsed + 20))
+              adb shell "cat /sdcard/Android/data/com.futurity.app/files/results.txt 2>/dev/null" > out/results-live.txt 2>/dev/null || true
+              total=$(wc -l < out/results-live.txt 2>/dev/null || echo 0)
+              if [ "${total:-0}" -gt "$printed" ]; then
+                tail -n $((total - printed)) out/results-live.txt || true
+                printed=$total
+              fi
+              if [ "$elapsed" -ge 1500 ]; then
+                echo "::warning::the pass reached its 25 minute cap; stopping it"
+                adb shell am force-stop com.futurity.app || true
+                break
+              fi
+            done
+            wait "$INSTR_PID" || true
+            adb shell "cat /sdcard/Android/data/com.futurity.app/files/results.txt 2>/dev/null" > out/results-live.txt || true
             adb logcat -d -s FullPass:* > out/fullpass-logcat.txt || true
             adb logcat -d > out/logcat-full.txt || true
             adb shell pm list packages | grep futurity | tee out/packages.txt || true

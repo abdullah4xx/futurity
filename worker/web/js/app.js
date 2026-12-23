@@ -428,18 +428,30 @@ const dateFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "lon
 const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 function bindVault() {
-  $("fab").addEventListener("click", openCompose);
+  // The bar is the page's one write surface: you type in it, and the cap
+  // carries what you wrote into the drawer, where the only thing left to
+  // decide is when it arrives.
+  const pillInput = $("pill-input");
+  pillInput.addEventListener("input", growPill);
+  pillInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      openCompose({ focus: "when" });
+    }
+  });
+  $("pill-send").addEventListener("click", () => openCompose({ focus: "when" }));
+  $("pill-title").addEventListener("click", () => openCompose({ focus: "title" }));
   $("rail-settings").addEventListener("click", openSettings);
   $("settings-back").addEventListener("click", () => {
     show("view-vault");
     render();
   });
-  $("settings-rain").addEventListener("click", () => {
-    state.rain = !state.rain;
-    localStorage.setItem("futurity.rain", state.rain ? "on" : "off");
-    $("settings-rain").setAttribute("aria-checked", String(state.rain));
-  });
-  $("settings-signout").addEventListener("click", () => $("signout").click());
+  // every node on the vine opens the row it stands for; none of them is
+  // decoration and none of them lies about what it can do
+  for (const row of document.querySelectorAll(".vine__row")) {
+    row.addEventListener("click", () => openSettingRow(row.dataset.row));
+  }
+  $("setting-close").addEventListener("click", closePanel);
   $("signout").addEventListener("click", () => {
     confirmDialog({
       title: "Sign out?",
@@ -454,18 +466,148 @@ function bindVault() {
   });
 }
 
+function setSettingValue(key, text) {
+  const el = document.querySelector(`[data-value="${key}"]`);
+  if (el) el.textContent = text;
+}
+
 function openSettings() {
   const user = state.user || {};
-  $("settings-initial").textContent = String(user.displayName || user.username || "F").trim().charAt(0).toUpperCase();
-  $("settings-name").textContent = user.displayName || user.username || "—";
-  $("settings-username").textContent = user.username ? `@${user.username}` : "—";
+  const handle = user.username ? `@${user.username}` : "—";
+  setSettingValue("account", handle);
+  setSettingValue("appearance", `Black & Gold · ${REDUCED.matches ? "Reduced" : "Balanced"}`);
+  setSettingValue("connection", navigator.onLine ? "Connected" : "Offline");
+  show("view-settings");
+  // the vine is drawn from where the nodes actually landed, so it follows
+  // the type size and the window instead of a picture of a previous layout
+  requestAnimationFrame(drawVine);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawVine);
+}
+
+// The curve is the app's: a crescent that sweeps in from the starburst,
+// bulges left through the middle rows and closes again at the bottom. It is
+// one path through the node centres, so it stays true at any width.
+function drawVine() {
+  const vine = $("vine");
+  if (!vine || vine.offsetParent === null) return;
+  const box = vine.getBoundingClientRect();
+  const nodes = [...vine.querySelectorAll(".vine__node")].map((n) => {
+    const r = n.getBoundingClientRect();
+    return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 };
+  });
+  if (nodes.length < 2) return;
+  const pts = [{ x: nodes[0].x, y: nodes[0].y - 30 }, ...nodes, { x: nodes[nodes.length - 1].x, y: nodes[nodes.length - 1].y + 34 }];
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const dy = (b.y - a.y) * 0.52;
+    d += ` C ${a.x.toFixed(1)} ${(a.y + dy).toFixed(1)} ${b.x.toFixed(1)} ${(b.y - dy).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+  }
+  $("vine-path").setAttribute("d", d);
+  const last = nodes[nodes.length - 1];
+  const spark = $("vine-spark");
+  spark.style.left = `${last.x - 7}px`;
+  spark.style.top = `${last.y + 26}px`;
+}
+
+// One row's detail. Everything here is the page's real state; a row the web
+// cannot honour says so in one line instead of showing a control that would
+// do nothing.
+function openSettingRow(key) {
+  const user = state.user || {};
+  const handle = user.username ? `@${user.username}` : "—";
+  const host = $("setting-body");
+  host.innerHTML = "";
+  const add = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    host.append(n);
+    return n;
+  };
   const sealed = state.letters.filter(isUpcoming).length;
   const opened = state.letters.length - sealed;
-  $("settings-rain").setAttribute("aria-checked", String(state.rain));
-  $("settings-count").textContent = state.letters.length
-    ? `${sealed} sealed, ${opened} opened`
-    : "Nothing sealed yet";
-  show("view-settings");
+
+  if (key === "account") {
+    $("setting-title").textContent = "Account";
+    const who = add("div", "setting__who");
+    const av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = String(user.displayName || user.username || "F").trim().charAt(0).toUpperCase();
+    who.append(av);
+    const names = document.createElement("div");
+    names.className = "rail__who";
+    const name = document.createElement("span");
+    name.className = "setting__name";
+    name.textContent = user.displayName || user.username || "—";
+    const sub = document.createElement("span");
+    sub.className = "setting__handle";
+    sub.textContent = handle;
+    names.append(name, sub);
+    who.append(names);
+    add("p", "setting__line", state.letters.length ? `${sealed} sealed, ${opened} opened` : "Nothing sealed yet");
+    add("p", "setting__line setting__line--quiet", "Your password is the only key. It cannot be reset.");
+    const out = add("button", "btn btn--block", "Sign out");
+    out.type = "button";
+    out.addEventListener("click", () => {
+      closePanel();
+      $("signout").click();
+    });
+  } else if (key === "delivery") {
+    $("setting-title").textContent = "Delivery Channels";
+    add("p", "setting__line", "Letters arrive in this vault, and nowhere else. There is no address or device to connect here.");
+    add("p", "setting__line setting__line--quiet", "The app can also deliver a letter to your phone.");
+  } else if (key === "appearance") {
+    $("setting-title").textContent = "Appearance & Motion";
+    const row = add("div", "setting__switch");
+    const copy = document.createElement("div");
+    copy.className = "settings__copy";
+    const label = document.createElement("span");
+    label.className = "settings__label";
+    label.textContent = "Golden Rain";
+    const body = document.createElement("span");
+    body.className = "setting__line setting__line--quiet";
+    body.textContent = "Localized gold dust on save and reveal";
+    copy.append(label, body);
+    const sw = document.createElement("button");
+    sw.className = "switch";
+    sw.type = "button";
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-checked", String(state.rain));
+    sw.setAttribute("aria-label", "Golden Rain");
+    sw.innerHTML = '<span class="switch__knob"></span>';
+    sw.addEventListener("click", () => {
+      state.rain = !state.rain;
+      localStorage.setItem("futurity.rain", state.rain ? "on" : "off");
+      sw.setAttribute("aria-checked", String(state.rain));
+    });
+    row.append(copy, sw);
+    add("p", "setting__line", `Motion follows this device. It reports ${REDUCED.matches ? "it wants less" : "no preference"}.`);
+    add("p", "setting__line setting__line--quiet", "Black & Gold is the only theme.");
+  } else if (key === "language") {
+    $("setting-title").textContent = "Language";
+    add("p", "setting__line", "This page is written in English.");
+    add("p", "setting__line setting__line--quiet", "The app also reads and writes in Arabic.");
+  } else if (key === "notifications") {
+    $("setting-title").textContent = "Notifications";
+    add("p", "setting__line", "This page does not send notifications.");
+    add("p", "setting__line setting__line--quiet", "The app can tell you when a letter has arrived.");
+  } else if (key === "backup") {
+    $("setting-title").textContent = "Cloud Backup";
+    add("p", "setting__line", "Every letter is stored on the server the moment it is sealed, so there is no separate backup to set up here.");
+    add("p", "setting__line setting__line--quiet", "The app also keeps a copy on your phone.");
+  } else if (key === "connection") {
+    $("setting-title").textContent = "Connection";
+    add("p", "setting__line", `Signed in as ${handle} on ${location.host}.`);
+    add("p", "setting__line setting__line--quiet", "The page talks to this server only. There is no other connection to configure.");
+  } else {
+    $("setting-title").textContent = "Updates";
+    add("p", "setting__line", "This page is served live. It updates the next time it is deployed.");
+    add("p", "setting__line setting__line--quiet", "The app updates from its store.");
+  }
+  showPane("setting");
+  setPanel(true);
 }
 
 // quiet: the vault is already on screen and only its contents changed, so
@@ -805,18 +947,30 @@ const isoDate = (date) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-function openCompose() {
+// The pill grows upward: the bar's bottom is pinned, so a line of text
+// raises the top and nothing else on the screen moves.
+function growPill() {
+  const ta = $("pill-input");
+  ta.style.height = "auto";
+  ta.style.height = Math.min(ta.scrollHeight, 132) + "px";
+}
+
+function openCompose({ focus = "title" } = {}) {
+  // what was typed in the bar comes with it, rather than being typed twice
+  const typed = $("pill-input").value;
+  if (typed.trim() && !$("compose-body").value.trim()) $("compose-body").value = typed;
   showPane("compose");
   setPanel(true);
   setNote($("compose-note"), "");
-  if (window.innerWidth >= 1000) $("compose-title").focus();
+  if (focus === "when") $("compose-date").focus();
+  else if (window.innerWidth >= 1000) $("compose-title").focus();
   else $("compose-body").focus();
 }
 
 function showPane(which) {
-  const next = which === "compose" ? $("panel-compose") : $("panel-reader");
-  $("panel-compose").hidden = which !== "compose";
-  $("panel-reader").hidden = which !== "reader";
+  const panes = { compose: $("panel-compose"), reader: $("panel-reader"), setting: $("panel-setting") };
+  const next = panes[which] || panes.compose;
+  for (const [name, pane] of Object.entries(panes)) pane.hidden = name !== which;
   motion(next, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], T_FAST);
 }
 
@@ -824,9 +978,15 @@ function showPane(which) {
 // step back to a screen the person did not ask for.
 let paneSwap = 0;
 function closePanel() {
+  // whatever is in the drawer stays in the bar, so closing a letter you did
+  // not seal does not throw away what you wrote
+  if (!$("panel-compose").hidden) {
+    $("pill-input").value = $("compose-body").value;
+    growPill();
+  }
   setPanel(false);
   releaseCard();
-  if ($("panel-reader").hidden) {
+  if ($("panel-reader").hidden && $("panel-setting").hidden) {
     showPane("compose");
     return;
   }
@@ -888,10 +1048,12 @@ async function onSeal(event) {
     });
     $("compose-title").value = "";
     $("compose-body").value = "";
+    $("pill-input").value = "";
+    growPill();
     resetDelivery();
     $("compose-count").textContent = "0 characters";
     $("compose-note").textContent = "";
-    rainBurst(46, $("fab"));
+    rainBurst(46, $("pill"));
     turnMark();
     toast("Sealed inside your vault.");
     setPanel(false);
@@ -1096,4 +1258,5 @@ function rainBurst(count = 46, origin = null) {
 }
 
 window.addEventListener("resize", paintGrain);
+window.addEventListener("resize", drawVine);
 boot();

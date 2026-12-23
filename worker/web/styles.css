@@ -167,7 +167,7 @@ h1, h2, h3, p { margin: 0; }
 .btn:disabled { opacity: 0.55; cursor: default; transform: none; }
 .btn--send { padding-right: 6px; gap: var(--s3); }
 .btn--field { min-height: 44px; padding: 10px 18px; font-size: 14.5px; letter-spacing: 0.3px; }
-.btn:hover .btn__cap, .fab:hover .fab__cap { box-shadow: 0 0 22px rgba(214, 175, 98, 0.55); }
+.btn:hover .btn__cap { box-shadow: 0 0 22px rgba(214, 175, 98, 0.55); }
 .btn__cap {
   width: 36px; height: 36px; padding: 9px; border-radius: var(--r-pill);
   background: linear-gradient(140deg, #9c762f, #d9b262 42%, #fff1c2 62%, #9a732e);
@@ -175,7 +175,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .btn--loading span { opacity: 0.6; }
 .btn:focus-visible, .chip:focus-visible, .tab:focus-visible, .icon-btn:focus-visible,
-.link:focus-visible, .fab:focus-visible {
+.link:focus-visible {
   outline: 2px solid rgba(232, 199, 125, 0.85);
   outline-offset: 2px;
 }
@@ -427,6 +427,63 @@ h1, h2, h3, p { margin: 0; }
 .settings__body { color: var(--text-2); font-size: 13.5px; line-height: 1.6; text-wrap: pretty; }
 .settings__row--switch { align-items: flex-start; justify-content: space-between; }
 .settings__copy { display: grid; gap: 6px; }
+/* the app's settings are eight nodes on one vine: the curve sweeps in from
+   the starburst at the top, bulges left through the middle rows and closes
+   again at the bottom. Each node is a gold ring with the app's own icon; the
+   label hangs to its left, right-aligned, with the value under it and a
+   hairline under that. */
+.vine { position: relative; padding: 4px 0 44px; }
+.vine__line {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  overflow: visible; pointer-events: none;
+}
+.vine__line path { fill: none; stroke: rgba(214, 175, 98, 0.72); stroke-width: 1.4; stroke-linecap: round; }
+.vine__spark { position: absolute; width: 14px; height: 14px; color: rgba(214, 175, 98, 0.8); pointer-events: none; }
+.vine__row {
+  position: relative;
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s4);
+  width: 100%; height: 62px; padding: 0;
+  border: 0; background: none; cursor: pointer; text-align: right;
+  -webkit-tap-highlight-color: transparent;
+}
+.vine__copy { display: grid; gap: 4px; justify-items: end; padding-right: 6px; }
+.vine__label {
+  font-family: var(--display); font-size: 21px; line-height: 1;
+  color: #efe9dc; letter-spacing: 0.2px;
+}
+.vine__value {
+  font-family: var(--display); font-size: 13.5px; line-height: 1.15;
+  color: var(--text-3); padding-bottom: 4px;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(270deg, rgba(168, 137, 79, 0.45), rgba(168, 137, 79, 0)) 1;
+  transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.vine__row:hover .vine__value { color: var(--text-2); }
+.vine__row:active .vine__node { transform: scale(0.96); }
+.vine__node {
+  width: 44px; height: 44px; margin-right: var(--inset, 0px);
+  display: grid; place-items: center;
+  border: 1px solid rgba(168, 137, 79, 0.55); border-radius: 50%;
+  color: var(--gold);
+  background: radial-gradient(circle at 50% 42%, rgba(22, 18, 12, 0.92), rgba(4, 4, 4, 0.92));
+  transition: transform var(--t-tap) var(--ease), border-color var(--fast) var(--ease);
+}
+.vine__row:hover .vine__node { border-color: rgba(214, 175, 98, 0.85); }
+.vine__node svg { width: 20px; height: 20px; }
+
+/* one row's detail: the panel the node opens. Nothing here is a switch that
+   does nothing: it is the row's real state, or the plain reason it has none
+   on the web. */
+.setting { display: grid; gap: var(--s4); padding: var(--s5) 0 var(--s7); }
+.setting__who { display: flex; align-items: center; gap: var(--s3); }
+.setting__name { font-family: var(--display); font-size: 24px; line-height: 1.1; }
+.setting__handle { font-size: 12.5px; color: var(--text-3); }
+.setting__line { font-size: 14px; line-height: 1.65; color: var(--text-2); text-wrap: pretty; }
+.setting__line--quiet { color: var(--text-3); font-size: 13px; }
+.setting__switch { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.setting__switch .settings__copy { gap: 4px; }
+.setting__switch .settings__label { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); }
+
 /* the app's switch: a gold track when it is on, a plain one when it is not,
    and only the knob moves */
 .switch {
@@ -647,41 +704,122 @@ h1, h2, h3, p { margin: 0; }
 @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes reveal { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 
-/* ── fab ──────────────────────────────────────────────────────────── */
-.fab {
-  position: fixed; left: var(--gutter); right: var(--gutter); bottom: calc(18px + env(safe-area-inset-bottom));
-  z-index: 30; height: 56px;
-  display: flex; align-items: center; justify-content: center; gap: var(--s3);
-  font-family: var(--ui); font-size: 15px; font-weight: 500; color: var(--text);
-  background: rgba(20, 17, 11, 0.94);
-  border: 1px solid var(--gold-border);
-  border-radius: var(--r-pill);
-  backdrop-filter: blur(10px);
-  cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-  transition: transform 180ms var(--ease), border-color var(--fast) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s;
+/* ── the pill ───────────────────────────────────────────────────────
+   The app's own input bar (FmPillInputBar): a 46px track with a 23px
+   radius over near-black, a gold hairline that is dim at the left and
+   bright at the right, and a 52px cap sitting three pixels proud of it
+   top and bottom, so the track's rounded end hides behind the cap and
+   the two read as one object. It grows upward only: the bar's bottom is
+   pinned to the viewport, so a second line raises the top and nothing
+   else moves. */
+.cpill {
+  position: fixed; left: var(--gutter); right: var(--gutter);
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 30;
+  min-height: 52px;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.62));
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s;
 }
-.fab:active { transform: scale(0.985); }
 /* the drawer is open: the bar that opened it leaves the screen, so there is
-   never a second door next to the one already open, and the letters behind
-   it step back so nothing is sliced by the edge and still competing */
-body.is-writing .fab {
+   never a second door next to the one already open */
+body.is-writing .cpill {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: translateY(10px);
   transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s linear var(--t-fast);
 }
+.cpill__track {
+  position: relative;
+  margin: 0 26px 3px 0;
+  min-height: 46px;
+  padding: 8px 60px 8px 22px;
+  display: flex; align-items: center;
+  border: 1px solid transparent;
+  border-radius: 23px;
+  background:
+    linear-gradient(180deg, rgba(12, 11, 10, 0.90), rgba(12, 11, 10, 0.90)) padding-box,
+    linear-gradient(100deg, rgba(96, 79, 49, 0.80) 0%, rgba(146, 120, 72, 0.92) 46%, rgba(218, 185, 109, 0.98) 82%, rgba(214, 175, 98, 0.90) 100%) border-box;
+  backdrop-filter: blur(10px);
+}
+/* focus brightens the hairline, it does not move it: the same line at full
+   strength, drawn as an overlay so the change costs no layout */
+.cpill__track::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit;
+  border: 1px solid transparent;
+  background: linear-gradient(100deg, rgba(150, 124, 74, 0.95) 0%, rgba(232, 203, 140, 1) 62%, rgba(255, 241, 194, 1) 100%) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+  pointer-events: none;
+}
+.cpill:focus-within .cpill__track::after { opacity: 1; }
+/* the app's script face, at the app's size: 18sp of Caveat, the same face
+   the letter bodies use, so the bar is a page of the same book */
+.cpill__input {
+  flex: 1 1 auto; min-width: 0; width: 100%;
+  display: block;
+  border: 0; outline: 0; background: none; resize: none;
+  padding: 0;
+  font-family: var(--display);
+  font-size: 18px; line-height: 1.32;
+  color: var(--text);
+  caret-color: var(--gold);
+  max-height: 132px;
+  overflow-y: auto;
+}
+.cpill__input::placeholder { color: #8a8578; opacity: 1; font-size: 17px; }
+.cpill__cap {
+  position: absolute; right: 0; bottom: 0;
+  width: 52px; height: 52px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(160deg, #1a1713 0%, #0d0c0a 72%) padding-box,
+    linear-gradient(100deg, rgba(96, 79, 49, 0.85) 0%, rgba(218, 185, 109, 0.98) 68%, rgba(214, 175, 98, 0.85) 100%) border-box;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.cpill__send {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; cursor: pointer;
+  transition: transform var(--t-tap) var(--ease);
+}
+.cpill__send:active { transform: scale(0.94); }
+.cpill__plane {
+  width: 23px; height: 23px;
+  fill: #c9a45c;
+  transform: translate(-1px, 1px) rotate(-2deg);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+/* the dust inside the cap is the app's: a few gold motes caught in the
+   glass, fixed in place, never animated */
+.cpill__dust { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.cpill__dust i { position: absolute; width: 2.5px; height: 2.5px; border-radius: 50%; background: #d6af62; opacity: 0.42; }
+.cpill__dust i:nth-child(1) { left: 12px; top: 13px; opacity: 0.3; }
+.cpill__dust i:nth-child(2) { left: 33px; top: 26px; opacity: 0.5; }
+.cpill__dust i:nth-child(3) { left: 16px; top: 31px; opacity: 0.28; }
+.cpill__dust i:nth-child(4) { left: 31px; top: 12px; opacity: 0.34; }
+.cpill__dust i:nth-child(5) { left: 21px; top: 39px; opacity: 0.3; }
+/* the small plus, cream, at the cap's top right: one more thing you can
+   give this letter before it goes */
+.cpill__plus {
+  position: absolute; top: -2px; right: -2px;
+  width: 26px; height: 26px;
+  display: grid; place-items: center;
+  border: 0; background: none; padding: 0; cursor: pointer;
+  color: #efe9dc;
+}
+.cpill__plus svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; opacity: 0.92; }
+.cpill__plus:hover svg { opacity: 1; }
 /* the letters are behind the drawer, so they stop moving with the wheel:
    scrolling them while a sheet covers them is scrolling something you
    cannot see. The scroll position is kept, so closing returns to it. */
 body.is-writing .vault { opacity: 0.35; overflow: hidden; }
 .vault { transition: opacity var(--t-move) var(--ease); }
-.fab__cap {
-  width: 30px; height: 30px; padding: 7px; border-radius: var(--r-pill);
-  background: linear-gradient(140deg, #9c762f, #d9b262 42%, #fff1c2 62%, #9a732e);
-  fill: #0a0805;
-}
 
 /* ── dialog, toast, rain ──────────────────────────────────────────── */
 .scrim {
@@ -813,7 +951,7 @@ body.is-writing .vault { opacity: 0.35; overflow: hidden; }
      under the content, only narrower than the window. */
   /* the bar belongs to the letters it acts on, so it sits under that column,
      not under the window. */
-  .fab { display: flex; left: 268px; right: 0; width: min(420px, calc(100% - var(--s8))); margin: 0 auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .cpill { left: 268px; right: 0; width: min(420px, calc(100% - var(--s8))); margin: 0 auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
   .vault { padding: var(--s7) var(--s7) 140px; max-width: 780px; margin: 0 auto; overflow-y: auto; height: 100dvh; }
   .vault__title { font-size: 34px; }
   .letters { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); }

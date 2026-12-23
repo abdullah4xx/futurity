@@ -97,4 +97,6 @@ jobs:
           # The landing page links to releases/latest/download/Futurity-latest.apk,
           # so every release carries the same fixed name as well as the
           # version-stamped one. The link keeps working without a page change.
-          gh release upload "v$version" "$apk#Futurity-latest.apk" --clobber
+          latest="$RUNNER_TEMP/Futurity-latest.apk"
+          cp "$apk" "$latest"
+          gh release upload "v$version" "$latest" --clobber

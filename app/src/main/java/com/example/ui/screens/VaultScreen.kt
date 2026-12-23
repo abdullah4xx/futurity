@@ -49,9 +49,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1056,38 +1053,8 @@ private fun SealedEnvelopeCard(
                                     )
                                 }
                         } else {
-                            // The body wraps inside the card and the card grows with it. A letter long
-                            // enough to fill the screen scrolls inside itself rather than running off
-                            // the card, so no part of what the person wrote is ever cut away.
-                            val bodyScroll = rememberScrollState()
                             Text(
                                 text = message.content,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 420.dp)
-                                    .verticalScroll(bodyScroll)
-                                    .onGloballyPositioned { coords ->
-                                        android.util.Log.i(
-                                            "FuturityBodyNode",
-                                            "id=${message.id} pos=${coords.positionInRoot()}" +
-                                                " size=${coords.size.width}x${coords.size.height}" +
-                                                " cardW=${cardSize.width}"
-                                        )
-                                    },
-                                softWrap = true,
-                                // Reports the drawn paragraph and the card it sits in, in one line,
-                                // so a device frame can be explained instead of argued about.
-                                onTextLayout = { layout ->
-                                    android.util.Log.i(
-                                        "FuturityBody",
-                                        "id=${message.id} size=${layout.size.width}x${layout.size.height}" +
-                                            " lines=${layout.lineCount} ovW=${layout.didOverflowWidth}" +
-                                            " ovH=${layout.didOverflowHeight} cardW=${cardSize.width}" +
-                                            " contentW=${cardSize.width - 2 * with(density) { 15.dp.toPx() }}" +
-                                            " lineEnd0=${layout.getLineEnd(0)} lineWidth0=${layout.multiParagraph.getLineWidth(0)}" +
-                                            " lineRight0=${layout.getLineRight(0)} lineLeft0=${layout.getLineLeft(0)}"
-                                    )
-                                },
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontFamily = appDisplayFontFamily(language, useSystemFont),
                                     fontSize = if (isArabic) 20.sp else 22.sp,

@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.core.localization.AppLanguage
+import com.example.core.localization.AppStrings
 import com.example.core.localization.LocalAppLanguage
 import com.example.core.util.OwnerRule
 import com.example.core.localization.LocalAppStrings
@@ -105,6 +106,7 @@ import com.example.core.update.AppUpdateStatus
 import com.example.data.model.AppPreferences
 import com.example.data.model.AppThemeStyle
 import com.example.data.model.BackendHealth
+import com.example.data.model.ConnectionState
 import com.example.data.remote.FuturityApi
 import com.example.data.model.BackupFrequency
 import com.example.data.model.CapsuleMessage
@@ -120,6 +122,8 @@ import com.example.ui.components.SettingsTourPreferences
 import com.example.ui.components.SpotlightTourStep
 import com.example.ui.theme.ArefRuqaaFamily
 import com.example.ui.theme.CaveatFamily
+import com.example.ui.state.ConnectionSummary
+import com.example.ui.state.connectionSummary
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmSpacing
@@ -195,6 +199,8 @@ fun SettingsScreen(
     onGetTelegramLink: (suspend () -> Result<com.example.data.model.TelegramLinkStatus>) = { Result.failure(IllegalStateException("OFFLINE")) },
     onCreateTelegramLink: (suspend () -> Result<com.example.data.model.TelegramLinkCode>) = { Result.failure(IllegalStateException("OFFLINE")) },
     onUnlinkTelegram: (suspend () -> Result<Unit>) = { Result.failure(IllegalStateException("OFFLINE")) },
+    connection: com.example.data.model.ConnectionState = com.example.data.model.ConnectionState(),
+    onRefreshConnection: () -> Unit = {},
     onSaveConnectionSettings: (String, String) -> Unit = { _, _ -> },
     onSyncVaultNow: (suspend () -> Result<Int>) = { Result.failure(IllegalStateException("OFFLINE")) },
     onProbeBackend: (suspend (String?) -> BackendHealth) = { target ->
@@ -220,6 +226,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val isArabic = language == AppLanguage.AR
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    // Opening Settings re-checks the connection, so the row is never a stale guess.
+    LaunchedEffect(Unit) { onRefreshConnection() }
 
     val openWebVault: () -> Unit = {
         val target = preferences.serverUrl.trim().takeIf { it.startsWith("https://") } ?: FuturityApi.PUBLIC_BASE
@@ -385,7 +394,7 @@ fun SettingsScreen(
                 SpeedDialSectionItem(
                     section = SettingsSection.CONNECTION,
                     label = strings.sectionConnection,
-                    summary = if (preferences.serverUrl.isNotBlank()) strings.connectionConfiguredBadge else strings.connectionOfflineValue,
+                    summary = connectionSummaryLabel(connection, strings),
                     icon = FmIcons.Offline,
                     arcInset = 12.dp
                 )
@@ -800,6 +809,8 @@ fun SettingsScreen(
                             onGetTelegramLink = onGetTelegramLink,
                             onCreateTelegramLink = onCreateTelegramLink,
                             onUnlinkTelegram = onUnlinkTelegram,
+                            connection = connection,
+                            onRefreshConnection = onRefreshConnection,
                             onOpenWebVault = openWebVault,
                             onSaveConnectionSettings = onSaveConnectionSettings,
                             onSyncVaultNow = onSyncVaultNow,
@@ -1409,6 +1420,8 @@ private fun OpenCanvasSectionPanel(
     onGetTelegramLink: suspend () -> Result<com.example.data.model.TelegramLinkStatus>,
     onCreateTelegramLink: suspend () -> Result<com.example.data.model.TelegramLinkCode>,
     onUnlinkTelegram: suspend () -> Result<Unit>,
+    connection: com.example.data.model.ConnectionState,
+    onRefreshConnection: () -> Unit,
     onOpenWebVault: () -> Unit,
     onSaveConnectionSettings: (String, String) -> Unit,
     onSyncVaultNow: suspend () -> Result<Int>,
@@ -1553,7 +1566,9 @@ private fun OpenCanvasSectionPanel(
                     onSaveDeliveryChannels = onSaveDeliveryChannels,
                     onGetTelegramLink = onGetTelegramLink,
                     onCreateTelegramLink = onCreateTelegramLink,
-                    onUnlinkTelegram = onUnlinkTelegram
+                    onUnlinkTelegram = onUnlinkTelegram,
+                    connection = connection,
+                    onRefreshConnection = onRefreshConnection
                 )
             }
 
@@ -1684,7 +1699,9 @@ private fun OpenCanvasSectionPanel(
                 ConnectionSectionPanel(
                     preferences = preferences,
                     onSaveConnection = onSaveConnectionSettings,
-                    onProbeBackend = onProbeBackend
+                    onProbeBackend = onProbeBackend,
+                    connection = connection,
+                    onRefreshConnection = onRefreshConnection
                 )
             }
 
@@ -1977,3 +1994,13 @@ private fun OpenUnderlinedOption(
         )
     }
 }
+
+/** The Settings row's one-line answer, read from the shared connection state. */
+private fun connectionSummaryLabel(connection: ConnectionState, strings: AppStrings): String =
+    when (connectionSummary(connection)) {
+        ConnectionSummary.CONNECTED -> strings.connectionConnectedValue
+        ConnectionSummary.CHECKING -> strings.connectionCheckingValue
+        ConnectionSummary.SIGNED_OUT -> strings.connectionSignedOutValue
+        ConnectionSummary.OFFLINE -> strings.connectionOfflineValue
+        ConnectionSummary.UNCHECKED -> strings.connectionUncheckedValue
+    }

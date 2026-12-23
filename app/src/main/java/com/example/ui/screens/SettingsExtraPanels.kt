@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import com.example.core.localization.AppLanguage
+import com.example.core.localization.AppStrings
 import com.example.data.model.BackendHealth
 import com.example.data.model.TelegramLinkCode
 import com.example.data.model.TelegramLinkStatus
@@ -97,6 +98,8 @@ import com.example.data.model.MessageType
 import com.example.ui.components.FmRecessedSwitch
 import com.example.ui.components.FmSculptedButton
 import com.example.ui.components.FmWavyProgressBar
+import com.example.ui.state.TelegramFailure
+import com.example.ui.state.telegramFailure
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmRadius
@@ -120,7 +123,9 @@ fun DeliveryChannelsSectionPanel(
     ) -> Unit,
     onGetTelegramLink: (suspend () -> Result<TelegramLinkStatus>) = { Result.failure(IllegalStateException("OFFLINE")) },
     onCreateTelegramLink: (suspend () -> Result<TelegramLinkCode>) = { Result.failure(IllegalStateException("OFFLINE")) },
-    onUnlinkTelegram: (suspend () -> Result<Unit>) = { Result.failure(IllegalStateException("OFFLINE")) }
+    onUnlinkTelegram: (suspend () -> Result<Unit>) = { Result.failure(IllegalStateException("OFFLINE")) },
+    connection: com.example.data.model.ConnectionState = com.example.data.model.ConnectionState(),
+    onRefreshConnection: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -134,6 +139,8 @@ fun DeliveryChannelsSectionPanel(
     var tgLinkCode by remember { mutableStateOf<TelegramLinkCode?>(null) }
     var tgBusy by remember { mutableStateOf(false) }
     var tgMessage by remember { mutableStateOf<String?>(null) }
+    // Before the first check the state is unknown, so the flow is offered and the server decides.
+    val telegramAvailable = connection.signedIn || connection.checkedAt == 0L
 
     LaunchedEffect(Unit) {
         onGetTelegramLink().onSuccess { tgStatus = it }
@@ -409,8 +416,9 @@ fun DeliveryChannelsSectionPanel(
                                         tgLinkCode = null
                                         tgMessage = if (isArabic) "تم فك الربط" else "Unlinked"
                                     }
-                                    .onFailure {
-                                        tgMessage = if (isArabic) "تعذر فك الربط" else "Could not unlink"
+                                    .onFailure { failure ->
+                                        tgMessage = telegramFailureMessage(telegramFailure(failure), strings)
+                                        onRefreshConnection()
                                     }
                                 tgBusy = false
                             }
@@ -421,7 +429,7 @@ fun DeliveryChannelsSectionPanel(
                     }
                 } else {
                     TextButton(
-                        enabled = !tgBusy,
+                        enabled = !tgBusy && telegramAvailable,
                         onClick = {
                             tgBusy = true
                             tgMessage = null
@@ -431,8 +439,10 @@ fun DeliveryChannelsSectionPanel(
                                         tgLinkCode = code
                                         tgMessage = if (isArabic) "افتح البوت واضغط Start لإتمام الربط" else "Open the bot and tap Start to finish linking"
                                     }
-                                    .onFailure {
-                                        tgMessage = if (isArabic) "سجّل الدخول أو تحقق من الاتصال أولاً" else "Sign in or check connection first"
+                                    .onFailure { failure ->
+                                        // Say what actually failed instead of calling a signed-in account "not connected".
+                                        tgMessage = telegramFailureMessage(telegramFailure(failure), strings)
+                                        onRefreshConnection()
                                     }
                                 tgBusy = false
                             }
@@ -459,8 +469,9 @@ fun DeliveryChannelsSectionPanel(
                                         if (isArabic) "لم يتم الربط بعد" else "Not linked yet"
                                     }
                                 }
-                                .onFailure {
-                                    tgMessage = if (isArabic) "تعذر فحص الحالة" else "Could not refresh status"
+                                .onFailure { failure ->
+                                    tgMessage = telegramFailureMessage(telegramFailure(failure), strings)
+                                    onRefreshConnection()
                                 }
                             tgBusy = false
                         }
@@ -1053,7 +1064,9 @@ fun ConnectionSectionPanel(
     onSaveConnection: (url: String, password: String) -> Unit,
     onProbeBackend: (suspend (String?) -> BackendHealth) = { target ->
         BackendHealth(reachable = false, publicUrl = target ?: FuturityApi.PUBLIC_BASE, errorCode = "offline")
-    }
+    },
+    connection: com.example.data.model.ConnectionState = com.example.data.model.ConnectionState(),
+    onRefreshConnection: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -1069,14 +1082,18 @@ fun ConnectionSectionPanel(
     var urlError by remember { mutableStateOf<String?>(null) }
     var savedBanner by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
-    var health by remember { mutableStateOf<BackendHealth?>(null) }
+    // Only a custom server gets a probe of its own; the app's own server is the shared state.
+    var customHealth by remember { mutableStateOf<BackendHealth?>(null) }
 
     val runProbe: (String) -> Unit = { candidate ->
-        if (!checking) {
+        val clean = candidate.trim().trimEnd('/').ifBlank { defaultWorkerUrl }
+        if (clean == defaultWorkerUrl) {
+            customHealth = null
+            onRefreshConnection()
+        } else if (!checking) {
             checking = true
             scope.launch {
-                val res = onProbeBackend(candidate.trim().trimEnd('/').ifBlank { defaultWorkerUrl })
-                health = res
+                customHealth = onProbeBackend(clean)
                 checking = false
             }
         }
@@ -1111,20 +1128,21 @@ fun ConnectionSectionPanel(
                 style = MaterialTheme.typography.bodyLarge,
                 color = palette.textSecondary
             )
+            val shown = customHealth
+            val reachable = shown?.reachable ?: connection.reachable
+            val pending = checking || (shown == null && connection.checking)
+            val latency = shown?.latencyMs ?: connection.latencyMs
+            val signedIn = connection.signedIn
             val statusColor = when {
-                checking -> palette.accentLight
-                health?.reachable == true -> brightCore
-                health == null -> palette.textSecondary
+                pending -> palette.accentLight
+                !signedIn -> MaterialTheme.colorScheme.error
+                reachable -> brightCore
                 else -> MaterialTheme.colorScheme.error
             }
             val statusText = when {
-                checking -> if (isArabic) "جارٍ الفحص…" else "Checking…"
-                health?.reachable == true -> if (isArabic) {
-                    "متصل • ${health!!.latencyMs} ms"
-                } else {
-                    "Connected • ${health!!.latencyMs} ms"
-                }
-                health == null -> if (isArabic) "غير مفحوص" else "Not checked"
+                pending -> strings.connectionCheckingValue
+                !signedIn -> strings.connectionSignedOutValue
+                reachable -> if (isArabic) "متصل • $latency ms" else "Connected • $latency ms"
                 else -> if (isArabic) "تعذر الاتصال" else "Unreachable"
             }
             Text(
@@ -1134,7 +1152,7 @@ fun ConnectionSectionPanel(
             )
         }
 
-        val privateUrl = health?.privateBaseUrl.orEmpty()
+        val privateUrl = (customHealth?.privateBaseUrl ?: connection.privateBaseUrl).orEmpty()
         if (privateUrl.isNotBlank()) {
             Text(
                 text = (if (isArabic) "خادم الرسائل الخاص: " else "Private vault worker: ") +
@@ -1528,4 +1546,12 @@ private fun HairlineGoldDivider() {
             .height(1.dp)
             .background(palette.divider.copy(alpha = 0.50f))
     )
+}
+
+/** One place that turns a Telegram link failure into words, so "not connected" is never a guess. */
+private fun telegramFailureMessage(failure: TelegramFailure, strings: AppStrings): String = when (failure) {
+    TelegramFailure.SIGNED_OUT -> strings.telegramSignInFirst
+    TelegramFailure.SESSION_EXPIRED -> strings.telegramSessionExpired
+    TelegramFailure.OFFLINE -> strings.telegramOffline
+    TelegramFailure.SERVER -> strings.telegramServerRefused
 }

@@ -655,6 +655,30 @@ class AppStrings(
     val connectionConfiguredBadge: String
         get() = if (language == AppLanguage.AR) "مُهيّأ" else "Configured"
 
+    val connectionConnectedValue: String
+        get() = if (language == AppLanguage.AR) "متصل" else "Connected"
+
+    val connectionCheckingValue: String
+        get() = if (language == AppLanguage.AR) "جارٍ الفحص…" else "Checking…"
+
+    val connectionSignedOutValue: String
+        get() = if (language == AppLanguage.AR) "غير مسجل الدخول" else "Not signed in"
+
+    val connectionUncheckedValue: String
+        get() = if (language == AppLanguage.AR) "غير مفحوص" else "Not checked"
+
+    val telegramSignInFirst: String
+        get() = if (language == AppLanguage.AR) "سجّل الدخول الأول، وبعدين اطلب كود الربط" else "Sign in first, then ask for a link code"
+
+    val telegramSessionExpired: String
+        get() = if (language == AppLanguage.AR) "انتهت جلستك. سجّل الدخول تاني واطلب كود جديد" else "Your session expired. Sign in again and request a new code"
+
+    val telegramOffline: String
+        get() = if (language == AppLanguage.AR) "مفيش اتصال بالسيرفر. جرّب تاني" else "Could not reach the server. Try again"
+
+    val telegramServerRefused: String
+        get() = if (language == AppLanguage.AR) "السيرفر رفض الطلب. جرّب بعد لحظة" else "The server refused the request. Try again in a moment"
+
     val connectionSavedFeedback: String
         get() = if (language == AppLanguage.AR) "تم حفظ إعدادات الاتصال" else "Connection saved"
 

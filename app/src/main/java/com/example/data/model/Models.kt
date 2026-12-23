@@ -197,6 +197,27 @@ data class BackendHealth(
     val errorCode: String? = null
 )
 
+/**
+ * The one answer to "is this device connected?", shared by every screen that asks.
+ *
+ * It is built from two facts the app can check for itself: whether a session is stored, and
+ * whether the server answers. A screen that renders its own guess (a blank preference, a stale
+ * flag) is how Settings came to say "Not connected" while the connection page said "Connected".
+ */
+data class ConnectionState(
+    val signedIn: Boolean = false,
+    val reachable: Boolean = false,
+    val latencyMs: Long = 0L,
+    val publicUrl: String = "",
+    val privateBaseUrl: String = "",
+    val checking: Boolean = false,
+    val checkedAt: Long = 0L,
+    val errorCode: String? = null
+) {
+    /** Signed in and the server answers: the app can do anything a signed-in person can do. */
+    val connected: Boolean get() = signedIn && reachable
+}
+
 data class TelegramLinkStatus(
     val linked: Boolean,
     val tgUsername: String = "",

@@ -61,6 +61,7 @@ import com.example.ui.theme.FutureMeTheme
 import com.example.ui.theme.LocalFmPalette
 import android.content.Intent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     private val openVaultSignal = androidx.compose.runtime.mutableStateOf(false)
@@ -121,6 +122,8 @@ fun FutureMeApp(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
+    val connection by viewModel.connection.collectAsStateWithLifecycle()
+    val appScope = androidx.compose.runtime.rememberCoroutineScope()
     var splashFinished by rememberSaveable { mutableStateOf(false) }
 
     val targetLanguage = state.preferences.language
@@ -383,6 +386,8 @@ fun FutureMeApp(
                                 onGetTelegramLink = viewModel::getTelegramLink,
                                 onCreateTelegramLink = viewModel::createTelegramLink,
                                 onUnlinkTelegram = viewModel::unlinkTelegram,
+                                connection = connection,
+                                onRefreshConnection = { appScope.launch { viewModel.refreshConnection() } },
                                 onListInvites = viewModel::listInvites,
                                 onCreateInvite = viewModel::createInvite,
                                 onRevokeInvite = viewModel::revokeInvite,

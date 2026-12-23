@@ -2314,19 +2314,29 @@ private fun FmTabletSettingsSnake(
                         val rowIndex = index / perRow
                         val columnIndex = index % perRow
                         val labelAbove = !(columnIndex == 0 && rowIndex > 0)
-                        val labelWidth = colWidth - 44.dp
-                        Column(
-                            horizontalAlignment = if (isArabic) Alignment.End else Alignment.Start,
+                        val labelWidth = colWidth - nodeSize - 12.dp
+                        Box(
+                            contentAlignment = when {
+                                labelAbove && isArabic -> Alignment.BottomEnd
+                                labelAbove -> Alignment.BottomStart
+                                isArabic -> Alignment.TopEnd
+                                else -> Alignment.TopStart
+                            },
                             modifier = Modifier
                                 .absoluteOffset(
-                                    x = point.x.dp - labelWidth / 2,
-                                    y = if (labelAbove) {
-                                        point.y.dp - nodeSize / 2 - 12.dp - 62.dp
+                                    x = if (isArabic) {
+                                        point.x.dp - nodeSize / 2 - labelWidth
                                     } else {
-                                        point.y.dp + nodeSize / 2 + 12.dp
+                                        point.x.dp - nodeSize / 2
+                                    },
+                                    y = if (labelAbove) {
+                                        point.y.dp - nodeSize / 2 - 10.dp - 52.dp
+                                    } else {
+                                        point.y.dp + nodeSize / 2 + 10.dp
                                     }
                                 )
                                 .width(labelWidth)
+                                .height(52.dp)
                                 .graphicsLayer {
                                     val start = 0.16f + index * 0.075f
                                     val p = ((reveal.value - start) / 0.30f).coerceIn(0f, 1f)
@@ -2335,6 +2345,10 @@ private fun FmTabletSettingsSnake(
                                 }
                                 .clickable { onOpenSection(item.section) }
                         ) {
+                            Column(
+                                horizontalAlignment = if (isArabic) Alignment.End else Alignment.Start,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.titleMedium.copy(
@@ -2374,6 +2388,7 @@ private fun FmTabletSettingsSnake(
                                         )
                                     )
                             )
+                            }
                         }
                     }
                 }

@@ -171,5 +171,7 @@ val stageRobolectricJars by tasks.registering(Sync::class) {
 tasks.withType<Test>().configureEach {
   dependsOn(stageRobolectricJars)
   systemProperty("robolectric.offline", "true")
+  // Compose's captureToImage goes through PixelCopy; on Robolectric that needs the hardware path.
+  systemProperty("robolectric.pixelCopyRenderMode", "hardware")
   systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
 }

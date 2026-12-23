@@ -127,6 +127,7 @@ import com.example.ui.components.FmSunburstIcon
 import com.example.ui.components.GoldenRainCascadeOverlay
 import com.example.ui.theme.CaveatFamily
 import com.example.ui.theme.FmIcons
+import androidx.compose.ui.text.style.TextDirection
 import com.example.core.util.JoinLink
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmRadius
@@ -741,7 +742,8 @@ fun AuthScreen(
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 14.sp,
-                                letterSpacing = 1.sp
+                                letterSpacing = 1.sp,
+                                textDirection = TextDirection.Ltr
                             ),
                             color = palette.accentSpecular,
                             modifier = Modifier.testTag("auth_invite_applied_code")

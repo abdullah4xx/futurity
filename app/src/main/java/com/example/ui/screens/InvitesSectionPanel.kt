@@ -21,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.localization.AppStrings
@@ -145,26 +148,23 @@ fun InvitesSectionPanel(
             .testTag("settings_invites_panel"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = strings.inviteOwnerNotice,
-                fontFamily = supportingFamily,
-                fontSize = 12.5.sp,
-                color = palette.textMuted,
-                modifier = Modifier.weight(1f)
-            )
-            FmSculptedButton(
-                text = if (isCreating) strings.inviteCreatingLabel else strings.inviteCreateButton,
-                icon = if (isCreating) null else FmIcons.Add,
-                enabled = !isCreating,
-                onClick = { scope.launch { create() } },
-                testTag = "create_invite_button"
-            )
-        }
+        // The notice sits on its own line, above the button, on purpose: the
+        // button fills the width it is given, so sharing a row with it leaves a
+        // weighted Text with nothing and it wraps one character per line.
+        Text(
+            text = strings.inviteOwnerNotice,
+            fontFamily = supportingFamily,
+            fontSize = 12.5.sp,
+            color = palette.textMuted,
+            modifier = Modifier.fillMaxWidth()
+        )
+        FmSculptedButton(
+            text = if (isCreating) strings.inviteCreatingLabel else strings.inviteCreateButton,
+            icon = if (isCreating) null else FmIcons.Add,
+            enabled = !isCreating,
+            onClick = { scope.launch { create() } },
+            testTag = "create_invite_button"
+        )
 
         justCreated?.let { item ->
             Box(
@@ -182,7 +182,8 @@ fun InvitesSectionPanel(
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.sp,
-                        color = palette.accentSpecular
+                        color = palette.accentSpecular,
+                        style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
                     )
                     Text(
                         text = strings.inviteShareLinkLabel,
@@ -195,6 +196,7 @@ fun InvitesSectionPanel(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         color = palette.textSecondary,
+                        style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                         modifier = Modifier.testTag("new_invite_link")
                     )
                     Text(
@@ -237,20 +239,25 @@ fun InvitesSectionPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = strings.inviteListTitle,
-                fontFamily = supportingFamily,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textSecondary,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = strings.inviteExpiresInDaysLabel,
-                fontFamily = supportingFamily,
-                fontSize = 11.5.sp,
-                color = palette.textMuted
-            )
+            // Title and the "codes last 30 days" caption stack, so neither can be
+            // squeezed to a single character by the refresh button beside them.
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = strings.inviteListTitle,
+                    fontFamily = supportingFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textSecondary
+                )
+                Text(
+                    text = strings.inviteExpiresInDaysLabel,
+                    fontFamily = supportingFamily,
+                    fontSize = 11.5.sp,
+                    color = palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             IconButton(
                 onClick = { scope.launch { load() } },
                 modifier = Modifier.size(40.dp).testTag("refresh_invites_button")
@@ -410,14 +417,21 @@ private fun InviteCodeRow(
             fontFamily = FontFamily.Monospace,
             fontSize = 14.sp,
             letterSpacing = 1.sp,
-            color = if (item.isAvailable) palette.textPrimary else palette.textSecondary
+            color = if (item.isAvailable) palette.textPrimary else palette.textSecondary,
+            maxLines = 1,
+            softWrap = false,
+            // A code is Latin: in an Arabic screen the paragraph direction would
+            // otherwise put the mask in front of it and it would read backwards.
+            style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
         )
         Spacer(Modifier.weight(1f))
         Text(
             text = status,
             fontFamily = supportingFamily,
             fontSize = 11.5.sp,
-            color = statusColor
+            color = statusColor,
+            maxLines = 1,
+            softWrap = false
         )
         if (item.isAvailable) {
             // A code whose plaintext is on screen can be copied and shared as a

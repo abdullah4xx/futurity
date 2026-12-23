@@ -43,6 +43,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            # Robolectric downloads its Android runtime jar from Maven Central on first use.
+            # Caching it here keeps that fetch off the critical path of every run.
+            ~/.m2/repository
           key: gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
@@ -64,7 +67,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-configuration-cache --max-workers=2
+        # Robolectric fetches its Android runtime jar from Maven Central the first time a test
+        # class loads. When that fetch fails the whole class fails as `classMethod FAILED`, which
+        # looks like a broken suite. One retry turns that network blip into a green run.
+        run: |
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-configuration-cache --max-workers=2
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::unit tests failed; retrying once in case a Robolectric jar download failed"
+            ./gradlew :app:testDebugUnitTest --no-configuration-cache --max-workers=2
+            status=$?
+          fi
+          exit "$status"
       - name: Release draft build
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/disposable-release.jks

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.lazy.grid.items
@@ -249,6 +251,7 @@ fun SettingsScreen(
 
     var speedDialExpanded by rememberSaveable { mutableStateOf(true) }
     var selectedSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    var openTileSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
     BackHandler {
         if (selectedSection != null && !speedDialExpanded) {
@@ -742,8 +745,13 @@ fun SettingsScreen(
         }
     }
 
-    if (tablet) {
-        FmTabletSettingsLayout(
+    run {
+        FmSettingsTilesLayout(
+            columns = if (tablet) 3 else 2,
+            sidePanel = tablet,
+            openSection = openTileSection,
+            onOpenSection = { openTileSection = it },
+            onCloseSection = { openTileSection = null },
             sections = sections,
             selectedSection = selectedSection ?: SettingsSection.ACCOUNT,
             onSelectSection = { selectedSection = it },
@@ -800,8 +808,8 @@ fun SettingsScreen(
                     onListInvites = onListInvites,
                     onRevokeInvite = onRevokeInvite,
                     onUpdateNotificationsToggle = onUpdateNotificationsToggle,
-                    onOpenConnectionSettings = { selectedSection = SettingsSection.CONNECTION },
-                    onClose = onBack
+                    onOpenConnectionSettings = { openTileSection = SettingsSection.CONNECTION },
+                    onClose = { openTileSection = null }
                 )
             }
         )
@@ -2088,7 +2096,12 @@ private fun connectionSummaryLabel(connection: ConnectionState, strings: AppStri
  * of a list running down the screen. Opening a tile brings its panel in over the right side.
  */
 @Composable
-private fun FmTabletSettingsLayout(
+private fun FmSettingsTilesLayout(
+    columns: Int,
+    sidePanel: Boolean,
+    openSection: SettingsSection?,
+    onOpenSection: (SettingsSection) -> Unit,
+    onCloseSection: () -> Unit,
     sections: List<SpeedDialSectionItem>,
     selectedSection: SettingsSection,
     onSelectSection: (SettingsSection) -> Unit,
@@ -2102,7 +2115,6 @@ private fun FmTabletSettingsLayout(
     val isArabic = language == AppLanguage.AR
     val useSystemFont = LocalUseSystemFont.current
     val reducedMotion = LocalReducedMotion.current
-    var openSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     val panelScroll = rememberScrollState()
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
@@ -2117,6 +2129,23 @@ private fun FmTabletSettingsLayout(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!sidePanel) {
+                        IconButton(
+                            onClick = onCloseSection,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .testTag("settings_tiles_back")
+                        ) {
+                            Icon(
+                                imageVector = FmIcons.Back,
+                                contentDescription = strings.back,
+                                tint = palette.accentLight,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                    }
                     Text(
                         text = strings.settingsTitle,
                         style = TextStyle(
@@ -2131,6 +2160,7 @@ private fun FmTabletSettingsLayout(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("settings_tablet_title")
                     )
+                    }
                     Text(
                         text = if (isArabic) "كل ما يخص حسابك وخزنتك في مكان واحد" else "Everything about your account and vault, in one place",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
@@ -2155,7 +2185,7 @@ private fun FmTabletSettingsLayout(
                 )
                 Spacer(Modifier.height(22.dp))
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -2167,7 +2197,7 @@ private fun FmTabletSettingsLayout(
                             icon = item.icon,
                             hasBadge = item.hasBadge,
                             isArabic = isArabic,
-                            onClick = { openSection = item.section },
+                            onClick = { onOpenSection(item.section) },
                             testTag = "settings_tile_${item.section.testKey}"
                         )
                     }
@@ -2193,17 +2223,17 @@ private fun FmTabletSettingsLayout(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                onClick = { openSection = null }
+                                onClick = { onCloseSection() }
                             )
                             .testTag("settings_tile_scrim")
                     )
                     Column(
                         modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .width(560.dp)
+                            .align(if (sidePanel) Alignment.CenterEnd else Alignment.Center)
+                            .then(if (sidePanel) Modifier.width(560.dp) else Modifier.fillMaxWidth())
                             .fillMaxHeight()
                             .background(palette.backgroundPrimary)
-                            .padding(horizontal = 32.dp, vertical = 28.dp)
+                            .padding(horizontal = if (sidePanel) 32.dp else 18.dp, vertical = 28.dp)
                             .testTag("settings_tile_panel")
                     ) {
                         Box(
@@ -2217,6 +2247,7 @@ private fun FmTabletSettingsLayout(
                             }
                         }
                     }
+                    if (sidePanel) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -2233,6 +2264,7 @@ private fun FmTabletSettingsLayout(
                                 )
                             )
                     )
+                    }
                 }
             }
         }
@@ -2261,7 +2293,7 @@ private fun FmSettingsTile(
     )
     Column(
         modifier = Modifier
-            .height(136.dp)
+            .height(132.dp)
             .clip(shape)
             .background(
                 Brush.verticalGradient(

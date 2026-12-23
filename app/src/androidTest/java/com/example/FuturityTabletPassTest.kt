@@ -214,8 +214,8 @@ class FuturityTabletPassTest {
                 scenario.onActivity { model.navigateTo(AppRoute.Vault) }
                 idle(1500L)
                 // Tablet: pick the capsule in the list first. Phone: the card is already on screen.
-                runCatching { compose.onNodeWithTag("vault_row_$shortId").performClick() }
-                idle(1200L)
+                runCatching { compose.onNodeWithTag("vault_tile_$shortId").performClick() }
+                idle(1400L)
                 runCatching { compose.onNodeWithTag("vault_card_$shortId").performClick() }
                 idle(1500L)
             }

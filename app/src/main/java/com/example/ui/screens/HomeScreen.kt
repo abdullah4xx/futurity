@@ -90,11 +90,13 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.core.audio.FmVoiceRecorder
 import com.example.core.localization.AppLanguage
+import com.example.core.localization.CapsuleTokens
 import com.example.core.localization.LocalAppLanguage
 import com.example.core.localization.LocalAppStrings
 import com.example.core.util.DateUtils
 import com.example.data.model.RainIntensity
 import com.example.ui.components.FmAtmosphericBackdrop
+import com.example.ui.components.FmCapsuleTitleField
 import com.example.ui.components.FmPillInputBar
 import com.example.ui.components.FmRecordedWaveformPreview
 import com.example.ui.components.FmShinyGoldStarburstIcon
@@ -140,8 +142,8 @@ fun HomeScreen(
     onVaultClick: () -> Unit = {},
     sealedCount: Int = 0,
     deliveredReadyCount: Int = 0,
-    onSendMessage: (String, Long, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
-    onVoiceRecorded: (File, Long, Long) -> Unit = { _, _, _ -> },
+    onSendMessage: (String, String, Long, (Boolean) -> Unit) -> Unit = { _, _, _, done -> done(false) },
+    onVoiceRecorded: (File, String, Long, Long) -> Unit = { _, _, _, _ -> },
     goldenRainEnabled: Boolean = true,
     rainIntensity: RainIntensity = RainIntensity.BALANCED
 ) {
@@ -149,9 +151,12 @@ fun HomeScreen(
     val strings = LocalAppStrings.current
     val focusManager = LocalFocusManager.current
     val palette = LocalFmPalette.current
-    val isAr = LocalAppLanguage.current == AppLanguage.AR
+    val language = LocalAppLanguage.current
+    val isAr = language == AppLanguage.AR
 
     var draftText by rememberSaveable { mutableStateOf("") }
+    // The line that names the capsule. It is saved with the letter, or with the recording.
+    var draftTitle by rememberSaveable { mutableStateOf("") }
     var showSchedulePicker by rememberSaveable { mutableStateOf(false) }
     var pendingVoiceFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingVoiceDurationMs by rememberSaveable { mutableLongStateOf(0L) }
@@ -753,6 +758,15 @@ fun HomeScreen(
                         }
                         return
                     }
+                    // A keyword that ends the text is filled here, when the letter is sealed.
+                    val sealedText = CapsuleTokens.expand(
+                        text = draftText.trim(),
+                        nowMillis = System.currentTimeMillis(),
+                        strings = strings,
+                        language = language,
+                        includeTrailing = true
+                    )
+                    val sealedTitle = draftTitle.trim()
                     val voicePath = pendingVoiceFilePath
                     if (!voicePath.isNullOrBlank()) {
                         val file = File(voicePath)
@@ -761,18 +775,19 @@ fun HomeScreen(
                         pendingVoiceDurationMs = 0L
                         pendingVoiceWaveform = emptyList()
                         if (file.exists()) {
-                            onVoiceRecorded(file, dur, deliveryAtMillis)
+                            onVoiceRecorded(file, sealedTitle, dur, deliveryAtMillis)
+                            draftTitle = ""
                             statusNotice = "${strings.voiceSavedStatus} • ${formatVoiceDuration(dur)}"
                             maybeRequestNotificationPermission()
                         }
                     } else {
-                        val trimmed = draftText.trim()
-                        if (trimmed.isNotEmpty()) {
+                        if (sealedText.isNotEmpty()) {
                             // The letter leaves the composer only once it is actually saved, so a failed
                             // save keeps the words instead of claiming they are sealed.
-                            onSendMessage(trimmed, deliveryAtMillis) { saved ->
+                            onSendMessage(sealedTitle, sealedText, deliveryAtMillis) { saved ->
                                 if (saved) {
                                     draftText = ""
+                                    draftTitle = ""
                                     statusNotice = strings.vaultSealedToast
                                     maybeRequestNotificationPermission()
                                 }
@@ -1255,9 +1270,30 @@ fun HomeScreen(
                     }
                 }
 
+                FmCapsuleTitleField(
+                    value = draftTitle,
+                    onValueChange = { draftTitle = it },
+                    placeholder = strings.messageTitlePlaceholder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
+                        .padding(bottom = 8.dp),
+                    testTag = "capsule_title_field"
+                )
+
                 FmPillInputBar(
                     value = draftText,
-                    onValueChange = { draftText = it },
+                    onValueChange = { typed ->
+                        // «تاريخ» and «وقت» are filled in as the sentence is typed, once the word
+                        // is finished by the next character.
+                        draftText = CapsuleTokens.expand(
+                            text = typed,
+                            nowMillis = System.currentTimeMillis(),
+                            strings = strings,
+                            language = language,
+                            includeTrailing = false
+                        )
+                    },
                     placeholder = strings.newMessage,
                     onSendClick = {
                         if (showSchedulePicker && (pendingVoiceFilePath != null || draftText.trim().isNotEmpty())) {

@@ -579,6 +579,113 @@ fun FmPillArrowButton(
 }
 
 /**
+ * The line that names a capsule before it is written.
+ *
+ * It sits directly above the composer pill and borrows its language: the same matte obsidian fill,
+ * the same thin gold edge, and a short gold stroke at the leading edge so the eye reads it as the
+ * title of the bar under it. One line only; the title is a name, not a second letter.
+ */
+@Composable
+fun FmCapsuleTitleField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    testTag: String = "capsule_title_field"
+) {
+    val palette = LocalFmPalette.current
+    val language = LocalAppLanguage.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val isAr = language == AppLanguage.AR
+    val focusManager = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (isFocused || value.isNotEmpty()) 0.62f else 0.34f,
+        animationSpec = tween(durationMillis = 220),
+        label = "capsule_title_border"
+    )
+
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        palette.surfaceElevated.copy(alpha = 0.82f),
+                        palette.surfacePrimary.copy(alpha = 0.90f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                color = palette.accentPrimary.copy(alpha = borderAlpha),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .height(16.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            palette.accentLight.copy(alpha = 0.95f),
+                            palette.accentPrimary.copy(alpha = 0.55f)
+                        )
+                    )
+                )
+        )
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = if (isAr) 15.sp else 16.sp,
+                    lineHeight = if (isAr) 20.sp else 21.sp,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = if (isAr) 0.sp else 0.15.sp,
+                    color = palette.textPrimary.copy(alpha = 0.95f),
+                    textAlign = if (isRtl) TextAlign.End else TextAlign.Start
+                ),
+                cursorBrush = SolidColor(palette.accentPrimary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.clearFocus() }),
+                decorationBox = { innerTextField ->
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = if (isAr) 14.sp else 15.sp,
+                                    lineHeight = if (isAr) 19.sp else 20.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    letterSpacing = if (isAr) 0.sp else 0.2.sp,
+                                    textAlign = if (isRtl) TextAlign.End else TextAlign.Start
+                                ),
+                                color = palette.textPrimary.copy(alpha = 0.48f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .testTag(testTag)
+            )
+        }
+    }
+}
+
+/**
  * Editable version of the reference bottom send pill rectangle:
  * - Same exact 46dp matte obsidian capsule with thin 1dp gold-tinted gradient outline
  * - Same exact 52dp flush circular cap with the animated shiny gold paper plane icon

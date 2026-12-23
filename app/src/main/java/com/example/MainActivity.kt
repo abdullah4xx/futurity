@@ -334,10 +334,10 @@ fun FutureMeApp(
                                 },
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT && it.id !in state.archivedMessageIds },
                                 deliveredReadyCount = state.messages.count { it.status == DeliveryStatus.DELIVERED && it.id !in state.archivedMessageIds },
-                                onSendMessage = { text, deliveryAt, done ->
+                                onSendMessage = { title, text, deliveryAt, done ->
                                     viewModel.saveTextMessage(
                                         existingId = null,
-                                        title = "",
+                                        title = title,
                                         content = text,
                                         deliveryAtMillis = deliveryAt,
                                         recipientId = null,
@@ -346,9 +346,9 @@ fun FutureMeApp(
                                         onResult = done
                                     )
                                 },
-                                onVoiceRecorded = { file, durationMs, deliveryAt ->
+                                onVoiceRecorded = { file, title, durationMs, deliveryAt ->
                                     viewModel.saveVoiceMessage(
-                                        title = "",
+                                        title = title.ifBlank { strings.voiceTitle },
                                         durationSeconds = (durationMs / 1000).toInt(),
                                         localFilePath = file.absolutePath,
                                         isSimulated = false,
@@ -436,8 +436,8 @@ fun FutureMeApp(
                                 onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
                                 onVaultClick = { viewModel.navigateTo(AppRoute.Vault) },
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT },
-                                onSendMessage = { _, _, done -> done(false) },
-                                onVoiceRecorded = { _, _, _ -> },
+                                onSendMessage = { _, _, _, done -> done(false) },
+                                onVoiceRecorded = { _, _, _, _ -> },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
                                 rainIntensity = state.preferences.rainIntensity
                             )

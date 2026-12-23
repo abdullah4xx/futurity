@@ -558,6 +558,13 @@ class AppStrings(
             "Require fingerprint or device lock when opening your sealed vault."
         }
 
+    val vaultUnreadableNotice: String
+        get() = if (language == AppLanguage.AR) {
+            "لا يستطيع هذا الهاتف فتح هذه الرسالة. الكلمات موجودة ومختومة، لكن مفتاحها ليس على هذا الجهاز."
+        } else {
+            "This phone cannot open this letter. The words are here and sealed, but their key is not on this device."
+        }
+
     val vaultPendingSealNotice: String
         get() = if (language == AppLanguage.AR) {
             "لم تصل هذه الرسالة إلى الخدمة بعد. هي محفوظة على هذا الهاتف وستُختم عندما يتاح الاتصال."

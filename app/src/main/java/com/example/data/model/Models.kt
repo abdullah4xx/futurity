@@ -86,7 +86,9 @@ data class CapsuleMessage(
     /** The service has no record of this letter. It lives only on this phone, and it stays. */
     val unsynced: Boolean = false,
     /** Written and saved on this phone, but the service has not confirmed it yet. */
-    val pendingSeal: Boolean = false
+    val pendingSeal: Boolean = false,
+    /** The phone holds the sealed words but cannot open them, so it must not show a blank letter. */
+    val unreadable: Boolean = false
 )
 
 data class MemoryEntry(

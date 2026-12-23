@@ -256,6 +256,7 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
             notSealed = row.localState == "failed",
             unsynced = row.localState == "unsynced",
             pendingSeal = row.localState == "queued",
+            unreadable = row.ciphertextB64 != null && payload == null,
             recipientId = row.ownerId, recipientName = payload?.optString("recipientName")?.takeIf(String::isNotBlank),
             isMemory = payload?.optBoolean("isMemory") ?: (status != DeliveryStatus.DRAFT),
             voiceMeta = if (type == MessageType.VOICE) VoiceRecordingMeta(row.id, (row.durationMs ?: 0) / 1000, isSimulated = false) else null)

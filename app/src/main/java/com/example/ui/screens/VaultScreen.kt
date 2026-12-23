@@ -288,9 +288,8 @@ fun VaultScreen(
     val sortedMessages = remember(messages) {
         messages.sortedBy { it.deliveryAtMillis }
     }
-    val lockedCount = remember(sortedMessages) {
-        sortedMessages.count { it.status != DeliveryStatus.DELIVERED }
-    }
+    // The subtitle counts what the cards below it are: letters still waiting for their date.
+    val lockedCount = sortedMessages.count { isLetterLocked(it, nowMillis) }
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
         Box(
@@ -941,6 +940,7 @@ private fun SealedEnvelopeCard(
             // A card says plainly when the service does not hold this letter, so a sealed-looking
             // card never quietly means two different things.
             val sealNotice = when {
+                message.unreadable -> strings.vaultUnreadableNotice
                 message.notSealed -> strings.vaultNotSealedNotice
                 message.unsynced -> strings.vaultUnsyncedNotice
                 message.pendingSeal -> strings.vaultPendingSealNotice

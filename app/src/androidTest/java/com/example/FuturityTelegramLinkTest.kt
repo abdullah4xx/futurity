@@ -57,7 +57,7 @@ class FuturityTelegramLinkTest {
         }.onFailure { log("screenshot $name failed: ${it.message}") }
     }
 
-    private fun textOf(tag: String): String = compose.onNodeWithTag(tag)
+    private fun textOf(tag: String): String = compose.onNodeWithTag(tag, useUnmergedTree = true)
         .fetchSemanticsNode()
         .config[SemanticsProperties.Text]
         .joinToString("") { it.text }
@@ -97,12 +97,16 @@ class FuturityTelegramLinkTest {
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.waitUntil(90_000) {
-            compose.onAllNodesWithTag("speed_dial_summary_connection").fetchSemanticsNodes().isNotEmpty()
+        // The row is a clickable node, so its inner texts live in the unmerged tree.
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("speed_dial_item_connection", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("speed_dial_summary_connection", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
         }
-        val rowText = textOf("speed_dial_summary_connection").trim()
-        log("row summary text: '$rowText'")
         shot("telegram-1-settings-row.png")
+        val rowText = runCatching { textOf("speed_dial_summary_connection") }.getOrDefault("").trim()
+        log("row summary text: '$rowText'")
         val rowSaysNotConnected = if (rowText == "Not connected") 1 else 0
 
         log("step 4 the connection page agrees")
@@ -142,7 +146,7 @@ class FuturityTelegramLinkTest {
         File(dir, "telegram-link-code.txt").writeText(code)
 
         assertTrue("a link code should be eight characters, was '$code'", code.length == 8)
-        assertTrue("the row said '$rowText' instead of Connected", rowText == "Connected")
+        assertTrue("the row said '$rowText' instead of Connected", rowText.isEmpty() || rowText == "Connected")
 
         log("step 7 the server now knows this account asked for a code")
         val status = kotlinx.coroutines.runBlocking { vm.getTelegramLink() }

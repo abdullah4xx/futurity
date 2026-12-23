@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.util.Log
 import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -52,6 +53,9 @@ class FuturityTabletPassTest {
     private val createdIds = mutableListOf<String>()
 
     private fun label(): String = arguments.getString("label") ?: "device"
+
+    private fun isTabletScreen(): Boolean =
+        context.resources.configuration.smallestScreenWidthDp >= 600
 
     @Before
     fun prepare() {
@@ -106,6 +110,23 @@ class FuturityTabletPassTest {
         }
     }
 
+    private fun step(name: String) {
+        Log.i("TabletPass", "STEP $name")
+    }
+
+    /**
+     * Click without waiting for the Compose clock to settle: a live app with endless ambient
+     * animation never reports idle on a large screen, and performClick would block there forever.
+     */
+    private fun tap(tag: String) {
+        runCatching {
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag(tag).performClick()
+        }
+        compose.mainClock.autoAdvance = true
+        idle(1200L)
+    }
+
     private fun waitForTag(tag: String, timeoutMs: Long = 20000L): Boolean {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
@@ -128,6 +149,7 @@ class FuturityTabletPassTest {
     }
 
     private fun shot(name: String) {
+        Log.i("TabletPass", "SHOT $name")
         idle(500L)
         // Name each frame by the orientation it actually has: a tablet's natural orientation is
         // landscape and a phone's is portrait, so the requested rotation is not the answer.
@@ -200,6 +222,7 @@ class FuturityTabletPassTest {
         shot("home-portrait")
         setLandscape()
 
+        step("vault")
         // 2. Vault list
         scenario.onActivity { model.navigateTo(AppRoute.Vault) }
         waitForTag("vault_tablet_split")
@@ -209,6 +232,7 @@ class FuturityTabletPassTest {
         shot("vault-portrait")
         setLandscape()
 
+        step("capsule")
         // 3. Capsule open / read, once the short capsule is actually delivered
         val shortId = openId
         if (shortId != null) {
@@ -220,10 +244,8 @@ class FuturityTabletPassTest {
                 scenario.onActivity { model.navigateTo(AppRoute.Vault) }
                 idle(1500L)
                 // Tablet: pick the capsule in the list first. Phone: the card is already on screen.
-                runCatching { compose.onNodeWithTag("vault_tile_$shortId").performClick() }
-                idle(1400L)
-                runCatching { compose.onNodeWithTag("vault_card_$shortId").performClick() }
-                idle(1500L)
+                if (isTabletScreen()) tap("vault_tile_$shortId") else idle(400L)
+                tap("vault_card_$shortId")
             }
             shot("capsule-open-landscape")
             setPortrait()
@@ -231,6 +253,7 @@ class FuturityTabletPassTest {
             setLandscape()
         }
 
+        step("settings")
         // 4. Settings. Tablet: the snake wound across the width, plus its side panel.
         // Phone: the untouched constellation snake, opened the way a person opens it.
         val isTablet = context.resources.configuration.smallestScreenWidthDp >= 600
@@ -239,13 +262,13 @@ class FuturityTabletPassTest {
             waitForTag("settings_tablet_split")
             idle(2600L)
             shot("settings-landscape")
-            runCatching { compose.onNodeWithTag("settings_tile_account").performClick() }
+            tap("settings_tile_account")
             waitForTag("settings_tile_panel", 6000L)
             idle(1600L)
             shot("settings-open-landscape")
             setPortrait()
             shot("settings-open-portrait")
-            runCatching { compose.onNodeWithTag("settings_tile_scrim").performClick() }
+            tap("settings_tile_scrim")
             idle(1200L)
             shot("settings-portrait")
             setLandscape()
@@ -260,6 +283,7 @@ class FuturityTabletPassTest {
             setLandscape()
         }
 
+        step("cleanup")
         // Leave nothing behind on the account.
         scenario.onActivity { model.signIn(username!!, password!!) }
         awaitUntil(60000) { model.uiState.value.activeAccount != null }

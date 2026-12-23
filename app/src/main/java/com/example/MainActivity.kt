@@ -69,6 +69,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
+    companion object {
+        /** Instrumentation only: start on the app itself instead of holding the opening moment. */
+        const val EXTRA_SKIP_SPLASH = "futurity_skip_splash"
+    }
+
     private val openVaultSignal = androidx.compose.runtime.mutableStateOf(false)
 
     /** The code from a tapped invite link, until the app is closed. */
@@ -101,6 +106,7 @@ class MainActivity : FragmentActivity() {
         )
         setContent {
             FutureMeApp(
+                skipSplash = intent?.getBooleanExtra(EXTRA_SKIP_SPLASH, false) == true,
                 pendingOpenVault = openVaultSignal.value,
                 onConsumeOpenVault = { openVaultSignal.value = false },
                 pendingInviteCode = joinInviteCode.value
@@ -121,6 +127,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 fun FutureMeApp(
     viewModel: FutureMeViewModel = viewModel(),
+    skipSplash: Boolean = false,
     pendingOpenVault: Boolean = false,
     onConsumeOpenVault: () -> Unit = {},
     pendingInviteCode: String? = null
@@ -129,7 +136,7 @@ fun FutureMeApp(
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
-    var splashFinished by rememberSaveable { mutableStateOf(false) }
+    var splashFinished by rememberSaveable { mutableStateOf(skipSplash) }
 
     val targetLanguage = state.preferences.language
     val reducedMotion = state.preferences.reducedMotion

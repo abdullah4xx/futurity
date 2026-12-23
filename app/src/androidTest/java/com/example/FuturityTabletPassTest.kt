@@ -3,7 +3,9 @@ package com.example
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.os.SystemClock
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import android.content.Intent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
@@ -34,7 +36,9 @@ import java.io.FileOutputStream
 class FuturityTabletPassTest {
 
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<MainActivity>
 
     private val arguments = InstrumentationRegistry.getArguments()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -50,11 +54,15 @@ class FuturityTabletPassTest {
         VaultTourPreferences.markSeen(context)
         SettingsTourPreferences.markSeen(context)
         shotDir = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(MainActivity.EXTRA_SKIP_SPLASH, true)
+        scenario = ActivityScenario.launch(intent)
     }
 
     private fun vm(): FutureMeViewModel {
         if (!::viewModel.isInitialized) {
-            compose.activityRule.scenario.onActivity { activity ->
+            scenario.onActivity { activity ->
                 viewModel = ViewModelProvider(activity)[FutureMeViewModel::class.java]
             }
         }
@@ -67,12 +75,12 @@ class FuturityTabletPassTest {
     }
 
     private fun setLandscape() {
-        compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
         idle(2200L)
     }
 
     private fun setPortrait() {
-        compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
         idle(2200L)
     }
 
@@ -102,7 +110,7 @@ class FuturityTabletPassTest {
         assumeTrue("An explicit live test account is required", !username.isNullOrBlank() && !password.isNullOrBlank())
 
         val model = vm()
-        compose.activityRule.scenario.onActivity { activity ->
+        scenario.onActivity { activity ->
             viewModel = ViewModelProvider(activity)[FutureMeViewModel::class.java]
             viewModel.signIn(username!!, password!!)
         }
@@ -110,7 +118,7 @@ class FuturityTabletPassTest {
         idle(2500L)
         // Animations off for the pass: an endless rain animation keeps the compose clock busy and
         // the framework never reports idle, which stalls waits and screenshots.
-        compose.activityRule.scenario.onActivity {
+        scenario.onActivity {
             model.setReducedMotion(true)
             model.setGoldenRainEnabled(false)
         }
@@ -118,7 +126,7 @@ class FuturityTabletPassTest {
         val now = System.currentTimeMillis()
         var sealedId: String? = null
         var openId: String? = null
-        compose.activityRule.scenario.onActivity {
+        scenario.onActivity {
             sealedId = model.saveTextMessage(
                 existingId = null,
                 title = "",
@@ -144,7 +152,7 @@ class FuturityTabletPassTest {
         idle(2000L)
 
         // 1. Composer
-        compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Home) }
+        scenario.onActivity { model.navigateTo(AppRoute.Home) }
         idle(2000L)
         shot("home-landscape")
         setPortrait()
@@ -152,7 +160,7 @@ class FuturityTabletPassTest {
         setLandscape()
 
         // 2. Vault list
-        compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Vault) }
+        scenario.onActivity { model.navigateTo(AppRoute.Vault) }
         idle(2600L)
         shot("vault-landscape")
         setPortrait()
@@ -167,7 +175,7 @@ class FuturityTabletPassTest {
             }
             idle(2500L)
             runCatching {
-                compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Vault) }
+                scenario.onActivity { model.navigateTo(AppRoute.Vault) }
                 idle(1500L)
                 // Tablet: pick the capsule in the list first. Phone: the card is already on screen.
                 runCatching { compose.onNodeWithTag("vault_row_$shortId").performClick() }
@@ -182,7 +190,7 @@ class FuturityTabletPassTest {
         }
 
         // 4. Settings
-        compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Settings) }
+        scenario.onActivity { model.navigateTo(AppRoute.Settings) }
         idle(2600L)
         shot("settings-landscape")
         setPortrait()
@@ -190,7 +198,7 @@ class FuturityTabletPassTest {
         setLandscape()
 
         // 5. Sign in
-        compose.activityRule.scenario.onActivity { model.signOut() }
+        scenario.onActivity { model.signOut() }
         idle(2600L)
         shot("signin-landscape")
         setPortrait()
@@ -198,11 +206,11 @@ class FuturityTabletPassTest {
         setLandscape()
 
         // Leave nothing behind on the account.
-        compose.activityRule.scenario.onActivity { model.signIn(username!!, password!!) }
+        scenario.onActivity { model.signIn(username!!, password!!) }
         awaitUntil(60000) { model.uiState.value.activeAccount != null }
         idle(1500L)
         createdIds.forEach { id ->
-            runCatching { compose.activityRule.scenario.onActivity { model.deleteMessage(id, "") } }
+            runCatching { scenario.onActivity { model.deleteMessage(id, "") } }
         }
         idle(1000L)
         assertTrue(shotDir.listFiles()?.isNotEmpty() == true)

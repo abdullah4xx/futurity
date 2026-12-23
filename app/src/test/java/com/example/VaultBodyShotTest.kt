@@ -67,7 +67,8 @@ class VaultBodyShotTest {
         composeTestRule.onNodeWithTag("vault_card_msg_shot_1").performClick()
         composeTestRule.waitForIdle()
 
-        val node = composeTestRule.onNodeWithText(body).fetchSemanticsNode()
+        // The card merges its children's semantics, so the body has to be read from the unmerged tree.
+        val node = composeTestRule.onNodeWithText(body, useUnmergedTree = true).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
         val action = node.config[SemanticsActions.GetTextLayoutResult]
         assertTrue("no text layout result on the body node", action != null)
@@ -79,6 +80,7 @@ class VaultBodyShotTest {
             "visualOverflow=${layout.hasVisualOverflow} multiParagraphWidth=${layout.multiParagraph.width} " +
             "nodeBounds=${node.boundsInRoot} cardBounds=$cardBounds"
         println("BODY_LAYOUT $facts")
+        // A body that fits on one line at 411dp is the bug the device shows; a body that wraps is not.
         assertTrue("the body should wrap onto more than one line: $facts", layout.lineCount > 1)
         assertEquals("the body should not overflow its width: $facts", false, layout.didOverflowWidth)
     }

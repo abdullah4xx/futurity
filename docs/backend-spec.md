@@ -1049,6 +1049,10 @@ A message that is not a command and not an answer to the current step gets one l
 
 All times are shown in `DISPLAY_TZ` (default `Africa/Cairo`), both as a moment and as a distance ("in 12 days"). The nudge itself is sent in the chat's language, from `telegram_chats.lang`.
 
+**Capsule intake (built, switched off).** A text or a voice note sent to a linked chat can become a capsule: the bot asks when it should open, reads the answer back, saves, then deletes his message and its own working messages, leaving one short line. The answer is parsed in Arabic (`بكرة`, `الجمعة الجاية`, `5 يناير`, `بعد أسبوع`, `بكرة الساعة 6`) by `worker-private/src/when.js`, which refuses a time that has already gone instead of moving it. The chat's draft lives in `telegram_drafts` only until the capsule is saved, cancelled, or an hour passes. `BOT_CAPSULE_INTAKE` gates the whole flow and is `off` today.
+
+The save is one function, `sealAndSaveCapsule` in `worker-private/src/intake.js`, and it refuses for now. A capsule must be ciphertext the account's device can open, and the worker holds no such key, so this feature needs one decision before it can store anything: a per-account public key the worker can seal with but not read (an app release), or plaintext storage (the promise given up). The flow around the seam is finished and tested; nothing is deleted when the save refuses.
+
 **`POST /telegram/setup`** — admin only (`X-Admin-Token`, compared in constant time, `401 admin_unauthorized` otherwise). Registers the command menu with `setMyCommands` for the default locale, `en` and `ar`. Body `{"webhook":true}` also calls `setWebhook` with `env.TELEGRAM_WEBHOOK_URL` and `env.TELEGRAM_WEBHOOK_SECRET`, `allowed_updates: ["message","callback_query"]`; without the URL it answers `400 webhook_url_missing`. `503 bot_token_missing` when `TELEGRAM_BOT_TOKEN` is not set. Safe to run more than once.
 
 **`GET /telegram/setup`** — admin only. Reports the live menu per language and the webhook state (`getWebhookInfo`). The token never appears in either response.

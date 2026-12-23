@@ -140,4 +140,5 @@ async function housekeeping(env, now) {
   await env.DB.prepare("DELETE FROM telegram_link_codes WHERE expires_at <= ?").bind(now).run();
   await env.DB.prepare("DELETE FROM notifications WHERE created_at <= ?").bind(now - 30 * 24 * 3600 * 1000).run();
   await env.DB.prepare("DELETE FROM write_quota WHERE window_start <= ?").bind(now - 2 * 3600 * 1000).run();
+  await env.DB.prepare("DELETE FROM telegram_drafts WHERE created_at <= ?").bind(now - 3600 * 1000).run();
 }

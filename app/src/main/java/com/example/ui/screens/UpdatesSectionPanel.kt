@@ -278,7 +278,7 @@ fun UpdatesSectionPanel(
 
                     if (updateStatus is AppUpdateStatus.Downloaded) {
                         Text(
-                            text = if (updateStatus.verifiedSha256 == true) {
+                            text = if (updateStatus.signatureVerified == true) {
                                 "${strings.updateReadyBody} • ${strings.updateVerifiedBadge}"
                             } else {
                                 strings.updateReadyBody
@@ -320,6 +320,7 @@ fun UpdatesSectionPanel(
                     UpdateErrorReason.INVALID_RESPONSE -> strings.updateInvalidManifestError
                     UpdateErrorReason.DOWNLOAD_FAILED -> strings.updateDownloadFailedError
                     UpdateErrorReason.CHECKSUM_MISMATCH -> strings.updateChecksumError
+                    UpdateErrorReason.SIGNATURE_MISMATCH -> strings.updateSignatureMismatchError
                 }
                 Column(
                     modifier = Modifier

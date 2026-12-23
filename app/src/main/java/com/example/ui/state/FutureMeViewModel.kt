@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.localization.AppLanguage
 import com.example.core.notifications.FuturityDeliveryNotifier
 import com.example.core.update.AppUpdateManager
+import com.example.core.update.AppUpdateWorker
+import com.example.core.update.UpdateNotificationPrefs
 import com.example.core.update.AppUpdateStatus
 import com.example.core.util.BiometricCredentialStore
 import com.example.core.util.DateUtils
@@ -85,6 +87,8 @@ data class FutureMeUiState(
     val goldenRainBurstMode: String? = null
 )
 
+private const val UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
+
 class FutureMeViewModel(application: Application) : AndroidViewModel(application) {
     private val dataStore = RepositoryContainer(application)
     private var messageObserver: Job? = null
@@ -151,6 +155,14 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
                         currentRoute = if (loadedPrefs.hasCompletedOnboarding) AppRoute.Login else AppRoute.Onboarding
                     )
                 }
+            }
+            // Updates: keep the background check scheduled, and check once a day when the app
+            // is opened so a new release is never waiting on a manual tap.
+            UpdateNotificationPrefs.set(getApplication(), loadedPrefs.updateNotificationsEnabled)
+            AppUpdateWorker.schedule(getApplication())
+            val lastChecked = loadedPrefs.lastUpdateCheckAtMillis
+            if (System.currentTimeMillis() - lastChecked > UPDATE_CHECK_INTERVAL_MS) {
+                checkForUpdates()
             }
         }
         viewModelScope.launch {
@@ -705,6 +717,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
 
     // --- App Updates ---
     fun setUpdateNotificationsEnabled(enabled: Boolean) {
+        UpdateNotificationPrefs.set(getApplication(), enabled)
         updatePrefs { it.copy(updateNotificationsEnabled = enabled) }
     }
 
@@ -712,8 +725,6 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         val prefs = _uiState.value.preferences
         viewModelScope.launch {
             val checkedAt = appUpdateManager.checkForUpdates(
-                serverUrl = prefs.serverUrl,
-                serverPassword = prefs.serverPassword,
                 language = prefs.language,
                 notificationsEnabled = prefs.updateNotificationsEnabled
             )
@@ -734,8 +745,6 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             appUpdateManager.downloadUpdate(
                 release = release,
-                serverUrl = prefs.serverUrl,
-                serverPassword = prefs.serverPassword,
                 language = prefs.language,
                 notificationsEnabled = prefs.updateNotificationsEnabled
             )
@@ -752,7 +761,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             is AppUpdateStatus.UpdateAvailable -> current.release
             else -> return false
         }
-        return appUpdateManager.openReleasePage(context, release)
+        return appUpdateManager.installUpdate(context, release)
     }
 
     // Intentionally unsupported: the service does not expose account deletion.

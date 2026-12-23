@@ -16,6 +16,8 @@ import com.example.core.localization.LocalReducedMotion
 import com.example.core.update.AppReleaseInfo
 import com.example.core.update.AppUpdateManager
 import com.example.core.update.AppUpdateStatus
+import com.example.core.update.GitHubReleaseSource
+import com.example.core.update.UpdateErrorReason
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.FutureMeTheme
 import kotlinx.coroutines.runBlocking
@@ -83,81 +85,63 @@ class AppUpdateManagerTest {
     }
 
     @Test
-    fun `real http check and streaming download tracks bytes and sha256`() = runBlocking {
+    fun `reads the fixed latest apk and refuses a package signed with another key`() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val manager = AppUpdateManager(app)
 
-        val payloadBytes = ByteArray(32 * 1024) { (it % 127).toByte() }
-        val expectedSha = MessageDigest.getInstance("SHA-256")
-            .digest(payloadBytes)
-            .joinToString("") { "%02x".format(it) }
+        val releaseJson = """
+            {
+              "tag_name": "v9.9.0",
+              "html_url": "https://github.com/abdullah4xx/futurity/releases/tag/v9.9.0",
+              "body": "What changed:\n- Updates check themselves.\n\n## Arabic\nما تغير:\n- التحديثات بقت تفحص لوحدها.",
+              "assets": [
+                { "name": "Futurity-9.9.0.apk", "browser_download_url": "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-9.9.0.apk", "size": 1000 },
+                { "name": "Futurity-latest.apk", "browser_download_url": "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-latest.apk", "size": 5242880 }
+              ]
+            }
+        """.trimIndent()
 
+        val release = GitHubReleaseSource.parse(releaseJson)
+        assertNotNull(release)
+        assertEquals("9.9.0", release!!.versionName)
+        assertEquals(GitHubReleaseSource.FIXED_ASSET_URL, release.downloadUrl)
+        assertEquals(5242880L, release.fileSizeBytes)
+        assertTrue(release.releaseNotesEn.contains("What changed"))
+        assertTrue(release.localizedNotes(AppLanguage.AR).contains("التحديثات"))
+        assertTrue(AppUpdateManager.compareSemVer("9.9.0", "1.3.0") > 0)
+
+        // Whatever comes back, an APK that is not signed with this app's key is never offered.
+        val payload = ByteArray(16 * 1024) { (it % 127).toByte() }
         val server = ServerSocket(0)
         val port = server.localPort
         val serverThread = thread(start = true) {
-            repeat(2) {
-                server.accept().use { socket ->
-                    val reader = socket.getInputStream().bufferedReader()
-                    val requestLine = reader.readLine() ?: ""
-                    while (true) {
-                        val line = reader.readLine() ?: break
-                        if (line.isEmpty()) break
-                    }
-                    val out = socket.getOutputStream()
-                    if (requestLine.contains("/app-update.json")) {
-                        val body = """
-                            {
-                              "versionCode": 99,
-                              "versionName": "9.9.0",
-                              "downloadUrl": "http://127.0.0.1:$port/FutureMe-9.9.0.apk",
-                              "fileSizeBytes": ${payloadBytes.size},
-                              "sha256": "$expectedSha"
-                            }
-                        """.trimIndent().toByteArray(Charsets.UTF_8)
-                        val headers = ("HTTP/1.1 200 OK\r\n" +
-                            "Content-Type: application/json\r\n" +
-                            "Content-Length: ${body.size}\r\n" +
-                            "Connection: close\r\n\r\n").toByteArray(Charsets.UTF_8)
-                        out.write(headers)
-                        out.write(body)
-                    } else {
-                        val headers = ("HTTP/1.1 200 OK\r\n" +
-                            "Content-Type: application/octet-stream\r\n" +
-                            "Content-Length: ${payloadBytes.size}\r\n" +
-                            "Connection: close\r\n\r\n").toByteArray(Charsets.UTF_8)
-                        val full = ByteArrayOutputStream().apply {
-                            write(headers)
-                            write(payloadBytes)
-                        }.toByteArray()
-                        out.write(full)
-                    }
-                    out.flush()
+            server.accept().use { socket ->
+                val reader = socket.getInputStream().bufferedReader()
+                reader.readLine()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
                 }
+                val out = socket.getOutputStream()
+                out.write(
+                    ("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n" +
+                        "Content-Length: " + payload.size + "\r\nConnection: close\r\n\r\n")
+                        .toByteArray(Charsets.UTF_8)
+                )
+                out.write(payload)
+                out.flush()
             }
         }
 
+        val manager = AppUpdateManager(app)
         try {
-            manager.checkForUpdates(
-                serverUrl = "http://127.0.0.1:$port",
-                serverPassword = "secret",
-                language = AppLanguage.AR,
-                notificationsEnabled = false
-            )
-            val available = manager.status.value as? AppUpdateStatus.UpdateAvailable
-            assertNotNull(available)
-            assertEquals("9.9.0", available!!.release.versionName)
-
             manager.downloadUpdate(
-                release = available.release,
-                serverUrl = "http://127.0.0.1:$port",
-                serverPassword = "secret",
+                release = release.copy(downloadUrl = "http://127.0.0.1:" + port + "/Futurity-latest.apk"),
                 language = AppLanguage.AR,
                 notificationsEnabled = false
             )
-            val downloaded = manager.status.value as? AppUpdateStatus.Downloaded
-            assertNotNull(downloaded)
-            assertEquals(payloadBytes.size.toLong(), downloaded!!.fileSizeBytes)
-            assertEquals(true, downloaded.verifiedSha256)
+            val error = manager.status.value as? AppUpdateStatus.Error
+            assertNotNull(error)
+            assertEquals(UpdateErrorReason.SIGNATURE_MISMATCH, error!!.reason)
         } finally {
             server.close()
             serverThread.join(2000)

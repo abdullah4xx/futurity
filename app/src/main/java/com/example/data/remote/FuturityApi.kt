@@ -10,6 +10,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 internal class ApiFailure(val status: Int, val code: String, val retryAfterSeconds: Long?) : IOException("HTTP $status: $code")
@@ -20,6 +21,8 @@ internal class FuturityApi {
         private const val PRIVATE_HOST = "futurity-private.abdullah684u.workers.dev"
         private val jsonType = "application/json; charset=utf-8".toMediaType()
         private val binaryType = "application/octet-stream".toMediaType()
+        // The methods OkHttp will not send without a body.
+        private val BODY_METHODS = setOf("POST", "PUT", "PATCH")
     }
 
     private val client = OkHttpClient.Builder()
@@ -35,9 +38,19 @@ internal class FuturityApi {
 
     suspend fun json(base: String, path: String, method: String = "GET", token: String? = null,
                      body: JSONObject? = null): JSONObject = JSONObject(
-        call(base, path, method, token, body?.toString()?.toRequestBody(jsonType), emptyMap(), 4 * 1024 * 1024)
+        call(base, path, method, token, jsonRequestBody(method, body), emptyMap(), 4 * 1024 * 1024)
             .toString(Charsets.UTF_8)
     )
+
+    /**
+     * The body for a JSON call. OkHttp refuses to build a POST, PUT or PATCH with no body at all
+     * ("method POST must have a request body"), so a write with nothing to say sends `{}` instead of
+     * failing on the device before the request leaves it. Reads and DELETEs stay bodyless.
+     */
+    internal fun jsonRequestBody(method: String, body: JSONObject?): RequestBody? {
+        val payload = body ?: if (method.uppercase(Locale.ROOT) in BODY_METHODS) JSONObject() else return null
+        return payload.toString().toRequestBody(jsonType)
+    }
 
     suspend fun uploadVoice(base: String, path: String, token: String, meta: String, voice: ByteArray): JSONObject =
         JSONObject(call(base, path, "PUT", token, voice.toRequestBody(binaryType),

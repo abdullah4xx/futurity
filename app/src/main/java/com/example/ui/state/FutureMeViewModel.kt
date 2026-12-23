@@ -114,9 +114,19 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     )
     val uiState: StateFlow<FutureMeUiState> = _uiState.asStateFlow()
 
+    /** The one connection state the Settings row, the connection page and the Telegram card read. */
+    private val _connection = MutableStateFlow(com.example.data.model.ConnectionState())
+    val connection: StateFlow<com.example.data.model.ConnectionState> = _connection.asStateFlow()
+
+    suspend fun refreshConnection() {
+        _connection.update { it.copy(checking = true) }
+        _connection.value = dataStore.connectionState()
+    }
+
     init {
         viewModelScope.launch {
             recoverably { dataStore.start() }
+            recoverably { refreshConnection() }
             val loadedPrefs = dataStore.loadPreferences()
             FuturityBootPrefs.save(getApplication(), loadedPrefs.themeStyle, loadedPrefs.language)
             LauncherIconSwitcher.apply(getApplication(), loadedPrefs.themeStyle)
@@ -213,6 +223,7 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             result.fold(
                 onSuccess = { account ->
                     loadAccountData(account)
+                    viewModelScope.launch { recoverably { refreshConnection() } }
                     val shouldOfferEnrollment = !fromBiometrics && !biometricStore.matches(cleanUsername, password)
                     if (shouldOfferEnrollment) {
                         _uiState.update {
@@ -318,6 +329,8 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
         syncJob?.cancel()
         dueSyncJob?.cancel()
         seededDeliveryNotifications = false
+        // No session, no connection: the shared state says so before any screen asks.
+        _connection.update { it.copy(signedIn = false) }
         FuturityDeliveryNotifier.cancelScheduledCheck(getApplication())
         FuturityDeliveryNotifier.clearNotifiedCache(getApplication())
         _uiState.update {

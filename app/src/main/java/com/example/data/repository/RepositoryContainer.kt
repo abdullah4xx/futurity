@@ -172,30 +172,77 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
 
     suspend fun changePassword(current: String, newPassword: String): Result<Unit> = runtime.session.changePassword(current, newPassword)
 
+    /**
+     * One private-worker call, with the two states that made "not connected" a lie repaired instead
+     * of reported: a token the server no longer accepts is re-checked against the account, and a
+     * cached private base that stopped answering is fetched again. Each is retried once.
+     */
+    private suspend fun <T> withPrivateWorker(call: suspend (token: String) -> T): T {
+        val token = runtime.session.storedSession()?.second
+            ?: throw IllegalStateException("NOT_SIGNED_IN")
+        return try {
+            call(token)
+        } catch (failure: ApiFailure) {
+            if (failure.status != 401) throw failure
+            // The stored token was refused. If the account still holds a valid session the call is
+            // retried; if the session is gone, the person is told plainly instead of "not connected".
+            recoverably { runtime.session.validateStoredSession() }
+            val refreshed = runtime.session.storedSession()?.second
+                ?: throw IllegalStateException("SESSION_EXPIRED")
+            call(refreshed)
+        } catch (failure: java.io.IOException) {
+            recoverably { runtime.local.refreshPrivateBase() }
+            call(token)
+        }
+    }
+
     suspend fun getTelegramLink(): Result<com.example.data.model.TelegramLinkStatus> = runCatching {
-        val (_, token) = runtime.session.storedSession() ?: error("UNAUTHORIZED")
-        val res = runtime.api.json(runtime.local.privateBase(), "/telegram/link", "GET", token)
-        com.example.data.model.TelegramLinkStatus(
-            linked = res.optBoolean("linked", false),
-            tgUsername = res.optString("tgUsername", ""),
-            linkedAt = res.optLong("linkedAt", 0L)
-        )
+        withPrivateWorker { token ->
+            val res = runtime.api.json(runtime.local.privateBase(), "/telegram/link", "GET", token)
+            com.example.data.model.TelegramLinkStatus(
+                linked = res.optBoolean("linked", false),
+                tgUsername = res.optString("tgUsername", ""),
+                linkedAt = res.optLong("linkedAt", 0L)
+            )
+        }
     }
 
     suspend fun createTelegramLink(): Result<com.example.data.model.TelegramLinkCode> = runCatching {
-        val (_, token) = runtime.session.storedSession() ?: error("UNAUTHORIZED")
-        val res = runtime.api.json(runtime.local.privateBase(), "/telegram/link", "POST", token)
-        com.example.data.model.TelegramLinkCode(
-            code = res.getString("code"),
-            deepLink = res.getString("deepLink"),
-            expiresAt = res.optLong("expiresAt", 0L)
-        )
+        withPrivateWorker { token ->
+            val res = runtime.api.json(runtime.local.privateBase(), "/telegram/link", "POST", token)
+            com.example.data.model.TelegramLinkCode(
+                code = res.getString("code"),
+                deepLink = res.getString("deepLink"),
+                expiresAt = res.optLong("expiresAt", 0L)
+            )
+        }
     }
 
     suspend fun unlinkTelegram(): Result<Unit> = runCatching {
-        val (_, token) = runtime.session.storedSession() ?: error("UNAUTHORIZED")
-        runtime.api.json(runtime.local.privateBase(), "/telegram/link", "DELETE", token)
-        Unit
+        withPrivateWorker { token ->
+            runtime.api.json(runtime.local.privateBase(), "/telegram/link", "DELETE", token)
+            Unit
+        }
+    }
+
+    /** The state every screen that talks about the connection reads. */
+    suspend fun connectionState(): com.example.data.model.ConnectionState {
+        var signedIn = recoverably { runtime.session.storedSession() } != null
+        val health = probeBackend(null)
+        if (health.reachable && signedIn) {
+            // A session the server has already forgotten is not a connection.
+            recoverably { runtime.session.validateStoredSession() }
+            signedIn = recoverably { runtime.session.storedSession() } != null
+        }
+        return com.example.data.model.ConnectionState(
+            signedIn = signedIn,
+            reachable = health.reachable,
+            latencyMs = health.latencyMs,
+            publicUrl = health.publicUrl,
+            privateBaseUrl = health.privateBaseUrl,
+            checkedAt = System.currentTimeMillis(),
+            errorCode = health.errorCode
+        )
     }
 
     suspend fun listInvites(): Result<List<InviteCodeItem>> = runCatching {

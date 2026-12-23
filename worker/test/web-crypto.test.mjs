@@ -76,7 +76,9 @@ test("a sealed letter round-trips with a 48+ byte ciphertext and the exact AAD",
   assert.equal(unb64(enc.iv).length, 12);
   assert.ok(unb64(enc.ciphertext).length >= 32);
   const back = await openText(mek, MSG_ID, USER_ID, enc);
-  assert.deepEqual(back, { title: "t", body: "b" });
+  // openText normalises the payload, so the two optional fields come back with
+  // their defaults even though the sealed letter did not carry them.
+  assert.deepEqual(back, { title: "t", body: "b", isMemory: false, recipientName: "" });
 });
 
 test("ciphertext bound to one id does not open under another", async () => {

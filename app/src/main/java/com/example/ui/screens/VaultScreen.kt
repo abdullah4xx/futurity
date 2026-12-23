@@ -1297,6 +1297,11 @@ private fun SealedEnvelopeCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 108.dp)
+                        // The whole opened voice capsule is one tap target: a single tap plays it,
+                        // a second tap stops it. The play control inside keeps its own tap.
+                        .clickable(
+                            enabled = message.type == MessageType.VOICE && (foilRevealed || isArchivedView)
+                        ) { onTogglePlayVoice() }
                         .padding(
                             start = 18.dp,
                             end = if (isArchivedView) 50.dp else 18.dp,

@@ -20,3 +20,7 @@ GITHUB_OWNER = "abdullah4xx"
 GITHUB_REPO = "futurity-private"
 GITHUB_BRANCH = "main"
 TELEGRAM_BOT_USERNAME = "futur_itybot"
+# Times in /status and /letters are shown in this zone.
+DISPLAY_TZ = "Africa/Cairo"
+# Set this before POST /telegram/setup {"webhook":true} can register the webhook:
+TELEGRAM_WEBHOOK_URL = "https://futurity-private.abdullah684u.workers.dev/telegram/webhook"

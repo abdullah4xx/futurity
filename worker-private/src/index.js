@@ -3,7 +3,9 @@
 import { json, err, preflight } from "./http.js";
 import { syncMessages } from "./sync.js";
 import { putText, putVoice, getMessage, getVoice, patchMessage, deleteMessage, wipeAccount } from "./messages.js";
-import { createLink, getLink, deleteLink, webhook } from "./telegram.js";
+import {
+  createLink, getLink, deleteLink, webhook, telegramSetup, telegramSetupStatus,
+} from "./telegram.js";
 import { deliveryTick } from "./delivery.js";
 
 const MESSAGE_RE = /^\/messages\/(msg_[0-9A-HJKMNP-TV-Z]{26})(\/voice)?$/;
@@ -59,6 +61,13 @@ export default {
       if (p === "/telegram/webhook") {
         if (method !== "POST") return err("method_not_allowed");
         return await webhook(request, env);
+      }
+      // One-time setup, run by the owner with the admin token: registers the
+      // command menu, and the webhook when asked to. Never called by Telegram.
+      if (p === "/telegram/setup") {
+        if (method === "POST") return await telegramSetup(request, env);
+        if (method === "GET") return await telegramSetupStatus(request, env);
+        return err("method_not_allowed");
       }
 
       if (p === "/account/wipe") {

@@ -1008,21 +1008,34 @@ The code is 8 Crockford characters, stored only as a SHA-256 hash, valid 10 minu
 **`GET /telegram/link`** — auth required.
 
 ```json
-{ "linked": true, "tgUsername": "abdullah_4_s", "linkedAt": 1766422800000 }
+{ "linked": true, "tgUsername": "abdullah_4_s", "linkedAt": 1766422800000, "remindersPaused": false }
 ```
 
-or `{ "linked": false }`. The app polls this after showing the deep link.
+or `{ "linked": false }`. The app polls this after showing the deep link. `remindersPaused` is the chat's own switch, set by `/pause` and `/resume` in the bot; the app reads it and does not have to act on it.
 
 **`DELETE /telegram/link`** — auth required. Removes the row. Response `200 {"ok":true}`. `409 telegram_not_linked` if there was none.
 
 **`POST /telegram/webhook`** — called by Telegram, not by a person. Authentication is the header `X-Telegram-Bot-Api-Secret-Token` equal to `env.TELEGRAM_WEBHOOK_SECRET`, compared in constant time; a mismatch is `401 unauthorized`. The endpoint must be fast: Telegram retries slow webhooks and eventually disables them.
 
-It handles exactly two update shapes and ignores everything else:
+It answers commands, and nothing else. A message that is not a command gets one fixed bilingual line that lists the commands and says letters are written in the app; the body itself is never stored, logged, forwarded or echoed. Only `chat.type === "private"` is served: a group would show one person's letters to everyone, and a link code sent there would link the wrong chat.
 
-1. `/start <code>` — normalize the code, hash it, look it up; if valid and unused, insert into `telegram_links` and mark the code used, then reply once: "تم الربط. FutureMe هيبعتلك تنبيه لما رسالة يحين ميعادها." (and the English equivalent). If the code is bad or expired, reply "الكود مش صالح أو انتهى."
-2. Any other message of any kind — text, photo, voice, document, sticker — reply once with: "البوت ده للتنبيهات بس. اكتب رسالتك من تطبيق FutureMe." and **discard the update**. Do not read the text, do not read the media, do not store it, do not log it, do not forward it, do not send it anywhere. The handler must not even parse the `message.text` field for these updates.
+| Command | What it does |
+|---|---|
+| `/start <code>` | Links the chat to the account that owns the code. With no code: how to link, or "already linked". |
+| `/status` | Linked or not, the masked account id, the Telegram handle, whether reminders are on, how many letters are waiting and when the next one opens. |
+| `/letters` | Up to ten sealed letters with their type and open time, plus a line saying the bot has no titles and no contents. Never a letter body. |
+| `/pause` | Sets `telegram_links.paused_at`. The delivery tick then sends nothing to this chat and leaves its notifications pending, so a reminder is not lost. |
+| `/resume` | Clears `paused_at`. Owed reminders go out on the next tick. |
+| `/help` | The command list, in Arabic and English. Works without a link. |
+| `/unlink` | Removes the chat's link. The app can link it again at any time. |
 
-Errors: `unauthorized` (bad secret), `internal_error`. Everything else answers `200 {"ok":true}` so Telegram stops retrying; a 4xx from us makes Telegram retry the same update.
+Every command except `/help` needs a linked chat and answers with how to link otherwise. All times are shown in `DISPLAY_TZ` (default `Africa/Cairo`), both as a moment and as a distance ("in 12 days").
+
+**`POST /telegram/setup`** — admin only (`X-Admin-Token`, compared in constant time, `401 admin_unauthorized` otherwise). Registers the command menu with `setMyCommands` for the default locale, `en` and `ar`. Body `{"webhook":true}` also calls `setWebhook` with `env.TELEGRAM_WEBHOOK_URL` and `env.TELEGRAM_WEBHOOK_SECRET`, `allowed_updates: ["message"]`; without the URL it answers `400 webhook_url_missing`. `503 bot_token_missing` when `TELEGRAM_BOT_TOKEN` is not set. Safe to run more than once.
+
+**`GET /telegram/setup`** — admin only. Reports the live menu per language and the webhook state (`getWebhookInfo`). The token never appears in either response.
+
+Errors: `unauthorized` (bad secret), `admin_unauthorized`, `internal_error`. Everything else answers `200 {"ok":true}` so Telegram stops retrying; a 4xx from us makes Telegram retry the same update.
 
 ---
 
@@ -1423,8 +1436,8 @@ No title, no preview, no recipient, no count of how many letters, no "you have 3
 
 **What the bot must never receive.** A normal Telegram bot receives message content in plaintext on the server before anything is encrypted or stored. A letter typed into the bot, or a voice note sent to it, would be read by the bot's code and by Telegram, which breaks the promise that only the person's own devices can read what they wrote. Encrypting the copy stored afterwards does not undo that, and deleting the Telegram copy afterwards does not undo it either. Therefore:
 
-- The webhook handles `/start <code>` and nothing else.
-- Any other update, of any type, is answered with one fixed line ("this bot only sends reminders; write in the app") and discarded. The handler does not read the text, does not download the file, does not store it, does not log it, and does not forward it.
+- The webhook answers a fixed command set and nothing else.
+- A message is read only far enough to tell whether it is a command (a leading `/`). Any other update, of any type, is answered with one fixed line that lists the commands and discarded. The handler does not store the text, does not download the file, does not log it, does not forward it, and never echoes it back.
 - There is no endpoint anywhere in this system that accepts letter content from Telegram, and none may be added without a new decision by the owner. A bot that accepts content is a bug, not a feature.
 
 **Reliability.** Telegram's Bot API returns `429` with `retry_after` when a chat is rate-limited; respect it and leave the notification unsent. A `403` means the person blocked the bot: mark the notification sent with `last_error = 'blocked'` and do not retry. Never let a Telegram failure block a delivery.
@@ -1742,11 +1755,12 @@ npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
 npx wrangler deploy                                  # prints https://futurity-private.<subdomain>.workers.dev
 
-# ---------- the Telegram webhook, once, after the private worker is live ----------
-curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
-  -d "url=https://futurity-private.<subdomain>.workers.dev/telegram/webhook" \
-  -d "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
-  -d 'allowed_updates=["message"]'
+# ---------- the Telegram menu and webhook, once, after the private worker is live ----------
+# Put the worker URL in [vars] as TELEGRAM_WEBHOOK_URL, then:
+curl -s -X POST "https://futurity-private.<subdomain>.workers.dev/telegram/setup" \
+  -H "X-Admin-Token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"webhook":true}'
+curl -s "https://futurity-private.<subdomain>.workers.dev/telegram/setup" -H "X-Admin-Token: $ADMIN_TOKEN"
 ```
 
 Deployment is manual, from each worker folder, every time. Do not connect Cloudflare's GitHub auto-deploy: on the owner's other project it replaced a working worker with the static page and broke the API.

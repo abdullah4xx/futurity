@@ -2,7 +2,7 @@ name: Backend CI
 
 on:
   push:
-    branches: [main, futurity/android-owner-ui]
+    branches: [main, futurity/android-owner-ui, telegram-bot]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -30,4 +30,4 @@ jobs:
         run: node --test test/crypto-vectors.test.mjs test/helpers.test.mjs test/web-crypto.test.mjs
       - name: Private worker tests
         working-directory: worker-private
-        run: node --test test/paths.test.mjs
+        run: node --test test/paths.test.mjs test/telegram.test.mjs

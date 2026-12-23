@@ -85,7 +85,7 @@ class NotificationLandingTest {
         composeTestRule.waitForIdle()
 
         // The vault scrolls to the capsule instead of leaving it below the fold.
-        composeTestRule.onNodeWithText("Letter msg-12").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vault_card_msg-12").assertIsDisplayed()
     }
 
     @Test
@@ -109,6 +109,6 @@ class NotificationLandingTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Letter msg-1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vault_card_msg-1").assertIsDisplayed()
     }
 }

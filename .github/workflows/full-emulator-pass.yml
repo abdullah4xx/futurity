@@ -152,6 +152,13 @@ jobs:
             adb pull /sdcard/Android/data/com.futurity.app/files/results.txt out/results.txt || true
             adb pull /sdcard/Android/data/com.futurity.app/files/notes.txt out/notes.txt || true
             adb pull /sdcard/Android/data/com.futurity.app/files/state.txt out/state.txt || true
+            adb shell am force-stop com.futurity.app || true
+            sleep 2
+            adb shell am start -n com.futurity.app/com.example.MainActivity || true
+            sleep 10
+            adb exec-out screencap -p > out/shots/60-second-launch.png || true
+            adb shell uiautomator dump /sdcard/second-launch.xml || true
+            adb pull /sdcard/second-launch.xml out/second-launch.xml || true
             ls -l out/shots || true
       - uses: actions/upload-artifact@v4
         if: always()

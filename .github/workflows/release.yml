@@ -79,6 +79,10 @@ jobs:
           version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
           code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
           apk=app/build/outputs/apk/release/app-release.apk
+          # The asset carries the version in its name. Copy it rather than relying
+          # on the CLI's label syntax, which does not always rename the upload.
+          named="$RUNNER_TEMP/Futurity-$version.apk"
+          cp "$apk" "$named"
           sha=$(sha256sum "$apk" | cut -d' ' -f1)
           notes="$RUNNER_TEMP/notes.md"
           cp ".github/release-notes/v$version.md" "$notes"
@@ -86,7 +90,7 @@ jobs:
             printf '\nPackage: com.futurity.app. Version %s (versionCode %s). SHA-256 of Futurity-%s.apk: %s\n' \
               "$version" "$code" "$version" "$sha"
           } >> "$notes"
-          gh release create "v$version" "$apk#Futurity-$version.apk" \
+          gh release create "v$version" "$named" \
             --title "Futurity $version" \
             --notes-file "$notes" \
             --target "$GITHUB_SHA"

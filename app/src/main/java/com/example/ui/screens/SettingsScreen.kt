@@ -2312,7 +2312,7 @@ private fun FmTabletSettingsSnake(
                                     val start = 0.16f + index * 0.075f
                                     val p = ((reveal.value - start) / 0.30f).coerceIn(0f, 1f)
                                     alpha = p
-                                    translationY = (1f - p) * 10f * density
+                                    translationY = (1f - p) * 10f * this.density
                                 }
                                 .clickable { onOpenSection(item.section) }
                         ) {

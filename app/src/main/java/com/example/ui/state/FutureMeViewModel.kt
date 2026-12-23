@@ -158,6 +158,10 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
             }
             // Updates: keep the background check scheduled, and check once a day when the app
             // is opened so a new release is never waiting on a manual tap.
+            // A package for a version we have already reached is spent: the install it was for
+            // happened (Android restarted us into it), so it is deleted here and never during the
+            // hand-off, when the installer is still reading it.
+            recoverably { appUpdateManager.cleanUpSpentPackages() }
             UpdateNotificationPrefs.set(getApplication(), loadedPrefs.updateNotificationsEnabled)
             AppUpdateWorker.schedule(getApplication())
             val lastChecked = loadedPrefs.lastUpdateCheckAtMillis
@@ -845,6 +849,14 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
                     recoverably { dataStore.retryPendingUploads() }
                 }
                 recoverably { dataStore.refresh(account.id) }
+                // The capsule sync is the app's own heartbeat, so a release that just appeared is
+                // noticed here instead of waiting for the six-hour background check.
+                recoverably {
+                    appUpdateManager.checkForUpdatesIfDue(
+                        language = _uiState.value.preferences.language,
+                        notificationsEnabled = _uiState.value.preferences.updateNotificationsEnabled
+                    )
+                }
             }
         }
     }

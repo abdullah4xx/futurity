@@ -60,6 +60,7 @@ class AppUpdateWorker(app: Context, params: WorkerParameters) : CoroutineWorker(
 object UpdateNotificationPrefs {
     private const val PREFS = "futurity_update_prefs"
     private const val KEY_ENABLED = "notifications_enabled"
+    private const val KEY_LAST_CHECK = "last_check_millis"
 
     fun enabled(context: Context): Boolean = runCatching {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -70,6 +71,18 @@ object UpdateNotificationPrefs {
         runCatching {
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_ENABLED, enabled).apply()
+        }
+    }
+
+    fun lastCheckMillis(context: Context): Long = runCatching {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_CHECK, 0L)
+    }.getOrDefault(0L)
+
+    fun setLastCheckMillis(context: Context, millis: Long) {
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putLong(KEY_LAST_CHECK, millis).apply()
         }
     }
 }

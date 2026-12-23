@@ -149,6 +149,22 @@ class AppUpdateManagerTest {
     }
 
     @Test
+    fun `a package for a version already reached is deleted, a newer one is kept`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val dir = java.io.File(app.filesDir, "updates").apply { mkdirs() }
+        val spent = java.io.File(dir, "FutureMe-1.0.0.pkg").apply { writeBytes(ByteArray(16)) }
+        val partial = java.io.File(dir, "FutureMe-9.0.0.pkg.part").apply { writeBytes(ByteArray(8)) }
+        val waiting = java.io.File(dir, "FutureMe-99.0.0.pkg").apply { writeBytes(ByteArray(16)) }
+
+        val removed = AppUpdateManager(app).cleanUpSpentPackages()
+
+        assertTrue(removed >= 2)
+        assertTrue(!spent.exists())
+        assertTrue(!partial.exists())
+        assertTrue(waiting.exists())
+    }
+
+    @Test
     fun `updates panel shows app version, availability notice, and real progress bar`() {
         val release = AppReleaseInfo(
             versionCode = 2,

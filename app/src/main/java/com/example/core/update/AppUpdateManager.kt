@@ -119,6 +119,7 @@ class AppUpdateManager(private val application: Application) {
                 GitHubReleaseSource.fetch("Futurity/" + currentVersionName)
             }
             val now = System.currentTimeMillis()
+            UpdateNotificationPrefs.setLastCheckMillis(application, now)
             if (release != null && isNewerRelease(release)) {
                 _status.value = AppUpdateStatus.UpdateAvailable(release, now)
                 if (notificationsEnabled) {
@@ -248,6 +249,43 @@ class AppUpdateManager(private val application: Application) {
     fun cancelDownload() {
         downloadJob?.cancel()
         cancelProgressNotification()
+    }
+
+    /**
+     * The check the capsule sync runs. A release is noticed on the next sync after it appears,
+     * and the throttle keeps the app's 30-second sync loop from asking GitHub on every pass.
+     */
+    suspend fun checkForUpdatesIfDue(
+        language: AppLanguage,
+        notificationsEnabled: Boolean,
+        minIntervalMs: Long = SYNC_CHECK_INTERVAL_MS
+    ): Long? {
+        val last = UpdateNotificationPrefs.lastCheckMillis(application)
+        if (System.currentTimeMillis() - last < minIntervalMs) return null
+        return checkForUpdates(language, notificationsEnabled)
+    }
+
+    /**
+     * Deletes packages that can no longer be installed: anything for a version this app has
+     * already reached, plus half-finished downloads.
+     *
+     * It runs at startup, which is also the moment after an install: Android restarted the app
+     * into the new version, so the installer has finished reading the file. A package for a
+     * version the app has not reached yet is kept, so a failed or cancelled install can be
+     * retried without downloading it again.
+     */
+    fun cleanUpSpentPackages(): Int {
+        val dir = File(application.filesDir, "updates")
+        if (!dir.isDirectory) return 0
+        var removed = 0
+        dir.listFiles().orEmpty().forEach { file ->
+            val version = Regex("FutureMe-(.+)\\.pkg$").find(file.name)?.groupValues?.get(1)
+                ?.replace('_', '.')
+            val spent = file.name.endsWith(".part", ignoreCase = true) ||
+                (version != null && compareSemVer(version, currentVersionName) <= 0)
+            if (spent && file.delete()) removed++
+        }
+        return removed
     }
 
     /** The package a finished download left on disk, or null when there is none. */
@@ -493,6 +531,9 @@ class AppUpdateManager(private val application: Application) {
         private const val CHANNEL_ID = "futureme_updates"
         private const val NOTIF_ID_AVAILABLE = 4101
         private const val NOTIF_ID_PROGRESS = 4102
+
+        /** How often the capsule sync may look for a release: often enough to feel immediate. */
+        internal const val SYNC_CHECK_INTERVAL_MS = 10 * 60 * 1000L
 
         internal fun parseReleaseJson(rawJson: String, baseServerUrl: String): AppReleaseInfo? {
             val obj = JSONObject(rawJson)

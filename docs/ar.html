@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Futurity — اختم رسالة أو تسجيلاً صوتياً اليوم، وتُفتح تلقائياً في اليوم الذي اخترته. كبسولة زمنية مشفّرة بالكامل للأندرويد والويب.">
   <title>Futurity — رسائل لنفسك في المستقبل</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script defer src="app.js"></script>
 </head>
@@ -30,7 +33,7 @@
       </nav>
 
       <div class="nav__actions">
-        <a class="pill-link" href="index.html" lang="en">English</a>
+        <a class="pill-link" href="index.html" lang="en" dir="ltr">English</a>
         <a class="pill-link" href="https://futurity.abdullah684u.workers.dev" target="_blank" rel="noopener">فتح خزنة الويب</a>
       </div>
     </div>
@@ -41,9 +44,9 @@
     <section class="hero">
       <div class="reveal is-in">
         <span class="eyebrow">كبسولة زمنية خاصة · أندرويد وويب</span>
-        <h1>اختم لحظتك اليوم، وافتحها <span>حين يحين وقتها.</span></h1>
+        <h1>اكتب رسالتك اليوم، واقرأها <span>في اليوم الذي تختاره.</span></h1>
         <p class="hero__lead">
-          اكتب رسالة أو سجّل مقطعاً صوتياً لنفسك في المستقبل. يقوم التطبيق بتشفيرها مباشرة على جهازك بتشفير AES-256-GCM وتبقى مختومة حتى اليوم الذي اخترته.
+          اكتب رسالة أو سجّل مقطعاً صوتياً لنفسك في المستقبل. يشفّر التطبيق المحتوى على جهازك بمعيار <bdi>AES-256-GCM</bdi>، ويبقى مختوماً حتى اليوم الذي تختاره.
         </p>
 
         <div class="hero__cta">
@@ -59,22 +62,52 @@
           </a>
         </div>
 
-        <div class="theme-switcher" role="group" aria-label="تجربة ألوان التطبيق">
-          <span class="theme-switcher__label">جرّب السمة</span>
-          <button class="swatch is-active" type="button" data-set-theme="black_gold" aria-label="أسود وذهبي"></button>
-          <button class="swatch" type="button" data-set-theme="white_gold" aria-label="عاجي وذهبي"></button>
-          <button class="swatch" type="button" data-set-theme="silver_black" aria-label="أوبسيديان فضي"></button>
-          <button class="swatch" type="button" data-set-theme="white_silver" aria-label="أبيض فضي"></button>
+        <div class="theme-picker" role="group" aria-label="تجربة ألوان التطبيق">
+          <span class="theme-picker__label">جرّب السمة</span>
+          <div class="theme-picker__grid">
+            <button class="theme-card is-active" type="button" data-set-theme="black_gold" aria-pressed="true">
+              <span class="theme-card__preview" data-theme="black_gold" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">أسود وذهبي</span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="white_gold" aria-pressed="false">
+              <span class="theme-card__preview" data-theme="white_gold" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">عاجي وذهبي</span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="silver_black" aria-pressed="false">
+              <span class="theme-card__preview" data-theme="silver_black" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">أوبسيديان فضي</span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="white_silver" aria-pressed="false">
+              <span class="theme-card__preview" data-theme="white_silver" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">أبيض فضي</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="hero__stage reveal is-in">
         <div class="phone-stack">
           <div class="phone phone--back">
-            <img src="screenshots/vault.png" alt="خزنة Futurity مع الكبسولات المختومة">
+            <img src="screenshots/ar-vault.png" alt="خزنة Futurity مع الكبسولات المختومة">
           </div>
           <div class="phone phone--front">
-            <img src="screenshots/home.png" alt="الشاشة الرئيسية في Futurity">
+            <img src="screenshots/ar-home.png" alt="الشاشة الرئيسية في Futurity">
           </div>
         </div>
       </div>
@@ -103,7 +136,7 @@
     <!-- 3-step journey -->
     <section id="journey" class="section">
       <div class="section__head reveal">
-        <h2>ثلاث خطوات هادئة عبر الزمن</h2>
+        <h2>كيف يعمل التطبيق في ثلاث خطوات</h2>
         <p>بلا إعلانات، بلا تتبّع، ولا نص صريح يغادر جهازك. فقط كلماتك تنتظر بصبر الشخص الذي ستصبح عليه.</p>
       </div>
       <div class="grid-3">
@@ -115,7 +148,7 @@
         <article class="card reveal">
           <span class="card__num">02 · اختم</span>
           <h3>تشفير محلي قبل الرفع</h3>
-          <p>قبل إرسال أي شيء للسيرفر، يُشفّر على جهازك بمفتاح مشتق من كلمة مرورك. لا السيرفر ولا المستودع يستطيع قراءة رسائلك.</p>
+          <p>قبل إرسال أي شيء إلى الخادم، يُشفّر على جهازك بمفتاح مشتق من كلمة مرورك. لا الخادم ولا المستودع يستطيعان قراءة الرسائل.</p>
         </article>
         <article class="card reveal">
           <span class="card__num">03 · افتح</span>
@@ -133,28 +166,20 @@
       </div>
       <div class="gallery">
         <figure class="shot reveal">
-          <img src="screenshots/onboarding-1.png" alt="شاشة الترحيب الأولى" loading="lazy">
-          <figcaption>شاشات ترحيب حيّة وسلسة</figcaption>
-        </figure>
-        <figure class="shot reveal">
-          <img src="screenshots/onboarding-2.png" alt="المزامنة والخزنة" loading="lazy">
-          <figcaption>خزنة مشفّرة ومزامنة سحابية</figcaption>
-        </figure>
-        <figure class="shot reveal">
-          <img src="screenshots/onboarding-3.png" alt="المظهر والخصوصية" loading="lazy">
-          <figcaption>تصميم هادئ وفاخر</figcaption>
-        </figure>
-        <figure class="shot reveal">
-          <img src="screenshots/sign-in.png" alt="شاشة تسجيل الدخول" loading="lazy">
-          <figcaption>دخول سريع بالبصمة</figcaption>
-        </figure>
-        <figure class="shot reveal">
-          <img src="screenshots/home.png" alt="الشاشة الرئيسية" loading="lazy">
+          <img src="screenshots/ar-home.png" alt="الشاشة الرئيسية في Futurity" loading="lazy">
           <figcaption>كتابة سريعة مع تأثير المطر الذهبي</figcaption>
         </figure>
         <figure class="shot reveal">
-          <img src="screenshots/vault.png" alt="الخزنة" loading="lazy">
-          <figcaption>الخزنة وعدّاد انتظار الكبسولات</figcaption>
+          <img src="screenshots/ar-compose.png" alt="شاشة الكتابة مع لوحة المفاتيح" loading="lazy">
+          <figcaption>شاشة الكتابة أثناء تحرير الرسالة</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/ar-vault.png" alt="الخزنة مع الكبسولات المختومة ومواعيد فتحها" loading="lazy">
+          <figcaption>الخزنة: كبسولات مختومة ومواعيد فتحها</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/ar-settings.png" alt="شاشة الإعدادات في Futurity" loading="lazy">
+          <figcaption>الإعدادات: الحساب والمظهر والتحديثات</figcaption>
         </figure>
       </div>
     </section>
@@ -163,7 +188,7 @@
     <section id="privacy" class="section">
       <div class="section__head reveal">
         <h2>خصوصية حقيقية من الأساس</h2>
-        <p>كل جزء صغير وقابل للمراجعة، مع فصل كامل بين بيانات الحساب ومحتوى الرسائل المشفّر.</p>
+        <p>مكوّنات مستقلة وقابلة للمراجعة، مع فصل كامل بين بيانات الحساب ومحتوى الرسائل المشفّر.</p>
       </div>
       <div class="arch reveal">
         <div class="arch__node">
@@ -193,13 +218,13 @@
       <div class="grid-2">
         <article class="card reveal">
           <span class="card__num">تطبيق الأندرويد</span>
-          <h3>Kotlin و Jetpack Compose</h3>
+          <h3><bdi>Kotlin</bdi> و <bdi>Jetpack Compose</bdi></h3>
           <ul class="feature-list">
             <li>رسائل نصية وصوتية حتى 10 ميجابايت مع حماية وإعادة رفع تلقائية</li>
-            <li>قفل بالبصمة لتسجيل الدخول ولقفل الخزنة</li>
+            <li>تسجيل الدخول بالبصمة وقفل الخزنة بها</li>
             <li>ربط مباشر لبوت تيليجرام وطلب إذن الإشعارات</li>
             <li>مزامنة الصورة الشخصية والاسم والنبذة والسمة مع الويب</li>
-            <li>فحص تحديثات موقّعة مباشرة من GitHub Releases</li>
+            <li>التحقق من التحديثات الموقّعة المنشورة عبر <bdi>GitHub Releases</bdi></li>
           </ul>
         </article>
         <article class="card reveal">
@@ -207,10 +232,10 @@
           <h3>نفس الخزنة داخل المتصفح</h3>
           <ul class="feature-list">
             <li>4 سمات كاملة ودعم العربية والإنجليزية بكل التفاصيل</li>
-            <li>عدّاد تنازلي مباشر لأقرب رسالة مع خط زمني وإحصائيات</li>
+            <li>موعد الرسالة التالية، مع خط زمني وإحصائيات</li>
             <li>فك تشفير وتشغيل الرسائل الصوتية مباشرة من المتصفح</li>
-            <li>مسودات محلية، طباعة PDF، تحميل .txt، وتصدير JSON</li>
-            <li>قابلة للتثبيت كتطبيق ويب (PWA) بسياسة أمان صارمة</li>
+            <li>مسودات محلية، وطباعة <bdi>PDF</bdi>، وتحميل <bdi>.txt</bdi>، وتصدير <bdi>JSON</bdi></li>
+            <li>قابلة للتثبيت كتطبيق ويب <bdi>(PWA)</bdi> بسياسة أمان صارمة</li>
           </ul>
         </article>
       </div>
@@ -236,7 +261,7 @@
         <a href="https://github.com/abdullah4xx/futurity" target="_blank" rel="noopener">المستودع</a>
         <a href="https://github.com/abdullah4xx/futurity/releases" target="_blank" rel="noopener">الإصدارات</a>
         <a href="backend-spec.md">مواصفات الباك إند</a>
-        <a href="index.html" lang="en">English</a>
+        <a href="index.html" lang="en" dir="ltr">English</a>
       </div>
     </div>
   </footer>

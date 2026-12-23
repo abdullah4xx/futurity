@@ -17,16 +17,24 @@
   --accent-soft: rgba(214, 178, 94, 0.12);
   --accent-ink: #0b0a07;
   --glow: rgba(214, 178, 94, 0.18);
+  --gold: #d6b25e;
   --shadow: 0 32px 90px rgba(0, 0, 0, 0.65);
 
-  --display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --display-ar: "Tahoma", "Geeza Pro", "Segoe UI", Arial, sans-serif;
+  --display: "Caveat", "Aref Ruqaa", ui-serif, Georgia, serif;
+  --body: "Inter", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display-ar: "Aref Ruqaa", "Caveat", ui-serif, Georgia, serif;
 
   --max: 1180px;
   --radius: 22px;
   --radius-sm: 14px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Arabic page: the families the app itself draws with — Aref Ruqaa for
+   display, IBM Plex Sans Arabic for text — instead of the Latin stack. */
+html[lang="ar"] {
+  --display: "Aref Ruqaa", "Caveat", ui-serif, Georgia, serif;
+  --body: "IBM Plex Sans Arabic", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html[data-theme="white_gold"] {
@@ -96,9 +104,9 @@ body {
   transition: background 0.35s var(--ease), color 0.35s var(--ease);
 }
 
+/* Arabic sets taller than Latin at the same size, so it gets more leading. */
 html[dir="rtl"] body {
-  font-family: var(--display-ar);
-  line-height: 1.75;
+  line-height: 1.8;
 }
 
 #ambient {
@@ -295,32 +303,118 @@ html[dir="rtl"] .hero h1 {
   margin-bottom: 30px;
 }
 
-.theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line-subtle);
-  background: var(--surface);
+/* Theme picker — the same card shape as the Web Vault's Settings screen:
+   each theme is shown as itself, painted in its own background, carrying a
+   line of its own text and a chip of its own accent, with the name under it.
+   The card for the theme in use takes a gold outline. */
+.theme-picker {
+  display: grid;
+  gap: 10px;
+  max-width: 470px;
+}
+.theme-picker__label {
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+html[dir="rtl"] .theme-picker__label {
+  letter-spacing: 0;
+  text-transform: none;
   font-size: 12.5px;
-  color: var(--text-2);
 }
-.theme-switcher__label { padding-inline: 6px; }
-.swatch {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
+.theme-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
 }
-.swatch:hover { transform: scale(1.1); }
-.swatch.is-active { border-color: var(--accent-hi); box-shadow: 0 0 0 2px var(--bg); }
-.swatch[data-set-theme="black_gold"] { background: linear-gradient(135deg, #000 50%, #d6b25e 50%); }
-.swatch[data-set-theme="white_gold"] { background: linear-gradient(135deg, #faf7f0 50%, #b58833 50%); }
-.swatch[data-set-theme="silver_black"] { background: linear-gradient(135deg, #0a0c10 50%, #b8c2cf 50%); }
-.swatch[data-set-theme="white_silver"] { background: linear-gradient(135deg, #f4f6f9 50%, #5a6578 50%); }
+
+.theme-card {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.35;
+  transition: color 0.2s var(--ease);
+}
+.theme-card__preview {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-height: 78px;
+  padding: 13px;
+  border-radius: var(--radius-sm);
+  background: var(--tp-bg);
+  border: 1px solid var(--tp-line);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.theme-card__line {
+  display: block;
+  height: 5px;
+  width: 68%;
+  border-radius: 3px;
+  background: var(--tp-text);
+  opacity: 0.78;
+}
+.theme-card__line--short { width: 44%; opacity: 0.34; }
+.theme-card__chip {
+  display: block;
+  margin-top: 5px;
+  width: 30px;
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--tp-accent-hi), var(--tp-accent));
+}
+.theme-card:hover { color: var(--text-2); }
+.theme-card:hover .theme-card__preview { border-color: var(--line); }
+.theme-card.is-active { color: var(--text); }
+.theme-card.is-active .theme-card__preview {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold), 0 0 20px rgba(214, 178, 94, 0.26);
+}
+.theme-card:focus-visible .theme-card__preview {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+/* On a light page the gold ring needs a little more weight to read. */
+html[data-theme="white_gold"] .theme-card.is-active .theme-card__preview,
+html[data-theme="white_silver"] .theme-card.is-active .theme-card__preview {
+  box-shadow: 0 0 0 2px var(--gold), 0 10px 24px rgba(122, 96, 40, 0.16);
+}
+
+/* Each card carries its own theme's colours, independent of the page theme. */
+.theme-card__preview[data-theme="black_gold"] {
+  --tp-bg: #070709;
+  --tp-text: #f3f0e8;
+  --tp-accent: #d6b25e;
+  --tp-accent-hi: #f2da92;
+  --tp-line: rgba(214, 178, 94, 0.24);
+}
+.theme-card__preview[data-theme="white_gold"] {
+  --tp-bg: #f8f4ec;
+  --tp-text: #1c1811;
+  --tp-accent: #a67822;
+  --tp-accent-hi: #c4963c;
+  --tp-line: rgba(164, 121, 36, 0.30);
+}
+.theme-card__preview[data-theme="silver_black"] {
+  --tp-bg: #07080a;
+  --tp-text: #eef1f5;
+  --tp-accent: #b8c2cf;
+  --tp-accent-hi: #e4ebf2;
+  --tp-line: rgba(182, 192, 206, 0.28);
+}
+.theme-card__preview[data-theme="white_silver"] {
+  --tp-bg: #f4f6f9;
+  --tp-text: #151921;
+  --tp-accent: #4c5768;
+  --tp-accent-hi: #2b3340;
+  --tp-line: rgba(74, 86, 104, 0.30);
+}
 
 /* Hero visual stage */
 .hero__stage {
@@ -438,7 +532,7 @@ html[dir="rtl"] .section__head h2 { font-family: var(--display-ar); font-weight:
 /* Gallery */
 .gallery {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
 }
 
@@ -451,7 +545,7 @@ html[dir="rtl"] .section__head h2 { font-family: var(--display-ar); font-weight:
   transition: transform 0.25s var(--ease), border-color 0.25s var(--ease);
 }
 .shot:hover { transform: translateY(-4px); border-color: var(--line); }
-.shot img { width: 100%; height: auto; aspect-ratio: 9 / 19; object-fit: cover; object-position: top; }
+.shot img { width: 100%; height: auto; aspect-ratio: 9 / 20; object-fit: cover; object-position: top; }
 .shot figcaption {
   padding: 14px 18px;
   font-size: 13.5px;
@@ -605,15 +699,25 @@ html[dir="rtl"] .cta h2 { font-family: var(--display-ar); font-weight: 700; }
   .hero__stage { margin-top: 16px; }
   .phone--back { inset-inline-end: -22px; }
   .nav__links { display: none; }
-  .grid-3, .gallery, .grid-2 { grid-template-columns: 1fr; }
+  .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  .gallery { grid-template-columns: repeat(2, 1fr); }
   .badge-row { grid-template-columns: repeat(2, 1fr); }
   .arch { grid-template-columns: 1fr; }
   .arch__arrow { transform: rotate(90deg); text-align: center; }
   html[dir="rtl"] .arch__arrow { transform: rotate(90deg); }
 }
 
+@media (max-width: 720px) {
+  .theme-picker { max-width: 100%; }
+  .theme-picker__grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+}
+
+@media (max-width: 560px) {
+  .gallery { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
-  .btn, .card, .shot { transition: none; }
+  .btn, .card, .shot, .theme-card__preview { transition: none; }
 }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -124,6 +125,10 @@ import com.example.ui.theme.ArefRuqaaFamily
 import com.example.ui.theme.CaveatFamily
 import com.example.ui.state.ConnectionSummary
 import com.example.ui.state.connectionSummary
+import com.example.ui.adaptive.FmTabletDestination
+import com.example.ui.adaptive.FmTabletIndexRow
+import com.example.ui.adaptive.FmTabletRail
+import com.example.ui.adaptive.FmTabletRailWidth
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmSpacing
@@ -217,7 +222,10 @@ fun SettingsScreen(
     onCancelUpdateDownload: () -> Unit = {},
     onOpenDownloadedUpdate: () -> Unit = {},
     onUpdateNotificationsToggle: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tablet: Boolean = false,
+    onNavigateHome: () -> Unit = {},
+    onNavigateVault: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -730,6 +738,73 @@ fun SettingsScreen(
             }
             menuScrollState.animateScrollTo(targetScroll)
         }
+    }
+
+    if (tablet) {
+        FmTabletSettingsLayout(
+            sections = sections,
+            selectedSection = selectedSection ?: SettingsSection.ACCOUNT,
+            onSelectSection = { selectedSection = it },
+            onNavigateHome = onNavigateHome,
+            onNavigateVault = onNavigateVault,
+            onClosePanel = onBack,
+            panel = { section ->
+                OpenCanvasSectionPanel(
+                    section = section,
+                    preferences = preferences,
+                    activeAccount = activeAccount,
+                    messages = messages,
+                    onThemeStyleChange = onThemeStyleChange,
+                    onLanguageChange = onLanguageChange,
+                    onGoldenRainToggle = onGoldenRainToggle,
+                    onRainIntensityChange = onRainIntensityChange,
+                    onReducedMotionToggle = onReducedMotionToggle,
+                    onUseSystemFontToggle = onUseSystemFontToggle,
+                    onNotificationsToggle = onNotificationsToggle,
+                    onUpcomingRemindersToggle = onUpcomingRemindersToggle,
+                    onSaveDeliveryChannels = onSaveDeliveryChannels,
+                    onBackupAccountEmailChange = onBackupAccountEmailChange,
+                    onBackupFrequencyChange = onBackupFrequencyChange,
+                    onBackupCompleted = onBackupCompleted,
+                    onSaveProfile = onSaveProfile,
+                    onProfileAvatarPathChange = onProfileAvatarPathChange,
+                    onProfileAvatarSync = onProfileAvatarSync,
+                    isAvatarSyncing = isAvatarSyncing,
+                    onSaveCredentials = onSaveCredentials,
+                    onLinkAccount = onLinkAccount,
+                    onUnlinkAccount = onUnlinkAccount,
+                    onVaultLockToggle = onVaultLockToggle,
+                    onWipeAccountAndData = onWipeAccountAndData,
+                    pendingSyncCount = pendingSyncCount,
+                    onRetryPendingSync = onRetryPendingSync,
+                    onSignOutAllDevices = onSignOutAllDevices,
+                    onDeleteAccount = onDeleteAccount,
+                    onGetTelegramLink = onGetTelegramLink,
+                    onCreateTelegramLink = onCreateTelegramLink,
+                    onUnlinkTelegram = onUnlinkTelegram,
+                    connection = connection,
+                    onRefreshConnection = onRefreshConnection,
+                    onOpenWebVault = openWebVault,
+                    onSaveConnectionSettings = onSaveConnectionSettings,
+                    onSyncVaultNow = onSyncVaultNow,
+                    onProbeBackend = onProbeBackend,
+                    currentVersionName = currentVersionName,
+                    currentVersionCode = currentVersionCode,
+                    updateStatus = updateStatus,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onCancelUpdateDownload = onCancelUpdateDownload,
+                    onOpenDownloadedUpdate = onOpenDownloadedUpdate,
+                    onCreateInvite = onCreateInvite,
+                    onListInvites = onListInvites,
+                    onRevokeInvite = onRevokeInvite,
+                    onUpdateNotificationsToggle = onUpdateNotificationsToggle,
+                    onOpenConnectionSettings = { selectedSection = SettingsSection.CONNECTION },
+                    onClose = onClosePanel
+                )
+            }
+        )
+        return
     }
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
@@ -2005,3 +2080,133 @@ private fun connectionSummaryLabel(connection: ConnectionState, strings: AppStri
         ConnectionSummary.OFFLINE -> strings.connectionOfflineValue
         ConnectionSummary.UNCHECKED -> strings.connectionUncheckedValue
     }
+
+/**
+ * Tablet settings: the sections become a permanent index on the left and the open canvas panel
+ * keeps the whole right side, so nothing is hidden behind a floating menu.
+ */
+@Composable
+private fun FmTabletSettingsLayout(
+    sections: List<SpeedDialSectionItem>,
+    selectedSection: SettingsSection,
+    onSelectSection: (SettingsSection) -> Unit,
+    onNavigateHome: () -> Unit,
+    onNavigateVault: () -> Unit,
+    onClosePanel: () -> Unit,
+    panel: @Composable (SettingsSection) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val palette = LocalFmPalette.current
+    val language = LocalAppLanguage.current
+    val isArabic = language == AppLanguage.AR
+    val useSystemFont = LocalUseSystemFont.current
+    val indexScroll = rememberScrollState()
+    val panelScroll = rememberScrollState()
+
+    FmAtmosphericBackdrop(strongLightBeam = false) {
+        Box(modifier = Modifier.fillMaxSize().testTag("settings_tablet_split")) {
+            FmTabletRail(
+                current = FmTabletDestination.SETTINGS,
+                onSelect = { destination ->
+                    when (destination) {
+                        FmTabletDestination.WRITE -> onNavigateHome()
+                        FmTabletDestination.VAULT -> onNavigateVault()
+                        FmTabletDestination.SETTINGS -> Unit
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterStart)
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = FmTabletRailWidth)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(308.dp)
+                        .fillMaxHeight()
+                        .padding(start = 28.dp, top = 30.dp, end = 14.dp)
+                ) {
+                    Text(
+                        text = strings.settingsTitle,
+                        style = TextStyle(
+                            fontFamily = appDisplayFontFamily(language, useSystemFont),
+                            fontWeight = FontWeight.Normal,
+                            fontSize = if (isArabic) 30.sp else 34.sp,
+                            lineHeight = if (isArabic) 36.sp else 38.sp,
+                            letterSpacing = if (isArabic) 0.sp else 0.2.sp
+                        ),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("settings_tablet_title")
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (isArabic) "كل ما يخص حسابك وخزنتك في مكان واحد" else "Everything about your account and vault, in one place",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                        color = palette.textSecondary.copy(alpha = 0.8f)
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(palette.accentPrimary.copy(alpha = 0.42f), Color.Transparent)
+                                )
+                            )
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(indexScroll),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        sections.forEach { item ->
+                            FmTabletIndexRow(
+                                label = item.label,
+                                icon = item.icon,
+                                selected = item.section == selectedSection,
+                                onClick = { onSelectSection(item.section) },
+                                badge = if (item.hasBadge) 1 else 0,
+                                testTag = "settings_index_${item.section.testKey}"
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 26.dp)
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    palette.accentPrimary.copy(alpha = 0.28f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(panelScroll)
+                        .padding(horizontal = 36.dp, vertical = 30.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        panel(selectedSection)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -22,6 +22,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -142,6 +144,9 @@ import com.example.data.model.MessageType
 import com.example.ui.components.FmAtmosphericBackdrop
 import com.example.ui.components.FmShinyGoldBackIcon
 import com.example.ui.components.FmShinyGoldVaultIcon
+import com.example.ui.adaptive.FmTabletDestination
+import com.example.ui.adaptive.FmTabletRail
+import com.example.ui.adaptive.FmTabletRailWidth
 import com.example.ui.components.VaultFeatureTourOverlay
 import com.example.ui.components.VaultTourPreferences
 import com.example.ui.components.VaultTourTargets
@@ -149,6 +154,7 @@ import com.example.ui.components.formatVoiceDuration
 import com.example.ui.theme.ArefRuqaaFamily
 import com.example.ui.theme.CaveatFamily
 import com.example.ui.theme.FmIcons
+import com.example.ui.theme.FmMotion
 import com.example.ui.theme.IbmPlexArabicFamily
 import com.example.ui.theme.InterFamily
 import com.example.ui.theme.LocalFmPalette
@@ -185,6 +191,9 @@ fun VaultScreen(
     onArchiveMessage: (String) -> Unit = {},
     openVoice: suspend (String) -> ByteArray? = { null },
     onRefreshVault: suspend () -> Unit = {},
+    tablet: Boolean = false,
+    onNavigateHome: () -> Unit = {},
+    onNavigateSettings: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -424,6 +433,19 @@ fun VaultScreen(
                 .fillMaxSize()
                 .onGloballyPositioned { coords -> rootOffset = coords.positionInRoot() }
         ) {
+        if (tablet) {
+            FmTabletRail(
+                current = FmTabletDestination.VAULT,
+                onSelect = { destination ->
+                    when (destination) {
+                        FmTabletDestination.WRITE -> onNavigateHome()
+                        FmTabletDestination.SETTINGS -> onNavigateSettings()
+                        FmTabletDestination.VAULT -> Unit
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterStart)
+            )
+        }
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -431,6 +453,187 @@ fun VaultScreen(
                 .navigationBarsPadding()
                 .testTag("vault_screen")
         ) {
+            if (tablet) {
+                var selectedTabletId by rememberSaveable { mutableStateOf<String?>(null) }
+                val selectedTabletMessage = displayedMessages.firstOrNull { it.id == selectedTabletId }
+                    ?: displayedMessages.firstOrNull()
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = FmTabletRailWidth)
+                        .testTag("vault_tablet_split")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(356.dp)
+                            .fillMaxHeight()
+                            .padding(start = 24.dp, top = 24.dp, bottom = 12.dp, end = 10.dp)
+                    ) {
+                        Text(
+                            text = if (showingArchived) {
+                                if (isArabic) "المؤرشف" else "Archived"
+                            } else {
+                                strings.vaultTitle
+                            },
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = supportingFamily,
+                                fontWeight = FontWeight.Normal
+                            ),
+                            color = palette.textPrimary,
+                            modifier = Modifier.testTag("vault_tablet_title")
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (showingArchived) {
+                                if (isArabic) "$archivedCount رسائل سبق فتحها" else "$archivedCount opened messages"
+                            } else {
+                                strings.vaultSubtitleCount(lockedCount)
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = supportingFamily),
+                            color = palette.textSecondary.copy(alpha = 0.8f)
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TabletVaultFilterPill(
+                                label = if (isArabic) "الخزنة" else "Vault",
+                                selected = !showingArchived,
+                                onClick = { showingArchived = false },
+                                testTag = "vault_tablet_filter_vault"
+                            )
+                            TabletVaultFilterPill(
+                                label = if (isArabic) "المؤرشف ($archivedCount)" else "Archived ($archivedCount)",
+                                selected = showingArchived,
+                                onClick = { showingArchived = true },
+                                testTag = "vault_tablet_filter_archived"
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            palette.accentPrimary.copy(alpha = 0.45f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        if (displayedMessages.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (showingArchived) {
+                                        if (isArabic) "الأرشيف فارغ" else "Archive is empty"
+                                    } else {
+                                        strings.vaultEmptyTitle
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = supportingFamily),
+                                    color = palette.textSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = 24.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                itemsIndexed(displayedMessages, key = { _, item -> item.id }) { _, msg ->
+                                    TabletVaultRow(
+                                        message = msg,
+                                        isLocked = msg.status != DeliveryStatus.DELIVERED,
+                                        selected = msg.id == selectedTabletMessage?.id,
+                                        isArabic = isArabic,
+                                        supportingFamily = supportingFamily,
+                                        onClick = { selectedTabletId = msg.id }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = 24.dp)
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        palette.accentPrimary.copy(alpha = 0.30f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 28.dp, vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val detail = selectedTabletMessage
+                        if (detail == null) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                FmShinyGoldVaultIcon(iconSize = 42.dp, contentDescription = null)
+                                Text(
+                                    text = if (isArabic) "اختر كبسولة من القائمة لتفتحها هنا" else "Pick a capsule on the left to open it here",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = supportingFamily),
+                                    color = palette.textSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = 540.dp)
+                                    .fillMaxWidth()
+                            ) {
+                                TelegramDissolveContainer(
+                                    seed = detail.id.hashCode(),
+                                    isDissolving = detail.id in dissolvingIds,
+                                    onDissolveFinished = { finishDissolveDelete(detail.id) }
+                                ) {
+                                    SealedEnvelopeCard(
+                                        message = detail,
+                                        isLocked = detail.status != DeliveryStatus.DELIVERED,
+                                        isArchivedView = showingArchived,
+                                        nowMillis = nowMillis,
+                                        isArabic = isArabic,
+                                        strings = strings,
+                                        isPlaying = activePlayingId == detail.id,
+                                        playbackProgress = if (activePlayingId == detail.id) playbackProgress else 0f,
+                                        playbackPositionMs = if (activePlayingId == detail.id) playbackPositionMs else 0L,
+                                        playbackDurationMs = if (activePlayingId == detail.id) playbackDurationMs else 0L,
+                                        rootOffset = rootOffset,
+                                        onRevealed = {
+                                            scratchSoundPlayer.playRevealPeel()
+                                            sessionRevealedIds = sessionRevealedIds + detail.id
+                                            onArchiveMessage(detail.id)
+                                        },
+                                        onScratchTap = { scratchSoundPlayer.playTapNick() },
+                                        onScratchMotion = { dpPerSec -> scratchSoundPlayer.updateScratchVelocity(dpPerSec) },
+                                        onScratchStop = { scratchSoundPlayer.pause() },
+                                        onTogglePlayVoice = { togglePlayVoice(detail) },
+                                        onSeekVoice = { frac -> seekVoice(detail.id, frac) },
+                                        onQuickDeleteTap = { statusNotice = strings.vaultHoldToDeleteHint },
+                                        onRequestVerifiedDelete = { requestVerifiedDelete(detail.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -710,6 +913,7 @@ fun VaultScreen(
                         }
                     }
                 }
+            }
             }
 
             // Subtle floating hint for quick tap or cancelled verification
@@ -2845,3 +3049,123 @@ private fun GoldFoilScratchBox(
 }
 
 
+
+/**
+ * Tablet list row: a quiet index line for one capsule, with the gold seal carrying its state.
+ * The reading itself happens in the detail pane, so the row stays one line tall.
+ */
+@Composable
+private fun TabletVaultRow(
+    message: CapsuleMessage,
+    isLocked: Boolean,
+    selected: Boolean,
+    isArabic: Boolean,
+    supportingFamily: androidx.compose.ui.text.font.FontFamily,
+    onClick: () -> Unit
+) {
+    val palette = LocalFmPalette.current
+    val strings = LocalAppStrings.current
+    val shape = remember { RoundedCornerShape(16.dp) }
+    val background by animateColorAsState(
+        targetValue = if (selected) palette.surfaceElevated.copy(alpha = 0.92f) else palette.surfacePrimary.copy(alpha = 0.30f),
+        animationSpec = tween(FmMotion.FastMs),
+        label = "vault_row_bg_${message.id}"
+    )
+    val isVoice = message.type == MessageType.VOICE
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(background)
+            .border(
+                width = 1.dp,
+                color = if (selected) palette.accentPrimary.copy(alpha = 0.45f) else palette.divider.copy(alpha = 0.35f),
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .testTag("vault_row_${message.id}")
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(palette.accentContainer.copy(alpha = if (isLocked) 0.55f else 0.20f))
+                .border(1.dp, palette.accentPrimary.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isVoice) FmIcons.Waveform else FmIcons.Draft,
+                contentDescription = null,
+                tint = palette.accentLight,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (isLocked) {
+                    if (isArabic) "كبسولة مقفولة" else "Sealed capsule"
+                } else {
+                    val raw = message.title.ifBlank { message.content }
+                    if (raw.isBlank()) {
+                        if (isArabic) "كبسولة صوتية" else "Voice capsule"
+                    } else {
+                        raw
+                    }
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = supportingFamily,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
+                ),
+                color = if (selected) palette.textPrimary else palette.textPrimary.copy(alpha = 0.88f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${DateUtils.formatDate(message.deliveryAtMillis, strings)} · ${DateUtils.formatTime(message.deliveryAtMillis)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = supportingFamily),
+                color = palette.textMuted,
+                maxLines = 1
+            )
+        }
+        Icon(
+            imageVector = if (isLocked) FmIcons.Lock else FmIcons.LockOpen,
+            contentDescription = null,
+            tint = if (isLocked) palette.accentPrimary.copy(alpha = 0.85f) else palette.textMuted,
+            modifier = Modifier.size(15.dp)
+        )
+    }
+}
+
+@Composable
+private fun TabletVaultFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val palette = LocalFmPalette.current
+    val shape = remember { RoundedCornerShape(999.dp) }
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) palette.accentContainer.copy(alpha = 0.55f) else Color.Transparent)
+            .border(
+                width = 1.dp,
+                color = if (selected) palette.accentPrimary.copy(alpha = 0.55f) else palette.divider.copy(alpha = 0.45f),
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+            .padding(horizontal = 13.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) palette.accentLight else palette.textSecondary
+        )
+    }
+}

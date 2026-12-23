@@ -1,0 +1,119 @@
+name: Tablet layout pass
+
+# Temporary, dispatch-only. Installs the debug build on a tablet-sized emulator (or a phone, for
+# comparison) and saves one still per screen in both orientations.
+# Remove this file when the tablet layout has been reviewed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch to run
+        default: tablet/adaptive-layout
+        required: false
+      username:
+        description: disposable live test account
+        required: true
+      password:
+        description: disposable live test password
+        required: true
+      profile:
+        description: emulator device profile (pixel_tablet or pixel_6)
+        default: pixel_tablet
+        required: false
+      label:
+        description: prefix for the saved stills
+        default: tablet
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  pass:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install the app SDK
+        run: |
+          sdk="$RUNNER_TEMP/futurity-android-sdk"
+          mkdir -p "$sdk/cmdline-tools"
+          archive="$RUNNER_TEMP/futurity-cmdline-tools.zip"
+          curl --fail --silent --show-error --location --retry 2 \
+            https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip \
+            -o "$archive"
+          unzip -q "$archive" -d "$sdk/cmdline-tools"
+          mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/24.0"
+          ln -sfn "$sdk/cmdline-tools/24.0" "$sdk/cmdline-tools/latest"
+          manager="$sdk/cmdline-tools/24.0/bin/sdkmanager"
+          (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > "$RUNNER_TEMP/android-licenses.log")
+          "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'emulator'
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+          printf '%s\n' "$sdk/cmdline-tools/24.0/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Debug signing key
+        run: |
+          keytool -genkeypair -keystore debug.keystore -alias androiddebugkey -keyalg RSA \
+            -storepass android -keypass android -dname 'CN=Android Debug' -validity 365 -noprompt
+      - name: Build the debug APKs
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Walk the app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          FUTURITY_USER: ${{ inputs.username }}
+          FUTURITY_PASS: ${{ inputs.password }}
+          LABEL: ${{ inputs.label }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: ${{ inputs.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: |
+            mkdir -p out/shots
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell pm grant com.futurity.app android.permission.RECORD_AUDIO || true
+            adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell wm size | tee out/wm-size.txt
+            adb shell wm density | tee out/wm-density.txt
+            adb logcat -c
+            timeout 2400 adb shell am instrument -w -r \
+              -e class com.example.FuturityTabletPassTest \
+              -e futurityUsername "$FUTURITY_USER" \
+              -e futurityPassword "$FUTURITY_PASS" \
+              -e label "$LABEL" \
+              com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/shots out/shots || true
+            adb logcat -d > out/logcat-full.txt || true
+            ls -l out/shots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tablet-shots-${{ inputs.label }}
+          path: out
+          if-no-files-found: ignore
+          retention-days: 14

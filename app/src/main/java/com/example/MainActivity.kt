@@ -41,6 +41,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.adaptive.rememberFmWindow
 import com.example.core.localization.LocalAppStrings
 import com.example.core.notifications.FuturityDeliveryNotifier
 import com.example.core.util.DeleteAuthHelper
@@ -168,6 +169,8 @@ fun FutureMeApp(
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val palette = LocalFmPalette.current
         val strings = LocalAppStrings.current
+        val fmWindow = rememberFmWindow()
+        val tablet = fmWindow.isTablet
         val context = LocalContext.current
         val view = LocalView.current
 
@@ -299,7 +302,8 @@ fun FutureMeApp(
                                 onBiometricSignIn = { viewModel.signInWithBiometrics() },
                                 onClearBiometricCredentials = { viewModel.clearBiometricCredentials() },
                                 onLanguageChange = viewModel::updateLanguage,
-                                pendingInviteCode = pendingInviteCode
+                                pendingInviteCode = pendingInviteCode,
+                                tablet = tablet
                             )
                         }
 
@@ -348,7 +352,8 @@ fun FutureMeApp(
                                     )
                                 },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
-                                rainIntensity = state.preferences.rainIntensity
+                                rainIntensity = state.preferences.rainIntensity,
+                                tablet = tablet
                             )
                         }
 
@@ -401,7 +406,10 @@ fun FutureMeApp(
                                 onDownloadUpdate = viewModel::downloadAvailableUpdate,
                                 onCancelUpdateDownload = viewModel::cancelUpdateDownload,
                                 onOpenDownloadedUpdate = { viewModel.openDownloadedUpdate(context) },
-                                onUpdateNotificationsToggle = viewModel::setUpdateNotificationsEnabled
+                                onUpdateNotificationsToggle = viewModel::setUpdateNotificationsEnabled,
+                                tablet = tablet,
+                                onNavigateHome = { viewModel.navigateTo(AppRoute.Home) },
+                                onNavigateVault = { viewModel.navigateTo(AppRoute.Vault) }
                             )
                         }
 
@@ -413,7 +421,10 @@ fun FutureMeApp(
                                 onBack = { viewModel.navigateBack() },
                                 onDeleteMessage = { id -> viewModel.deleteMessage(id, "") },
                                 openVoice = viewModel::openVoice,
-                                onRefreshVault = { viewModel.refreshVaultNow() }
+                                onRefreshVault = { viewModel.refreshVaultNow() },
+                                tablet = tablet,
+                                onNavigateHome = { viewModel.navigateTo(AppRoute.Home) },
+                                onNavigateSettings = { viewModel.navigateTo(AppRoute.Settings) }
                             )
                         }
 
@@ -425,7 +436,10 @@ fun FutureMeApp(
                                 onSendMessage = { _, _, done -> done(false) },
                                 onVoiceRecorded = { _, _, _ -> },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
-                                rainIntensity = state.preferences.rainIntensity
+                                rainIntensity = state.preferences.rainIntensity,
+                                tablet = tablet,
+                                onNavigateVault = { viewModel.navigateTo(AppRoute.Vault) },
+                                onNavigateSettings = { viewModel.navigateTo(AppRoute.Settings) }
                             )
                         }
                     }

@@ -1,0 +1,197 @@
+package com.example
+
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.data.model.DeliveryStatus
+import com.example.ui.components.HomeTourPreferences
+import com.example.ui.components.SettingsTourPreferences
+import com.example.ui.components.VaultTourPreferences
+import com.example.ui.state.AppRoute
+import com.example.ui.state.FutureMeViewModel
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Walks the app on whatever emulator it is installed on and saves one still per screen in both
+ * orientations, so the tablet layout and the phone layout can be compared side by side.
+ *
+ * Debug/instrumentation only: the account is supplied out of band through instrumentation args.
+ */
+@RunWith(AndroidJUnit4::class)
+class FuturityTabletPassTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val arguments = InstrumentationRegistry.getArguments()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var viewModel: FutureMeViewModel
+    private lateinit var shotDir: File
+    private val createdIds = mutableListOf<String>()
+
+    private fun label(): String = arguments.getString("label") ?: "device"
+
+    @Before
+    fun prepare() {
+        HomeTourPreferences.markSeen(context)
+        VaultTourPreferences.markSeen(context)
+        SettingsTourPreferences.markSeen(context)
+        shotDir = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
+    }
+
+    private fun vm(): FutureMeViewModel {
+        if (!::viewModel.isInitialized) {
+            compose.activityRule.scenario.onActivity { activity ->
+                viewModel = ViewModelProvider(activity)[FutureMeViewModel::class.java]
+            }
+        }
+        return viewModel
+    }
+
+    private fun idle(millis: Long = 900L) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        SystemClock.sleep(millis)
+    }
+
+    private fun setLandscape() {
+        compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        idle(2200L)
+    }
+
+    private fun setPortrait() {
+        compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        idle(2200L)
+    }
+
+    private fun shot(name: String) {
+        idle(500L)
+        val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val file = File(shotDir, "${label()}-$name.png")
+        FileOutputStream(file).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
+    }
+
+    @Test
+    fun walkEveryScreen() {
+        val username = arguments.getString("futurityUsername")
+        val password = arguments.getString("futurityPassword")
+        assumeTrue("An explicit live test account is required", !username.isNullOrBlank() && !password.isNullOrBlank())
+
+        val model = vm()
+        compose.activityRule.scenario.onActivity { activity ->
+            viewModel = ViewModelProvider(activity)[FutureMeViewModel::class.java]
+            viewModel.signIn(username!!, password!!)
+        }
+        compose.waitUntil(90000) { model.uiState.value.activeAccount != null }
+        idle(2500L)
+        compose.activityRule.scenario.onActivity { model.setReducedMotion(false) }
+
+        val now = System.currentTimeMillis()
+        var sealedId: String? = null
+        var openId: String? = null
+        compose.activityRule.scenario.onActivity {
+            sealedId = model.saveTextMessage(
+                existingId = null,
+                title = "",
+                content = "لنفسي بعد سنة: أتمنى أكون خلصت حاجة أحبها ولسه بضحك بنفس الطريقة.",
+                deliveryAtMillis = now + 1000L * 60L * 60L * 24L * 40L,
+                recipientId = null,
+                recipientName = null,
+                asDraft = false
+            )?.id
+            openId = model.saveTextMessage(
+                existingId = null,
+                title = "",
+                content = "ده كان يوم طويل، بس حسيت إني عملت حاجة صح. افتكرت الحاجة دي دلوقتي وقلت أسجلها.",
+                deliveryAtMillis = System.currentTimeMillis() + 55000L,
+                recipientId = null,
+                recipientName = null,
+                asDraft = false
+            )?.id
+        }
+        sealedId?.let { createdIds.add(it) }
+        openId?.let { createdIds.add(it) }
+        compose.waitUntil(60000) { model.uiState.value.messages.size >= 2 }
+        idle(2000L)
+
+        // 1. Composer
+        compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Home) }
+        idle(2000L)
+        shot("home-landscape")
+        setPortrait()
+        shot("home-portrait")
+        setLandscape()
+
+        // 2. Vault list
+        compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Vault) }
+        idle(2600L)
+        shot("vault-landscape")
+        setPortrait()
+        shot("vault-portrait")
+        setLandscape()
+
+        // 3. Capsule open / read, once the short capsule is actually delivered
+        val shortId = openId
+        if (shortId != null) {
+            runCatching {
+                compose.waitUntil(300000) {
+                    model.uiState.value.messages.any { it.id == shortId && it.status == DeliveryStatus.DELIVERED }
+                }
+            }
+            idle(2500L)
+            runCatching {
+                compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Vault) }
+                idle(1500L)
+                compose.onNodeWithTag("vault_row_$shortId").performClick()
+                idle(1200L)
+                compose.onNodeWithTag("vault_card_$shortId").performClick()
+                idle(1500L)
+            }
+            shot("capsule-open-landscape")
+            setPortrait()
+            shot("capsule-open-portrait")
+            setLandscape()
+        }
+
+        // 4. Settings
+        compose.activityRule.scenario.onActivity { model.navigateTo(AppRoute.Settings) }
+        idle(2600L)
+        shot("settings-landscape")
+        setPortrait()
+        shot("settings-portrait")
+        setLandscape()
+
+        // 5. Sign in
+        compose.activityRule.scenario.onActivity { model.signOut() }
+        idle(2600L)
+        shot("signin-landscape")
+        setPortrait()
+        shot("signin-portrait")
+        setLandscape()
+
+        // Leave nothing behind on the account.
+        compose.activityRule.scenario.onActivity { model.signIn(username!!, password!!) }
+        runCatching { compose.waitUntil(60000) { model.uiState.value.activeAccount != null } }
+        idle(1500L)
+        createdIds.forEach { id ->
+            runCatching { compose.activityRule.scenario.onActivity { model.deleteMessage(id, "") } }
+        }
+        idle(1000L)
+        assertTrue(shotDir.listFiles()?.isNotEmpty() == true)
+    }
+}

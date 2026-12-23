@@ -1,5 +1,7 @@
 package com.example.data.repository
 
+import com.example.data.model.VoiceOpenResult
+import com.example.data.model.VoiceOpenState
 import android.app.Application
 import androidx.room.withTransaction
 import com.example.core.crypto.FuturityCipher
@@ -153,6 +155,24 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
                 FuturityOutbox.enqueue(app, op, 0, append = true)
                 enqueued++
             }
+        }
+        // A voice capsule whose upload failed keeps its encrypted file, so the upload can be rebuilt.
+        for (row in dao.unsyncedMessages(owner)) {
+            if (row.localState != "failed" || row.type != "voice") continue
+            val enc = row.voiceEncPath?.let(::File) ?: continue
+            if (!enc.exists() || enc.length() == 0L) continue
+            val header = JSONObject().put("v", 1).put("type", "voice").put("createdAt", row.createdAt)
+                .put("deliveryAt", row.deliveryAt).put("durationMs", row.durationMs ?: 0)
+            val body = JSONObject()
+                .put("header", FuturityCipher.urlEncoded(header.toString().toByteArray(Charsets.UTF_8)))
+            val op = OutboxRow("upload-${row.id}", "upload_voice", row.id, owner, body.toString(), 0, null,
+                System.currentTimeMillis())
+            runtime.db.withTransaction {
+                dao.put(row.copy(localState = "queued"))
+                dao.put(op)
+            }
+            FuturityOutbox.enqueue(app, op, 0, append = true)
+            enqueued++
         }
         return enqueued
     }
@@ -655,6 +675,39 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
         val result = runtime.api.json(FuturityApi.PUBLIC_BASE, "/settings", token = token)
         remoteSettings = result.getJSONObject("settings")
         settingsVersion = result.getInt("version")
+    }
+
+    /**
+     * The same fetch as [openVoice], but it says why it failed instead of only returning null:
+     * PENDING while the capsule itself has not been confirmed by the server yet, MISSING when the
+     * server has no recording for it, FAILED for a network or decryption problem.
+     */
+    suspend fun openVoiceResult(owner: String, id: String): VoiceOpenResult {
+        if (account.value?.id != owner) return VoiceOpenResult(VoiceOpenState.FAILED)
+        val row = dao.message(owner, id) ?: return VoiceOpenResult(VoiceOpenState.MISSING)
+        if (row.localState == "queued" || row.localState == "failed" || row.status != "delivered") {
+            return VoiceOpenResult(VoiceOpenState.PENDING)
+        }
+        val (sessionOwner, token) = runtime.session.storedSession()
+            ?: return VoiceOpenResult(VoiceOpenState.FAILED)
+        if (sessionOwner != owner) return VoiceOpenResult(VoiceOpenState.FAILED)
+        val encrypted = try {
+            runtime.api.downloadVoice(runtime.local.privateBase(), "/messages/$id/voice", token)
+        } catch (failure: ApiFailure) {
+            return VoiceOpenResult(if (failure.status == 404) VoiceOpenState.MISSING else VoiceOpenState.FAILED)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return VoiceOpenResult(VoiceOpenState.FAILED)
+        }
+        return try {
+            VoiceOpenResult(VoiceOpenState.READY,
+                runtime.session.withKey(owner) { FuturityCipher.decryptVoice(it, id, owner, encrypted) })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            VoiceOpenResult(VoiceOpenState.FAILED)
+        }
     }
 
     suspend fun openVoice(owner: String, id: String): ByteArray {

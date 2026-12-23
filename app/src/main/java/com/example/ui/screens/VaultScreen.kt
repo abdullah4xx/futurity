@@ -3,6 +3,9 @@ package com.example.ui.screens
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.example.data.model.VoiceOpenState
+import com.example.data.model.VoiceOpenResult
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.LinearGradient
@@ -61,6 +64,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -161,11 +165,14 @@ import com.example.ui.theme.LocalFmPalette
 import com.example.ui.theme.LocalUseSystemFont
 import com.example.ui.theme.appDisplayFontFamily
 import com.example.ui.theme.appSupportingFontFamily
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.media.MediaDataSource
 import com.example.data.model.DeliveryStatus
+import java.io.File
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -189,11 +196,14 @@ fun VaultScreen(
     modifier: Modifier = Modifier,
     archivedIds: Set<String> = emptySet(),
     onArchiveMessage: (String) -> Unit = {},
-    openVoice: suspend (String) -> ByteArray? = { null },
+    openVoice: suspend (String) -> VoiceOpenResult = { VoiceOpenResult(VoiceOpenState.FAILED) },
+    onRetryVoiceUpload: suspend () -> Unit = {},
     onRefreshVault: suspend () -> Unit = {},
     tablet: Boolean = false,
     onNavigateHome: () -> Unit = {},
-    onNavigateSettings: () -> Unit = {}
+    onNavigateSettings: () -> Unit = {},
+    initialFocusId: String? = null,
+    onConsumeInitialFocus: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -214,6 +224,7 @@ fun VaultScreen(
     var activePlayingId by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var voiceSource by remember { mutableStateOf<MemoryVoiceSource?>(null) }
+    var voiceFile by remember { mutableStateOf<File?>(null) }
     var playbackProgress by remember { mutableFloatStateOf(0f) }
     var playbackPositionMs by remember { mutableLongStateOf(0L) }
     var playbackDurationMs by remember { mutableLongStateOf(0L) }
@@ -257,6 +268,8 @@ fun VaultScreen(
         mediaPlayer = null
         voiceSource?.close()
         voiceSource = null
+        voiceFile?.let { runCatching { it.delete() } }
+        voiceFile = null
         activePlayingId = null
         playbackProgress = 0f
         playbackPositionMs = 0L
@@ -352,19 +365,38 @@ fun VaultScreen(
         releaseVoice()
         if (stop) return
         voiceJob = voiceScope.launch {
-            val bytes = openVoice(msg.id)
+            val opened = openVoice(msg.id)
+            val bytes = opened.bytes
             if (bytes == null) {
-                statusNotice = strings.vaultVoicePlayError
+                statusNotice = when (opened.state) {
+                    VoiceOpenState.PENDING -> strings.vaultVoiceStillSending
+                    VoiceOpenState.MISSING -> strings.vaultVoiceUnavailable
+                    else -> strings.vaultVoicePlayError
+                }
+                // A capsule the server has not confirmed yet is worth another send attempt right away.
+                if (opened.state == VoiceOpenState.PENDING) runCatching { onRetryVoiceUpload() }
                 return@launch
+            }
+            // Some phone decoders take an in-memory data source, prepare without an error, and then
+            // play nothing. The recording goes to a cache file first and is played from that path,
+            // and the in-memory source stays as the fallback for a device that cannot open the file.
+            val playbackFile = withContext(Dispatchers.IO) {
+                runCatching {
+                    File(context.cacheDir, "voice_playback_${msg.id}.m4a").also { it.writeBytes(bytes) }
+                }.getOrNull()
             }
             val source = MemoryVoiceSource(bytes)
             var player: MediaPlayer? = null
+            var prepared = false
             try {
                 val newPlayer = MediaPlayer().also { player = it }
                 voiceSource = source
+                voiceFile = playbackFile
                 mediaPlayer = newPlayer
                 activePlayingId = msg.id
-                newPlayer.setDataSource(source)
+                val fromFile = playbackFile != null &&
+                    runCatching { newPlayer.setDataSource(playbackFile.absolutePath) }.isSuccess
+                if (!fromFile) newPlayer.setDataSource(source)
                 newPlayer.setOnCompletionListener { if (mediaPlayer === it) releaseVoice() }
                 newPlayer.setOnErrorListener { broken, _, _ ->
                     if (mediaPlayer === broken) releaseVoice()
@@ -372,6 +404,7 @@ fun VaultScreen(
                     true
                 }
                 newPlayer.setOnPreparedListener {
+                    prepared = true
                     if (mediaPlayer === it) {
                         playbackDurationMs = it.duration.toLong().coerceAtLeast(0L)
                         playbackPositionMs = 0L
@@ -380,6 +413,12 @@ fun VaultScreen(
                     }
                 }
                 newPlayer.prepareAsync()
+                // A decoder that never prepares must not leave the card silent and unexplained.
+                delay(8_000L)
+                if (!prepared && mediaPlayer === newPlayer) {
+                    releaseVoice()
+                    statusNotice = strings.vaultVoicePlayError
+                }
             } catch (_: Exception) {
                 if (mediaPlayer === player) releaseVoice() else source.close()
                 statusNotice = strings.vaultVoicePlayError
@@ -423,6 +462,16 @@ fun VaultScreen(
             .sortedByDescending { it.deliveryAtMillis }
     }
     val displayedMessages = if (showingArchived) archivedMessages else vaultMessages
+
+    // A notification for one capsule opens the vault on that capsule. If it is gone by the time the
+    // person taps, the vault still opens, at the top, and nothing fails.
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(initialFocusId, displayedMessages) {
+        val id = initialFocusId ?: return@LaunchedEffect
+        val index = displayedMessages.indexOfFirst { it.id == id }
+        if (index > 0) gridState.animateScrollToItem(index)
+        onConsumeInitialFocus()
+    }
     val lockedCount = remember(vaultMessages) {
         vaultMessages.count { it.status != DeliveryStatus.DELIVERED }
     }
@@ -513,7 +562,7 @@ fun VaultScreen(
                     text = if (showingArchived) {
                         if (isArabic) "$archivedCount رسائل سبق فتحها" else "$archivedCount opened messages"
                     } else {
-                        strings.vaultSubtitleCount(lockedCount)
+                        strings.vaultSubtitleCount(lockedCount, vaultMessages.size - lockedCount)
                     },
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = supportingFamily),
                     color = palette.textSecondary.copy(alpha = 0.8f)
@@ -569,6 +618,7 @@ fun VaultScreen(
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(gridColumns),
+                        state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(if (tablet) 14.dp else 10.dp),
@@ -1219,6 +1269,11 @@ private fun SealedEnvelopeCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 108.dp)
+                        // The whole opened voice capsule is one tap target: a single tap plays it,
+                        // a second tap stops it. The play control inside keeps its own tap.
+                        .clickable(
+                            enabled = message.type == MessageType.VOICE && (foilRevealed || isArchivedView)
+                        ) { onTogglePlayVoice() }
                         .padding(
                             start = 18.dp,
                             end = if (isArchivedView) 50.dp else 18.dp,

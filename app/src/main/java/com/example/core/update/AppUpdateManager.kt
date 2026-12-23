@@ -17,6 +17,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.stringsFor
+import com.example.core.notifications.NotificationTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -116,7 +117,7 @@ class AppUpdateManager(private val application: Application) {
         _status.value = AppUpdateStatus.Checking
         return try {
             val release = withContext(Dispatchers.IO) {
-                GitHubReleaseSource.fetch("Futurity/" + currentVersionName)
+                GitHubReleaseSource.fetch("Futurity/" + currentVersionName, currentVersionCode)
             }
             val now = System.currentTimeMillis()
             UpdateNotificationPrefs.setLastCheckMillis(application, now)
@@ -398,9 +399,9 @@ class AppUpdateManager(private val application: Application) {
     }
 
     private fun createLaunchPendingIntent(): PendingIntent {
-        val intent = Intent(application, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
+        // Tapping the update notification opens Settings on the Updates panel, with the new
+        // version already offered, instead of dropping the person on Home to find it.
+        val intent = NotificationTarget.intent(application, NotificationTarget.UPDATES)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         return PendingIntent.getActivity(application, 0, intent, flags)
     }

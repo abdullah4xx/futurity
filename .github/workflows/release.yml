@@ -61,42 +61,62 @@ jobs:
       - name: Verify the signature against the release key
         run: |
           set -euo pipefail
-          apk=app/build/outputs/apk/release/app-release.apk
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$signer" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
-          got=$(grep -m1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | sed 's/.*digest: *//' | tr -d ':' | tr 'A-F' 'a-f')
           want=e0565106a6aef204a4b5b5839ed9a06e5340fefba33681eb3a5ccbc590ff2d74
-          if [ "$got" != "$want" ]; then
-            echo "::error::The APK is not signed with the Futurity release key (got $got)."
-            exit 1
-          fi
-          echo "Signed with the Futurity release key."
+          # Every APK this release publishes carries the same key, so each one installs over the
+          # build already on the phone.
+          for apk in app/build/outputs/apk/release/app-universal-release.apk \
+                     app/build/outputs/apk/release/app-arm64-v8a-release.apk; do
+            "$signer" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+            got=$(grep -m1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | sed 's/.*digest: *//' | tr -d ':' | tr 'A-F' 'a-f')
+            if [ "$got" != "$want" ]; then
+              echo "::error::$apk is not signed with the Futurity release key (got $got)."
+              exit 1
+            fi
+          done
+          echo "Both APKs are signed with the Futurity release key."
       - name: Publish the release
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The workflow's own token is read-only on this repository, so creating the release
+          # needs a token that may write. RELEASE_TOKEN is a repository secret.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
           code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
-          apk=app/build/outputs/apk/release/app-release.apk
-          # The asset carries the version in its name. Copy it rather than relying
-          # on the CLI's label syntax, which does not always rename the upload.
+          out=app/build/outputs/apk/release
+          universal="$out/app-universal-release.apk"
+          arm64="$out/app-arm64-v8a-release.apk"
+          test -s "$universal"
+          test -s "$arm64"
+          # The universal APK is what the website hands out; the arm64 one is what the app's own
+          # updater downloads, because it is the smaller file and it is the phone's own CPU.
           named="$RUNNER_TEMP/Futurity-$version.apk"
-          cp "$apk" "$named"
-          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          cp "$universal" "$named"
+          latest="$RUNNER_TEMP/Futurity-latest.apk"
+          cp "$universal" "$latest"
+          update="$RUNNER_TEMP/Futurity-update.apk"
+          cp "$arm64" "$update"
+          sha_all=$(sha256sum "$universal" | cut -d' ' -f1)
+          sha_arm=$(sha256sum "$arm64" | cut -d' ' -f1)
+          size_all=$(stat -c%s "$universal")
+          size_arm=$(stat -c%s "$arm64")
           notes="$RUNNER_TEMP/notes.md"
           cp ".github/release-notes/v$version.md" "$notes"
+          # The updater reads two things out of the notes: the versionCode, and whether this
+          # release carries a data migration. A release whose notes say "Migration: yes" makes the
+          # app take the full APK even when the jump is one step, because a migration a skipped
+          # version would carry must not be bypassed.
+          if grep -qi '^migration: yes' ".github/release-notes/v$version.md"; then mig=yes; else mig=no; fi
           {
-            printf '\nPackage: com.futurity.app. Version %s (versionCode %s). SHA-256 of Futurity-%s.apk: %s\n' \
-              "$version" "$code" "$version" "$sha"
+            printf '\nData migration: %s\n' "$mig"
+            printf '\nPackage: com.futurity.app. Version %s (versionCode %s).\n' "$version" "$code"
+            printf 'Futurity-%s.apk and Futurity-latest.apk are the universal APK: %s bytes, SHA-256 %s.\n' \
+              "$version" "$size_all" "$sha_all"
+            printf 'Futurity-update.apk is the arm64-v8a APK the app updates itself with: %s bytes, SHA-256 %s.\n' \
+              "$size_arm" "$sha_arm"
           } >> "$notes"
-          gh release create "v$version" "$named" \
+          gh release create "v$version" "$named" "$latest" "$update" \
             --title "Futurity $version" \
             --notes-file "$notes" \
             --target "$GITHUB_SHA"
-          # The landing page links to releases/latest/download/Futurity-latest.apk,
-          # so every release carries the same fixed name as well as the
-          # version-stamped one. The link keeps working without a page change.
-          latest="$RUNNER_TEMP/Futurity-latest.apk"
-          cp "$apk" "$latest"
-          gh release upload "v$version" "$latest" --clobber

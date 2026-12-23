@@ -1,28 +1,31 @@
-name: Voice capsule repro
+name: Title and date pass
+
+# Temporary, dispatch-only. Renders the real composer and the real vault card on an emulator and
+# saves a still of each, so the capsule title and the filled-in date can be looked at before
+# anything ships. No account needed: the pass renders the screens directly.
+# Remove this file when the title work has been reviewed.
 
 on:
+  repository_dispatch:
+    types: [title-pass]
   workflow_dispatch:
     inputs:
       ref:
         description: branch to run
-        default: fix/voice-capsule-open
+        default: feat/capsule-title
         required: false
-      username:
-        description: disposable live test account
-        required: true
-      password:
-        description: disposable live test password
-        required: true
-  repository_dispatch:
-    types: [voice-repro]
+      profile:
+        description: emulator device profile
+        default: pixel_6
+        required: false
 
 permissions:
   contents: read
 
 jobs:
-  repro:
+  pass:
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,7 +48,7 @@ jobs:
           ln -sfn "$sdk/cmdline-tools/24.0" "$sdk/cmdline-tools/latest"
           manager="$sdk/cmdline-tools/24.0/bin/sdkmanager"
           (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > "$RUNNER_TEMP/android-licenses.log")
-          "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
+          "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'emulator'
           printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
           printf '%s\n' "$sdk/cmdline-tools/24.0/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
       - name: Cache Gradle
@@ -61,43 +64,49 @@ jobs:
         run: |
           keytool -genkeypair -keystore debug.keystore -alias androiddebugkey -keyalg RSA \
             -storepass android -keypass android -dname 'CN=Android Debug' -validity 365 -noprompt
-      - name: Build the debug and instrumentation APKs
+      - name: Unit tests for the keyword filling
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.example.CapsuleTokensTest' --no-configuration-cache --max-workers=2
+      - name: Build the debug APKs
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run the voice capsule repro on an emulator
+      - name: Walk the app
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          FUTURITY_USER: ${{ inputs.username || github.event.client_payload.username }}
-          FUTURITY_PASS: ${{ inputs.password || github.event.client_payload.password }}
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ inputs.profile || github.event.client_payload.profile || 'pixel_6' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
-            mkdir -p shots
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            mkdir -p out/shots
+            adb wait-for-device
+            for i in $(seq 1 120); do
+              booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+              if [ "$booted" = "1" ]; then break; fi
+              sleep 3
+            done
+            adb shell getprop sys.boot_completed | tee out/boot.txt
+            adb install -r app/build/outputs/apk/debug/app-debug.apk || adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell pm grant com.futurity.app android.permission.RECORD_AUDIO || true
+            adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell settings put secure show_ime_with_hard_keyboard 0 || true
             adb logcat -c
-            adb shell am instrument -w -r -e class com.example.FuturityVoiceCapsuleTest -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt || true
-            adb logcat -d -s VoiceRepro:* > logcat.txt || true
-            adb logcat -d > logcat-full.txt || true
-            adb pull /sdcard/Android/data/com.futurity.app/files/ shots/ || true
-            grep -q 'OK (1 test)' instrumentation.txt
+            timeout 1800 adb shell am instrument -w -r -e class com.example.FuturityTitlePassTest com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/shots out/shots || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/results.txt out/results.txt || true
+            adb logcat -d -s TitlePass:* > out/titlepass-logcat.txt || true
+            ls -l out/shots || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: voice-repro
-          path: |
-            shots
-            logcat.txt
-            logcat-full.txt
-            instrumentation.txt
+          name: title-shots
+          path: out
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14

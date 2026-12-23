@@ -61,6 +61,10 @@ data class PendingBiometricEnrollment(
 
 data class FutureMeUiState(
     val currentRoute: AppRoute = AppRoute.Splash,
+    /** A Settings section a notification asked for, until the screen consumes it. */
+    val settingsSectionKey: String? = null,
+    /** A capsule a notification asked for, until the vault consumes it. */
+    val vaultFocusId: String? = null,
     val backStack: List<AppRoute> = emptyList(),
     val activeAccount: UserAccount? = null,
     val familyMembers: List<UserAccount> = emptyList(),
@@ -174,6 +178,33 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
                 if (account == null && _uiState.value.activeAccount != null) clearAccount()
             }
         }
+    }
+
+    // --- Notification targets ---
+    /**
+     * A tapped update notification: Settings, with the Updates panel open. The screen reads the
+     * key once and clears it, so coming back to Settings later opens the menu, not the panel.
+     */
+    fun openUpdatesFromNotification() {
+        _uiState.update { it.copy(settingsSectionKey = "updates") }
+        navigateTo(AppRoute.Settings, clearBackStack = true)
+    }
+
+    /**
+     * A tapped capsule notification. The id is kept only while that capsule still exists, so a
+     * stale notification lands in the vault instead of pointing at nothing.
+     */
+    fun setVaultFocusFromNotification(capsuleId: String?) {
+        val exists = capsuleId != null && _uiState.value.messages.any { it.id == capsuleId }
+        _uiState.update { it.copy(vaultFocusId = if (exists) capsuleId else null) }
+    }
+
+    fun consumeVaultFocus() {
+        _uiState.update { it.copy(vaultFocusId = null) }
+    }
+
+    fun consumeSettingsSection() {
+        _uiState.update { it.copy(settingsSectionKey = null) }
     }
 
     // --- Navigation ---
@@ -700,6 +731,19 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     suspend fun listInvites(): Result<List<com.example.data.model.InviteCodeItem>> = dataStore.listInvites()
     suspend fun createInvite(note: String, expiresInDays: Int = 30): Result<com.example.data.model.InviteCodeItem> = dataStore.createInvite(note, expiresInDays)
     suspend fun revokeInvite(inviteId: String): Result<Unit> = dataStore.revokeInvite(inviteId)
+
+    suspend fun openVoiceDetailed(messageId: String): com.example.data.model.VoiceOpenResult {
+        val owner = _uiState.value.activeAccount?.id
+            ?: return com.example.data.model.VoiceOpenResult(com.example.data.model.VoiceOpenState.FAILED)
+        return recoverably { dataStore.openVoiceResult(owner, messageId) }
+            ?: com.example.data.model.VoiceOpenResult(com.example.data.model.VoiceOpenState.FAILED)
+    }
+
+    /** Re-sends anything still waiting, including a voice capsule whose upload failed, then pulls. */
+    suspend fun retryVoiceUpload() {
+        recoverably { dataStore.retryPendingUploads() }
+        recoverably { dataStore.syncVaultNow() }
+    }
 
     suspend fun openVoice(messageId: String): ByteArray? {
         val owner = _uiState.value.activeAccount?.id ?: return null

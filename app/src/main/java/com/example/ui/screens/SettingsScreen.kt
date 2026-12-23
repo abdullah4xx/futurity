@@ -2296,18 +2296,24 @@ private fun FmTabletSettingsSnake(
                             }
                         }
 
-                        // Name and current value beside the node, on the trailing side.
+                        // Name and current value, clear of the thread: above the node, or under it
+                        // where the line comes down into the node from the row above.
+                        val rowIndex = index / perRow
+                        val columnIndex = index % perRow
+                        val labelAbove = !(columnIndex == 0 && rowIndex > 0)
+                        val labelWidth = colWidth - 44.dp
                         Column(
+                            horizontalAlignment = if (isArabic) Alignment.End else Alignment.Start,
                             modifier = Modifier
                                 .absoluteOffset(
-                                    x = if (isArabic) {
-                                        point.x.dp - nodeSize / 2 - 12.dp - (colWidth - nodeSize - 20.dp)
+                                    x = point.x.dp - labelWidth / 2,
+                                    y = if (labelAbove) {
+                                        point.y.dp - nodeSize / 2 - 12.dp - 62.dp
                                     } else {
-                                        point.x.dp + nodeSize / 2 + 12.dp
-                                    },
-                                    y = (point.y.dp - 22.dp)
+                                        point.y.dp + nodeSize / 2 + 12.dp
+                                    }
                                 )
-                                .width(colWidth - nodeSize - 20.dp)
+                                .width(labelWidth)
                                 .graphicsLayer {
                                     val start = 0.16f + index * 0.075f
                                     val p = ((reveal.value - start) / 0.30f).coerceIn(0f, 1f)

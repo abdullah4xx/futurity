@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
  * signed in and the connection page said "Connected". The row now reads the same state as the page.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class SettingsConnectionRowTest {
 
     @get:Rule

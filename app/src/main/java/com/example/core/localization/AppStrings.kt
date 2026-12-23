@@ -261,7 +261,8 @@ class AppStrings(
     val signOutBody: String,
     // Vault (Hidden Sealed Envelopes)
     val vaultTitle: String,
-    val vaultSubtitleCount: (Int) -> String,
+    /** Sealed capsules still counting down, and delivered ones waiting to be opened. */
+    val vaultSubtitleCount: (sealed: Int, ready: Int) -> String,
     val vaultEmptyTitle: String,
     val vaultEmptyBody: String,
     val vaultSealedNoteLabel: String,
@@ -273,6 +274,8 @@ class AppStrings(
     val vaultDeleteTitle: String,
     val vaultDeleteBody: String,
     val vaultVoicePlayError: String,
+    val vaultVoiceStillSending: String,
+    val vaultVoiceUnavailable: String,
     val vaultSealedToast: String,
     // Months & weekdays
     val months: List<String>,
@@ -1178,11 +1181,14 @@ val EnglishStrings = AppStrings(
     signOutTitle = "Sign out?",
     signOutBody = "Your current session will close.",
     vaultTitle = "The Vault",
-    vaultSubtitleCount = { count ->
-        when (count) {
-            0 -> "No sealed capsules yet"
-            1 -> "1 capsule awaiting its moment"
-            else -> "$count capsules awaiting their moment"
+    vaultSubtitleCount = { sealed, ready ->
+        when {
+            sealed == 0 && ready == 0 -> "No sealed capsules yet"
+            sealed == 0 && ready == 1 -> "1 capsule ready to open"
+            sealed == 0 -> "$ready capsules ready to open"
+            ready == 0 && sealed == 1 -> "1 capsule awaiting its moment"
+            ready == 0 -> "$sealed capsules awaiting their moment"
+            else -> "$ready ready · $sealed sealed"
         }
     },
     vaultEmptyTitle = "Your vault is quiet",
@@ -1196,6 +1202,8 @@ val EnglishStrings = AppStrings(
     vaultDeleteTitle = "Delete sealed capsule?",
     vaultDeleteBody = "This message will be permanently removed from your vault.",
     vaultVoicePlayError = "Audio file is unavailable on this device.",
+    vaultVoiceStillSending = "The recording is still being saved. Give it a moment, then tap play again.",
+    vaultVoiceUnavailable = "The server does not have this recording yet. It will appear once the capsule finishes sending.",
     vaultSealedToast = "Sealed inside your vault",
     months = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -1444,13 +1452,18 @@ val ArabicStrings = AppStrings(
     signOutTitle = "تسجيل الخروج؟",
     signOutBody = "ستُغلق جلستك الحالية.",
     vaultTitle = "الخزنة",
-    vaultSubtitleCount = { count ->
+    vaultSubtitleCount = { sealed, ready ->
         when {
-            count <= 0 -> "لا توجد رسائل مختومة بعد"
-            count == 1 -> "رسالة واحدة بانتظار موعدها"
-            count == 2 -> "رسالتان بانتظار موعدهما"
-            count in 3..10 -> "$count رسائل بانتظار موعدها"
-            else -> "$count رسالة بانتظار موعدها"
+            sealed == 0 && ready == 0 -> "لا توجد رسائل مختومة بعد"
+            sealed == 0 && ready == 1 -> "رسالة واحدة جاهزة للفتح"
+            sealed == 0 && ready == 2 -> "رسالتان جاهزتان للفتح"
+            sealed == 0 && ready in 3..10 -> "$ready رسائل جاهزة للفتح"
+            sealed == 0 -> "$ready رسالة جاهزة للفتح"
+            sealed == 1 -> "رسالة واحدة بانتظار موعدها"
+            sealed == 2 -> "رسالتان بانتظار موعدهما"
+            sealed in 3..10 && ready == 0 -> "$sealed رسائل بانتظار موعدها"
+            ready == 0 -> "$sealed رسالة بانتظار موعدها"
+            else -> "$ready جاهزة · $sealed مختومة"
         }
     },
     vaultEmptyTitle = "خزنتك هادئة الآن",
@@ -1464,6 +1477,8 @@ val ArabicStrings = AppStrings(
     vaultDeleteTitle = "حذف الرسالة المختومة؟",
     vaultDeleteBody = "سيتم حذف هذه الرسالة نهائياً ولن تتمكن من استعادتها.",
     vaultVoicePlayError = "ملف التسجيل الصوتي غير متاح.",
+    vaultVoiceStillSending = "التسجيل لسه بيتحفظ. استنى لحظة وجرب تشغيله تاني.",
+    vaultVoiceUnavailable = "التسجيل لسه موصلش للسيرفر. هيبقى متاح أول ما الكبسولة تخلص إرسال.",
     vaultSealedToast = "خُتمت رسالتك داخل الخزنة",
     months = listOf(
         "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",

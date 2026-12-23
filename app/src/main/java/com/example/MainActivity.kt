@@ -48,6 +48,7 @@ import com.example.ui.adaptive.FmTabletRail
 import com.example.ui.adaptive.rememberFmWindow
 import com.example.core.localization.LocalAppStrings
 import com.example.core.notifications.FuturityDeliveryNotifier
+import com.example.core.notifications.NotificationTarget
 import com.example.core.util.DeleteAuthHelper
 import com.example.core.util.FuturityBootPrefs
 import com.example.core.util.JoinLink
@@ -76,6 +77,9 @@ class MainActivity : FragmentActivity() {
 
     private val openVaultSignal = androidx.compose.runtime.mutableStateOf(false)
 
+    /** Where a tapped notification asked to land, until the app has navigated there. */
+    private val pendingNotification = androidx.compose.runtime.mutableStateOf<NotificationTarget.Target?>(null)
+
     /** The code from a tapped invite link, until the app is closed. */
     private val joinInviteCode = androidx.compose.runtime.mutableStateOf<String?>(null)
 
@@ -83,9 +87,7 @@ class MainActivity : FragmentActivity() {
         val splashScreen = installSplashScreen()
         splashScreen.setOnExitAnimationListener { splashView -> splashView.remove() }
         super.onCreate(savedInstanceState)
-        if (intent?.getBooleanExtra(FuturityDeliveryNotifier.EXTRA_OPEN_VAULT, false) == true) {
-            openVaultSignal.value = true
-        }
+        pendingNotification.value = NotificationTarget.read(intent)
         joinInviteCode.value = JoinLink.codeFromUrl(intent?.dataString)
         val bootTheme = FuturityBootPrefs.loadThemeStyle(this) ?: AppThemeStyle.BLACK_GOLD
         val isBootLight = bootTheme == AppThemeStyle.WHITE_GOLD || bootTheme == AppThemeStyle.WHITE_SILVER
@@ -109,6 +111,8 @@ class MainActivity : FragmentActivity() {
                 skipSplash = intent?.getBooleanExtra(EXTRA_SKIP_SPLASH, false) == true,
                 pendingOpenVault = openVaultSignal.value,
                 onConsumeOpenVault = { openVaultSignal.value = false },
+                pendingNotification = pendingNotification.value,
+                onConsumeNotification = { pendingNotification.value = null },
                 pendingInviteCode = joinInviteCode.value
             )
         }
@@ -117,9 +121,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(FuturityDeliveryNotifier.EXTRA_OPEN_VAULT, false)) {
-            openVaultSignal.value = true
-        }
+        NotificationTarget.read(intent)?.let { pendingNotification.value = it }
         JoinLink.codeFromUrl(intent.dataString)?.let { joinInviteCode.value = it }
     }
 }
@@ -130,6 +132,8 @@ fun FutureMeApp(
     skipSplash: Boolean = false,
     pendingOpenVault: Boolean = false,
     onConsumeOpenVault: () -> Unit = {},
+    pendingNotification: NotificationTarget.Target? = null,
+    onConsumeNotification: () -> Unit = {},
     pendingInviteCode: String? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -193,9 +197,20 @@ fun FutureMeApp(
             }
         }
 
-        LaunchedEffect(pendingOpenVault, state.activeAccount, state.currentRoute) {
-            if (pendingOpenVault && state.activeAccount != null && state.currentRoute !is AppRoute.Splash) {
-                onConsumeOpenVault()
+        LaunchedEffect(pendingNotification, state.activeAccount, state.currentRoute) {
+            val target = pendingNotification
+            if (target != null && state.currentRoute !is AppRoute.Splash) {
+                onConsumeNotification()
+                if (state.activeAccount == null) {
+                    // Nothing to open yet: sign in, and the notification's screen is one tap away.
+                    viewModel.navigateTo(AppRoute.Login, clearBackStack = true)
+                    return@LaunchedEffect
+                }
+                if (target.kind == NotificationTarget.UPDATES) {
+                    viewModel.openUpdatesFromNotification()
+                    return@LaunchedEffect
+                }
+                viewModel.setVaultFocusFromNotification(target.capsuleId)
                 if (state.preferences.vaultLockEnabled) {
                     DeleteAuthHelper.authenticateForDelete(
                         context = context,
@@ -431,6 +446,8 @@ fun FutureMeApp(
                                 onSaveConnectionSettings = viewModel::saveConnectionSettings,
                                 onSyncVaultNow = viewModel::syncVaultNow,
                                 onProbeBackend = viewModel::probeBackend,
+                                initialSectionKey = state.settingsSectionKey,
+                                onConsumeInitialSection = viewModel::consumeSettingsSection,
                                 currentVersionName = viewModel.appVersionName,
                                 currentVersionCode = viewModel.appVersionCode,
                                 updateStatus = updateStatus,
@@ -452,11 +469,14 @@ fun FutureMeApp(
                                 onArchiveMessage = viewModel::archiveMessage,
                                 onBack = { viewModel.navigateBack() },
                                 onDeleteMessage = { id -> viewModel.deleteMessage(id, "") },
-                                openVoice = viewModel::openVoice,
+                                openVoice = viewModel::openVoiceDetailed,
+                                onRetryVoiceUpload = { viewModel.retryVoiceUpload() },
                                 onRefreshVault = { viewModel.refreshVaultNow() },
                                 tablet = tablet,
                                 onNavigateHome = { viewModel.navigateTo(AppRoute.Home) },
-                                onNavigateSettings = { viewModel.navigateTo(AppRoute.Settings) }
+                                onNavigateSettings = { viewModel.navigateTo(AppRoute.Settings) },
+                                initialFocusId = state.vaultFocusId,
+                                onConsumeInitialFocus = viewModel::consumeVaultFocus
                             )
                         }
 

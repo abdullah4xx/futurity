@@ -59,12 +59,42 @@
           </a>
         </div>
 
-        <div class="theme-switcher" role="group" aria-label="Preview app theme">
-          <span class="theme-switcher__label">Preview theme</span>
-          <button class="swatch is-active" type="button" data-set-theme="black_gold" aria-label="Black and Gold"></button>
-          <button class="swatch" type="button" data-set-theme="white_gold" aria-label="Ivory and Gold"></button>
-          <button class="swatch" type="button" data-set-theme="silver_black" aria-label="Obsidian Silver"></button>
-          <button class="swatch" type="button" data-set-theme="white_silver" aria-label="Frost Silver"></button>
+        <div class="theme-picker" role="group" aria-label="Preview app theme">
+          <span class="theme-picker__label">Preview theme</span>
+          <div class="theme-picker__grid">
+            <button class="theme-card is-active" type="button" data-set-theme="black_gold" aria-pressed="true">
+              <span class="theme-card__preview" data-theme="black_gold" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">Black &amp; Gold</span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="white_gold" aria-pressed="false">
+              <span class="theme-card__preview" data-theme="white_gold" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">Ivory &amp; Gold</span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="silver_black" aria-pressed="false">
+              <span class="theme-card__preview" data-theme="silver_black" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">Obsidian Silver</span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="white_silver" aria-pressed="false">
+              <span class="theme-card__preview" data-theme="white_silver" aria-hidden="true">
+                <span class="theme-card__line"></span>
+                <span class="theme-card__line theme-card__line--short"></span>
+                <span class="theme-card__chip"></span>
+              </span>
+              <span class="theme-card__name">Frost Silver</span>
+            </button>
+          </div>
         </div>
       </div>
 

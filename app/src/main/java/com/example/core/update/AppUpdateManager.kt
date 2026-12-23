@@ -58,7 +58,8 @@ enum class UpdateErrorReason {
     NETWORK_ERROR,
     INVALID_RESPONSE,
     DOWNLOAD_FAILED,
-    CHECKSUM_MISMATCH
+    CHECKSUM_MISMATCH,
+    SIGNATURE_MISMATCH
 }
 
 sealed class AppUpdateStatus {
@@ -82,7 +83,7 @@ sealed class AppUpdateStatus {
         val release: AppReleaseInfo,
         val localFilePath: String,
         val fileSizeBytes: Long,
-        val verifiedSha256: Boolean?
+        val signatureVerified: Boolean?
     ) : AppUpdateStatus()
 
     data class Error(
@@ -104,44 +105,29 @@ class AppUpdateManager(private val application: Application) {
 
     private var downloadJob: Job? = null
 
+    /**
+     * Checks this repo's own latest GitHub release. Nothing has to be configured first: the app
+     * knows its release channel, so a fresh install checks and updates on its own.
+     */
     suspend fun checkForUpdates(
-        serverUrl: String,
-        serverPassword: String,
         language: AppLanguage,
         notificationsEnabled: Boolean
     ): Long? {
-        val trimmedUrl = serverUrl.trim()
-        if (trimmedUrl.isBlank()) {
-            _status.value = AppUpdateStatus.Error(UpdateErrorReason.NO_SERVER_URL)
-            return null
-        }
-        if (!trimmedUrl.startsWith("https://", ignoreCase = true) &&
-            !trimmedUrl.startsWith("http://", ignoreCase = true)
-        ) {
-            _status.value = AppUpdateStatus.Error(UpdateErrorReason.INVALID_URL)
-            return null
-        }
-
         _status.value = AppUpdateStatus.Checking
-
         return try {
             val release = withContext(Dispatchers.IO) {
-                fetchRemoteRelease(trimmedUrl, serverPassword)
+                GitHubReleaseSource.fetch("Futurity/" + currentVersionName)
             }
             val now = System.currentTimeMillis()
-            if (release == null) {
-                _status.value = AppUpdateStatus.Error(UpdateErrorReason.INVALID_RESPONSE)
-                now
-            } else if (isNewerRelease(release)) {
+            if (release != null && isNewerRelease(release)) {
                 _status.value = AppUpdateStatus.UpdateAvailable(release, now)
                 if (notificationsEnabled) {
                     postUpdateAvailableNotification(release, language)
                 }
-                now
             } else {
                 _status.value = AppUpdateStatus.UpToDate(now)
-                now
             }
+            now
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
@@ -155,8 +141,6 @@ class AppUpdateManager(private val application: Application) {
 
     suspend fun downloadUpdate(
         release: AppReleaseInfo,
-        serverUrl: String,
-        serverPassword: String,
         language: AppLanguage,
         notificationsEnabled: Boolean
     ) {
@@ -196,8 +180,8 @@ class AppUpdateManager(private val application: Application) {
             val result = withContext(Dispatchers.IO) {
                 streamDownloadToFile(
                     downloadUrl = targetUrl,
-                    serverUrl = serverUrl.trim(),
-                    serverPassword = serverPassword,
+                    serverUrl = "",
+                    serverPassword = "",
                     partFile = partFile,
                     finalFile = finalFile,
                     fallbackTotalBytes = release.fileSizeBytes,
@@ -227,11 +211,19 @@ class AppUpdateManager(private val application: Application) {
                 return
             }
 
+            // A package signed with another key is not an update to this app: it is dropped.
+            if (!ApkSignatureVerifier.matchesInstalledApp(application, finalFile)) {
+                finalFile.delete()
+                cancelProgressNotification()
+                _status.value = AppUpdateStatus.Error(UpdateErrorReason.SIGNATURE_MISMATCH)
+                return
+            }
+
             _status.value = AppUpdateStatus.Downloaded(
                 release = release,
                 localFilePath = finalFile.absolutePath,
                 fileSizeBytes = result.totalBytesWritten,
-                verifiedSha256 = result.verifiedSha256
+                signatureVerified = true
             )
             if (notificationsEnabled) {
                 postDownloadCompleteNotification(release, language)
@@ -256,6 +248,19 @@ class AppUpdateManager(private val application: Application) {
     fun cancelDownload() {
         downloadJob?.cancel()
         cancelProgressNotification()
+    }
+
+    /** The package a finished download left on disk, or null when there is none. */
+    fun downloadedApk(release: AppReleaseInfo): File? {
+        val safeVersion = release.versionName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(File(application.filesDir, "updates"), "FutureMe-$safeVersion.pkg")
+        return file.takeIf { it.exists() && it.length() > 0L }
+    }
+
+    /** Hands the downloaded package to Android's installer, one tap from the Updates screen. */
+    fun installUpdate(context: Context, release: AppReleaseInfo): Boolean {
+        val file = downloadedApk(release) ?: return false
+        return AppUpdateInstaller.install(context, file)
     }
 
     fun openReleasePage(context: Context, release: AppReleaseInfo): Boolean {
@@ -368,52 +373,6 @@ class AppUpdateManager(private val application: Application) {
     private fun isNewerRelease(release: AppReleaseInfo): Boolean {
         if (release.versionCode > currentVersionCode) return true
         return compareSemVer(release.versionName, currentVersionName) > 0
-    }
-
-    private fun fetchRemoteRelease(serverUrl: String, serverPassword: String): AppReleaseInfo? {
-        val candidates = buildManifestCandidates(serverUrl)
-        var lastException: Exception? = null
-        for (candidate in candidates) {
-            try {
-                val body = httpGetString(candidate, serverPassword)
-                val parsed = parseReleaseJson(body, serverUrl)
-                if (parsed != null) return parsed
-            } catch (e: Exception) {
-                lastException = e
-            }
-        }
-        if (lastException != null) throw lastException
-        return null
-    }
-
-    private fun buildManifestCandidates(serverUrl: String): List<String> {
-        val clean = serverUrl.trimEnd('/')
-        return if (clean.endsWith(".json", ignoreCase = true) ||
-            clean.contains("api.github.com", ignoreCase = true) ||
-            clean.contains("/app-update", ignoreCase = true) ||
-            clean.contains("/version", ignoreCase = true)
-        ) {
-            listOf(clean)
-        } else {
-            listOf(
-                "$clean/app-update.json",
-                "$clean/version.json",
-                "$clean/api/app-update"
-            )
-        }
-    }
-
-    private fun httpGetString(urlString: String, serverPassword: String): String {
-        val conn = openConnectionWithRedirects(urlString, urlString, serverPassword, accept = "application/json")
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code")
-            }
-            return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
     }
 
     private data class StreamDownloadResult(
@@ -539,37 +498,7 @@ class AppUpdateManager(private val application: Application) {
             val obj = JSONObject(rawJson)
 
             // Format A: GitHub Releases API response
-            if (obj.has("tag_name")) {
-                val tag = obj.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
-                if (tag.isBlank()) return null
-                val assets = obj.optJSONArray("assets")
-                var assetDownload = ""
-                var assetSize = 0L
-                if (assets != null && assets.length() > 0) {
-                    var chosen = assets.getJSONObject(0)
-                    for (i in 0 until assets.length()) {
-                        val item = assets.getJSONObject(i)
-                        val name = item.optString("name", "")
-                        if (name.endsWith(".apk", ignoreCase = true)) {
-                            chosen = item
-                            break
-                        }
-                    }
-                    assetDownload = chosen.optString("browser_download_url", "")
-                    assetSize = chosen.optLong("size", 0L)
-                }
-                val htmlUrl = obj.optString("html_url", "")
-                val body = obj.optString("body", "")
-                return AppReleaseInfo(
-                    versionCode = obj.optInt("versionCode", 0),
-                    versionName = tag,
-                    downloadUrl = assetDownload.ifBlank { htmlUrl },
-                    releasePageUrl = htmlUrl.ifBlank { assetDownload },
-                    releaseNotesEn = body,
-                    releaseNotesAr = body,
-                    fileSizeBytes = assetSize
-                )
-            }
+            if (obj.has("tag_name")) return GitHubReleaseSource.parse(rawJson)
 
             // Format B: Standard FutureMe update manifest JSON
             val versionName = obj.optString("versionName", obj.optString("version", "")).trim()

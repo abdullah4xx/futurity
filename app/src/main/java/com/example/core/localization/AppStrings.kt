@@ -769,9 +769,9 @@ class AppStrings(
 
     val updateNetworkError: String
         get() = if (language == AppLanguage.AR) {
-            "تعذر الاتصال بخادم التحديثات. تحقق من الشبكة والرابط."
+            "تعذر الوصول إلى جت هب للتحقق من التحديثات. تحقق من الشبكة."
         } else {
-            "Could not reach update server. Check network and URL."
+            "Could not reach GitHub to check for updates. Check the network."
         }
 
     val updateInvalidManifestError: String
@@ -796,7 +796,14 @@ class AppStrings(
         }
 
     val updateVerifiedBadge: String
-        get() = if (language == AppLanguage.AR) "تم التحقق SHA-256" else "SHA-256 verified"
+        get() = if (language == AppLanguage.AR) "تم التحقق من التوقيع" else "Signature verified"
+
+    val updateSignatureMismatchError: String
+        get() = if (language == AppLanguage.AR) {
+            "الحزمة التي تم تنزيلها ليست موقّعة بمفتاح التطبيق، فتم حذفها."
+        } else {
+            "The downloaded package is not signed with this app's key, so it was deleted."
+        }
 
     val updateNotifChannelName: String
         get() = if (language == AppLanguage.AR) "تحديثات التطبيق" else "App Updates"

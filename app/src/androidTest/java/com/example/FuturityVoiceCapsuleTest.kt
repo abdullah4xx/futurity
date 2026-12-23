@@ -1,6 +1,8 @@
 package com.example
 
 import android.graphics.Bitmap
+import android.media.MediaDataSource
+import android.media.MediaPlayer
 import android.os.Bundle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -26,6 +28,7 @@ import com.example.ui.components.HomeTourPreferences
 import com.example.ui.components.SettingsTourPreferences
 import com.example.ui.components.VaultTourPreferences
 import com.example.ui.state.FutureMeViewModel
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -58,6 +61,17 @@ class FuturityVoiceCapsuleTest {
 
     private fun log(message: String) {
         android.util.Log.i("VoiceRepro", message)
+    }
+
+    private class BytesSource(private val data: ByteArray) : MediaDataSource() {
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+            if (position < 0 || position >= data.size) return -1
+            val count = minOf(size, data.size - position.toInt())
+            System.arraycopy(data, position.toInt(), buffer, offset, count)
+            return count
+        }
+        override fun getSize(): Long = data.size.toLong()
+        override fun close() = Unit
     }
 
     @Test fun voiceCapsuleOpensAndPlaysWhenDue() {
@@ -117,8 +131,7 @@ class FuturityVoiceCapsuleTest {
         compose.onNodeWithTag("home_vault_button").performClick()
         compose.waitUntil(30_000) { runCatching { compose.onNodeWithTag("vault_card_$messageId").assertIsDisplayed() }.isSuccess }
         shot("voice-1-sealed.png")
-        val sealedStatus = vm.uiState.value.messages.first { it.id == messageId }.status
-        log("status while sealed: $sealedStatus")
+        log("status while sealed: ${vm.uiState.value.messages.first { it.id == messageId }.status}")
 
         log("step 5 wait for the opening time")
         compose.waitUntil(240_000) {
@@ -146,7 +159,31 @@ class FuturityVoiceCapsuleTest {
         }
         shot("voice-3-revealed.png")
 
-        log("step 8 play it")
+        log("step 8 fetch the audio through the app's own openVoice")
+        val bytes = runCatching { runBlocking { vm.openVoice(messageId) } }
+        log("openVoice result: ${bytes.exceptionOrNull()?.let { it::class.java.simpleName + ": " + it.message } ?: "ok"}")
+        val audio = bytes.getOrNull()
+        if (audio != null) {
+            log("openVoice bytes=${audio.size} head=${audio.take(12).joinToString(" ") { (it.toInt() and 0xFF).toString(16) }}")
+            val mp = MediaPlayer()
+            val played = runCatching {
+                mp.setDataSource(BytesSource(audio))
+                mp.setOnErrorListener { _, what, extra -> log("MediaPlayer onError what=$what extra=$extra"); true }
+                mp.setOnPreparedListener { log("MediaPlayer prepared, duration=${it.duration}") }
+                mp.prepare()
+                mp.start()
+                Thread.sleep(1_200)
+                val pos = mp.currentPosition
+                log("MediaPlayer position after 1.2s = $pos, playing=${mp.isPlaying}")
+                pos > 0
+            }
+            log("direct MediaPlayer playback ok=$played err=${played.exceptionOrNull()?.message}")
+            runCatching { mp.release() }
+        } else {
+            log("openVoice returned nothing")
+        }
+
+        log("step 9 play it from the card")
         compose.onNodeWithTag("vault_voice_play_$messageId").performClick()
         val playing = runCatching {
             compose.waitUntil(45_000) {
@@ -154,9 +191,8 @@ class FuturityVoiceCapsuleTest {
             }
             true
         }.getOrElse { false }
-        log("playing=$playing")
+        log("card playback started=$playing")
         shot("voice-4-playing.png")
-
         val notice = runCatching {
             compose.onAllNodesWithTag("vault_status_notice").fetchSemanticsNodes().size
         }.getOrDefault(0)
@@ -164,7 +200,7 @@ class FuturityVoiceCapsuleTest {
         Thread.sleep(2_500)
         shot("voice-5-after-2s.png")
 
-        log("step 9 clean up the capsule")
+        log("step 10 clean up the capsule")
         compose.activityRule.scenario.onActivity { vm.deleteMessage(messageId, "") }
         assertTrue("the capsule should reach the player", playing)
     }

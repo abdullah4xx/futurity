@@ -23,7 +23,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +37,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,7 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +70,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.localization.AppLanguage
@@ -81,29 +84,40 @@ import com.example.ui.theme.LocalUseSystemFont
 import com.example.ui.theme.appDisplayFontFamily
 import com.example.ui.theme.appSupportingFontFamily
 
-/**
- * Tiny SharedPreferences tracker ensuring the Home spotlight tour only ever runs
- * once after the user's first sign-in on a fresh install.
- */
-object HomeTourPreferences {
-    private const val PREFS_NAME = "futurity_ui_tours"
-    private const val KEY_HOME_TOUR_SEEN = "home_tour_completed_v2"
+private const val TOUR_PREFS_NAME = "futurity_ui_tours"
 
-    fun hasSeen(context: Context): Boolean = runCatching {
+private fun readTourFlag(context: Context, key: String): Boolean = runCatching {
+    context.applicationContext
+        .getSharedPreferences(TOUR_PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean(key, false)
+}.getOrDefault(false)
+
+private fun writeTourFlag(context: Context, key: String, seen: Boolean = true) {
+    runCatching {
         context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_HOME_TOUR_SEEN, false)
-    }.getOrDefault(false)
-
-    fun markSeen(context: Context) {
-        runCatching {
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(KEY_HOME_TOUR_SEEN, true)
-                .apply()
-        }
+            .getSharedPreferences(TOUR_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(key, seen)
+            .apply()
     }
+}
+
+object HomeTourPreferences {
+    private const val KEY = "home_tour_completed_v3"
+    fun hasSeen(context: Context): Boolean = readTourFlag(context, KEY)
+    fun markSeen(context: Context) = writeTourFlag(context, KEY, true)
+}
+
+object SettingsTourPreferences {
+    private const val KEY = "settings_tour_completed_v1"
+    fun hasSeen(context: Context): Boolean = readTourFlag(context, KEY)
+    fun markSeen(context: Context) = writeTourFlag(context, KEY, true)
+}
+
+object VaultTourPreferences {
+    private const val KEY = "vault_tour_completed_v1"
+    fun hasSeen(context: Context): Boolean = readTourFlag(context, KEY)
+    fun markSeen(context: Context) = writeTourFlag(context, KEY, true)
 }
 
 data class HomeTourTargets(
@@ -113,23 +127,26 @@ data class HomeTourTargets(
     val actionCap: Rect = Rect.Zero
 )
 
-private data class HomeTourStep(
-    val indexLabel: String,
+data class VaultTourTargets(
+    val archivedButton: Rect = Rect.Zero,
+    val firstCard: Rect = Rect.Zero
+)
+
+data class SpotlightTourStep(
+    val key: String,
     val eyebrow: String,
     val title: String,
     val body: String,
     val chips: List<String>,
     val icon: ImageVector,
-    val placeBelowTarget: Boolean,
-    val isCircle: Boolean
+    val targetRect: Rect,
+    val isCircle: Boolean = false,
+    val cornerRadiusDp: Dp = 22.dp,
+    val paddingDp: Dp = 8.dp,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null
 )
 
-/**
- * Quiet-luxury interactive spotlight walkthrough for the Home screen:
- * - Soft translucent scrim with a smoothly morphing gold-rimmed cutout around each real control
- * - Gentle breathing radar pulse hugging the active element
- * - Editorial frosted card paired seamlessly with Futurity typography & active theme palette
- */
 @Composable
 fun HomeFeatureTourOverlay(
     visible: Boolean,
@@ -137,6 +154,175 @@ fun HomeFeatureTourOverlay(
     targets: HomeTourTargets,
     onStepChange: (Int) -> Unit,
     onFinish: () -> Unit,
+    onOpenSettingsTour: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val isArabic = LocalAppLanguage.current == AppLanguage.AR
+
+    val steps = remember(isArabic, targets, onOpenSettingsTour) {
+        listOf(
+            SpotlightTourStep(
+                key = "home_vault",
+                eyebrow = if (isArabic) "الخزنة والأرشيف" else "VAULT & ARCHIVE",
+                title = if (isArabic) "الخزنة والمؤرشف" else "Vault & Archive",
+                body = if (isArabic) {
+                    "هنا تحفظ رسائلك المختومة بعدّادها الزمني. وعند وصولها اخربش ٧٠٪ من الرقاقة الذهبية لكشف النص أو تشغيل الموجات الصوتية، وتنتقل الرسائل المقروءة تلقائياً إلى المؤرشف."
+                } else {
+                    "Sealed letters wait here with live countdowns. Scratch 70% of the gold foil on arrival to reveal text or voice waveforms, then opened letters move to Archive."
+                },
+                chips = if (isArabic) listOf("خربشة الذهب ٧٠٪", "المؤرشف", "موجات الصوت")
+                else listOf("70% Gold Scratch", "Auto Archive", "Voice Wave"),
+                icon = FmIcons.Archive,
+                targetRect = targets.vault,
+                isCircle = true
+            ),
+            SpotlightTourStep(
+                key = "home_settings",
+                eyebrow = if (isArabic) "المظهر وكل الإعدادات" else "THEMES & ALL SETTINGS",
+                title = if (isArabic) "المظهر والحساب وجوجل" else "Themes, Account & Backup",
+                body = if (isArabic) {
+                    "من هنا تدخل إلى الثيمات الأربعة ومطر الذهب، وحسابك الشخصي وقفل البصمة، والنسخ الاحتياطي التلقائي لحساب جوجل، والإشعارات، والتحديثات، وخزنة الويب."
+                } else {
+                    "Open Settings for 4 luxury themes, Golden Rain, your account & biometric lock, encrypted Google Backup, notifications, updates, and Web Vault."
+                },
+                chips = if (isArabic) listOf("4 ثيمات", "حساب جوجل", "كل الإعدادات")
+                else listOf("4 Themes", "Google Backup", "All Controls"),
+                icon = FmIcons.Settings,
+                targetRect = targets.settings,
+                isCircle = true,
+                actionLabel = if (onOpenSettingsTour != null) {
+                    if (isArabic) "افتح جولة الإعدادات" else "Tour Settings"
+                } else null,
+                onAction = onOpenSettingsTour
+            ),
+            SpotlightTourStep(
+                key = "home_compose",
+                eyebrow = if (isArabic) "الرسالة والموعد" else "WRITE & SCHEDULE",
+                title = if (isArabic) "اكتب وحدد الموعد" else "Write to Tomorrow",
+                body = if (isArabic) {
+                    "دوّن رسالتك لنفسك لاحقاً، وعند الإرسال يبدأ الموعد من الوقت الحالي لتضيف الدقائق أو الساعات أو الأيام بضغطة واحدة أو تكتب التاريخ يدوياً."
+                } else {
+                    "Write anything for your future self; scheduling starts at your current time with cumulative quick-add chips or exact manual date entry."
+                },
+                chips = if (isArabic) listOf("الوقت الحالي", "إضافة سريعة", "تحديد يدوي")
+                else listOf("Live Time", "Quick Chips", "Manual Entry"),
+                icon = FmIcons.Edit,
+                targetRect = targets.messageBar,
+                isCircle = false,
+                cornerRadiusDp = 28.dp
+            ),
+            SpotlightTourStep(
+                key = "home_voice",
+                eyebrow = if (isArabic) "إرسال أو صوت" else "SEND OR VOICE",
+                title = if (isArabic) "كلماتك أو صوتك" else "Send or Speak",
+                body = if (isArabic) {
+                    "اضغط للتبديل بين الإرسال والميكروفون، أو اضغط مطوّلاً لتسجيل رسالة صوتية بموجات ذهبية حية مع الإيقاف المؤقت والمعاينة قبل الختم."
+                } else {
+                    "Tap to switch between send and microphone, or press and hold to record a voice capsule with live golden waveforms and pause/preview controls."
+                },
+                chips = if (isArabic) listOf("موجات حية", "قفل السحب", "معاينة صوتية")
+                else listOf("Live Wave", "Slide Lock", "Wave Preview"),
+                icon = FmIcons.Mic,
+                targetRect = targets.actionCap,
+                isCircle = true
+            )
+        )
+    }
+
+    FmSpotlightTourOverlay(
+        visible = visible,
+        currentStep = currentStep,
+        steps = steps,
+        onStepChange = onStepChange,
+        onFinish = onFinish,
+        bottomAnchorPadding = 100.dp,
+        topAnchorPadding = 76.dp,
+        testTagPrefix = "home_tour",
+        modifier = modifier
+    )
+}
+
+@Composable
+fun VaultFeatureTourOverlay(
+    visible: Boolean,
+    currentStep: Int,
+    targets: VaultTourTargets,
+    onStepChange: (Int) -> Unit,
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isArabic = LocalAppLanguage.current == AppLanguage.AR
+
+    val steps = remember(isArabic, targets) {
+        buildList {
+            if (targets.archivedButton != Rect.Zero) {
+                add(
+                    SpotlightTourStep(
+                        key = "vault_archived",
+                        eyebrow = if (isArabic) "الأرشيف" else "ARCHIVE",
+                        title = if (isArabic) "زر المؤرشف" else "Archived Messages",
+                        body = if (isArabic) {
+                            "هذه أيقونة المؤرشف وبجانبها عدد رسائلك المقروءة. كل رسالة يحين موعدها وتخربش غلافها الذهبي وتفتحها تنتقل تلقائياً إلى هنا."
+                        } else {
+                            "Your icon-only Archive button shows how many opened capsules you have. Every message you scratch open automatically moves here."
+                        },
+                        chips = if (isArabic) listOf("أيقونة فقط", "عداد مباشر", "نقل تلقائي")
+                        else listOf("Icon Only", "Live Badge", "Auto Move"),
+                        icon = FmIcons.Archive,
+                        targetRect = targets.archivedButton,
+                        isCircle = true,
+                        paddingDp = 8.dp
+                    )
+                )
+            }
+            if (targets.firstCard != Rect.Zero) {
+                add(
+                    SpotlightTourStep(
+                        key = "vault_card",
+                        eyebrow = if (isArabic) "الكبسولة والخربشة" else "GOLD FOIL & VOICE",
+                        title = if (isArabic) "خربشة ٧٠٪ والموجات" else "70% Scratch & Waveforms",
+                        body = if (isArabic) {
+                            "عند انتهاء العدّاد اخربش الرقاقة الذهبية بصوتها التفاعلي حتى ٧٠٪ فتُكشف الرسالة فوراً، وإذا كانت صوتية يظهر مشغّل الموجات التفاعلي."
+                        } else {
+                            "Once unlocked, scratch 70% of the realistic gold foil to reveal the full letter instantly, or play & scrub interactive golden voice waveforms."
+                        },
+                        chips = if (isArabic) listOf("٧٠٪ كشف فوري", "صوت واقعي", "موجات تفاعلية")
+                        else listOf("70% Instant Reveal", "Realistic Sound", "Wave Scrubber"),
+                        icon = FmIcons.Lock,
+                        targetRect = targets.firstCard,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 6.dp
+                    )
+                )
+            }
+        }
+    }
+
+    FmSpotlightTourOverlay(
+        visible = visible && steps.isNotEmpty(),
+        currentStep = currentStep,
+        steps = steps,
+        onStepChange = onStepChange,
+        onFinish = onFinish,
+        bottomAnchorPadding = 24.dp,
+        topAnchorPadding = 74.dp,
+        testTagPrefix = "vault_tour",
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FmSpotlightTourOverlay(
+    visible: Boolean,
+    currentStep: Int,
+    steps: List<SpotlightTourStep>,
+    onStepChange: (Int) -> Unit,
+    onFinish: () -> Unit,
+    bottomAnchorPadding: Dp = 24.dp,
+    topAnchorPadding: Dp = 74.dp,
+    testTagPrefix: String = "tour",
     modifier: Modifier = Modifier
 ) {
     val palette = LocalFmPalette.current
@@ -148,129 +334,13 @@ fun HomeFeatureTourOverlay(
     val supportingFamily = appSupportingFontFamily(language, useSystemFont)
     val density = LocalDensity.current
 
-    val steps = remember(isArabic) {
-        listOf(
-            HomeTourStep(
-                indexLabel = "01",
-                eyebrow = if (isArabic) "الخزنة والأرشيف" else "VAULT & ARCHIVE",
-                title = if (isArabic) "الخزنة والمؤرشف" else "Vault & Archive",
-                body = if (isArabic) {
-                    "هنا تحفظ رسائلك المختومة بعدّادها الزمني. وعند حلول الموعد اخربش الرقاقة الذهبية (٧٠٪) لكشف رسالتك أو تشغيل تسجيلك بموجاته التفاعلية، ثم تُنقل الرسائل المقروءة تلقائياً إلى زر المؤرشف."
-                } else {
-                    "Sealed letters wait here with live countdowns. At delivery time, scratch 70% of the gold foil to reveal text or interactive voice waveforms, then opened capsules move to Archive."
-                },
-                chips = if (isArabic) {
-                    listOf("خربشة الذهب ٧٠٪", "المؤرشف", "موجات الصوت")
-                } else {
-                    listOf("70% Gold Scratch", "Auto Archive", "Voice Wave")
-                },
-                icon = FmIcons.Archive,
-                placeBelowTarget = true,
-                isCircle = true
-            ),
-            HomeTourStep(
-                indexLabel = "02",
-                eyebrow = if (isArabic) "المظهر والثيمات" else "APPEARANCE",
-                title = if (isArabic) "المظهر بطابعك" else "Themes & Style",
-                body = if (isArabic) {
-                    "من أيقونة الإعدادات اختر من 4 ثيمات فاخرة (الأسود الذهبي، الأسود الفضي، الأبيض الذهبي، الأبيض الفضي)، وتحكم في مطر الذهب، ونوع الخط، وتقليل الحركة، وتبديل اللغة العربية والإنجليزية."
-                } else {
-                    "Switch between 4 luxury themes (Obsidian Gold/Silver & Ivory Gold/Silver), tune Golden Rain, customize fonts and reduced motion, and switch Arabic or English."
-                },
-                chips = if (isArabic) {
-                    listOf("4 ثيمات", "مطر الذهب", "الخط واللغة")
-                } else {
-                    listOf("4 Themes", "Golden Rain", "Fonts & Language")
-                },
-                icon = FmIcons.Theme,
-                placeBelowTarget = true,
-                isCircle = true
-            ),
-            HomeTourStep(
-                indexLabel = "03",
-                eyebrow = if (isArabic) "الحساب والنسخ الاحتياطي" else "ACCOUNT & GOOGLE BACKUP",
-                title = if (isArabic) "الحساب ونسخ جوجل" else "Account & Google Backup",
-                body = if (isArabic) {
-                    "أدر حسابك الشخصي وإحصائياتك وقفل الخزنة بالبصمة، وفعّل النسخ الاحتياطي التلقائي لحساب جوجل (Google) لحفظ رسائلك وأرشيفك وإعداداتك واستعادتها بأمان على أي جهاز."
-                } else {
-                    "Manage your account stats and biometric Vault Lock, and rely on encrypted Google Account Backup to keep your capsules, archive, and preferences safely synced."
-                },
-                chips = if (isArabic) {
-                    listOf("حسابك", "حساب جوجل الاحتياطي", "قفل البصمة")
-                } else {
-                    listOf("Account", "Google Backup", "Biometric Lock")
-                },
-                icon = FmIcons.CloudUpload,
-                placeBelowTarget = true,
-                isCircle = true
-            ),
-            HomeTourStep(
-                indexLabel = "04",
-                eyebrow = if (isArabic) "كامل الإعدادات" else "ALL SETTINGS",
-                title = if (isArabic) "كل إعداداتك هنا" else "Complete Controls",
-                body = if (isArabic) {
-                    "تحكم في كل أقسام التطبيق من مكان واحد: إشعارات وصول الرسائل، التوصيل والمزامنة التلقائية، خادم الاتصال والعمل دون إنترنت، وفحص التحديثات وفتح الخزنة على الويب."
-                } else {
-                    "Configure everything in one place: capsule arrival notifications, auto-sync & delivery timing, server & offline connection, app updates, and Web Vault access."
-                },
-                chips = if (isArabic) {
-                    listOf("الإشعارات", "التوصيل والاتصال", "التحديثات")
-                } else {
-                    listOf("Notifications", "Sync & Server", "Updates")
-                },
-                icon = FmIcons.Settings,
-                placeBelowTarget = true,
-                isCircle = true
-            ),
-            HomeTourStep(
-                indexLabel = "05",
-                eyebrow = if (isArabic) "الرسالة والموعد" else "WRITE & SCHEDULE",
-                title = if (isArabic) "اكتب وحدد الموعد" else "Write to Tomorrow",
-                body = if (isArabic) {
-                    "دوّن رسالتك لنفسك لاحقاً، وعند الإرسال يبدأ الموعد من الوقت الحالي لتضيف الدقائق أو الساعات أو الأيام بضغطة واحدة أو تكتب التاريخ يدوياً."
-                } else {
-                    "Write anything for your future self; scheduling starts at your current time with cumulative quick-add chips or exact manual date and time entry."
-                },
-                chips = if (isArabic) {
-                    listOf("الوقت الحالي", "إضافة سريعة", "تحديد يدوي")
-                } else {
-                    listOf("Live Time", "Quick Chips", "Manual Entry")
-                },
-                icon = FmIcons.Edit,
-                placeBelowTarget = false,
-                isCircle = false
-            ),
-            HomeTourStep(
-                indexLabel = "06",
-                eyebrow = if (isArabic) "إرسال أو صوت" else "SEND OR VOICE",
-                title = if (isArabic) "كلماتك أو صوتك" else "Send or Speak",
-                body = if (isArabic) {
-                    "اضغط للتبديل بين الطائرة الورقية والميكروفون، أو اضغط مطوّلاً لتسجيل رسالة صوتية بموجات ذهبية حية مع إمكانية الإيقاف المؤقت والمعاينة قبل الختم."
-                } else {
-                    "Tap to switch between the paper plane and microphone, or press and hold to record a voice capsule with live golden waveforms and pause/preview controls."
-                },
-                chips = if (isArabic) {
-                    listOf("موجات حية", "قفل السحب", "معاينة صوتية")
-                } else {
-                    listOf("Live Wave", "Slide Lock", "Wave Preview")
-                },
-                icon = FmIcons.Mic,
-                placeBelowTarget = false,
-                isCircle = true
-            )
-        )
-    }
+    val validSteps = steps
+    if (validSteps.isEmpty()) return
 
-    val safeStep = currentStep.coerceIn(0, steps.lastIndex)
-    val step = steps[safeStep]
-    val isLastStep = safeStep == steps.lastIndex
-
-    val rawTarget = when (safeStep) {
-        0 -> targets.vault
-        1, 2, 3 -> targets.settings
-        4 -> targets.messageBar
-        else -> targets.actionCap
-    }
+    val safeStep = currentStep.coerceIn(0, validSteps.lastIndex)
+    val step = validSteps[safeStep]
+    val rawTarget = step.targetRect
+    val isLastStep = safeStep == validSteps.lastIndex
 
     BackHandler(enabled = visible) {
         if (safeStep > 0) onStepChange(safeStep - 1) else onFinish()
@@ -278,377 +348,423 @@ fun HomeFeatureTourOverlay(
 
     AnimatedVisibility(
         visible = visible && rawTarget != Rect.Zero,
-        enter = fadeIn(tween(durationMillis = if (reducedMotion) 0 else 320, easing = FmMotion.EaseOutElegant)),
-        exit = fadeOut(tween(durationMillis = if (reducedMotion) 0 else 240, easing = FmMotion.EaseOutElegant)),
+        enter = fadeIn(tween(durationMillis = if (reducedMotion) 0 else 300, easing = FmMotion.EaseOutElegant)),
+        exit = fadeOut(tween(durationMillis = if (reducedMotion) 0 else 220, easing = FmMotion.EaseOutElegant)),
         modifier = modifier
             .fillMaxSize()
-            .testTag("home_feature_tour_overlay")
+            .testTag("${testTagPrefix}_overlay")
     ) {
-        val padPx = with(density) { (if (step.isCircle) 8.dp else 7.dp).toPx() }
-        val targetLeft = rawTarget.left - padPx
-        val targetTop = rawTarget.top - padPx
-        val targetRight = rawTarget.right + padPx
-        val targetBottom = rawTarget.bottom + padPx
-        val targetRadius = if (step.isCircle) {
-            maxOf(targetRight - targetLeft, targetBottom - targetTop) / 2f
-        } else {
-            with(density) { 28.dp.toPx() }
-        }
-
-        val morphSpec = tween<Float>(
-            durationMillis = if (reducedMotion) 0 else 440,
-            easing = FmMotion.EaseOutElegant
-        )
-        val animLeft by animateFloatAsState(targetLeft, morphSpec, label = "tour_left")
-        val animTop by animateFloatAsState(targetTop, morphSpec, label = "tour_top")
-        val animRight by animateFloatAsState(targetRight, morphSpec, label = "tour_right")
-        val animBottom by animateFloatAsState(targetBottom, morphSpec, label = "tour_bottom")
-        val animRadius by animateFloatAsState(targetRadius, morphSpec, label = "tour_radius")
-
-        val infinite = rememberInfiniteTransition(label = "tour_pulse")
-        val pulse by if (reducedMotion) {
-            remember { mutableStateOf(0f) }
-        } else {
-            infinite.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1900, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "tour_pulse_frac"
-            )
-        }
-
-        val scrimColor = if (palette.isLight) {
-            palette.textPrimary.copy(alpha = 0.56f)
-        } else {
-            Color.Black.copy(alpha = 0.74f)
-        }
-
-        val titleBrush = remember(palette.titleGradient) {
-            Brush.linearGradient(colors = palette.titleGradient)
-        }
-        val titleGlow = remember(palette.isLight, palette.accentPrimary) {
-            if (palette.isLight) null else Shadow(
-                color = palette.accentPrimary.copy(alpha = 0.25f),
-                offset = Offset(0f, 2f),
-                blurRadius = 18f
-            )
-        }
-        val cardBorder = remember(palette.accentLight, palette.accentPrimary, palette.pillBorderDim) {
-            Brush.linearGradient(
-                colors = listOf(
-                    palette.accentLight.copy(alpha = 0.76f),
-                    palette.accentPrimary.copy(alpha = 0.44f),
-                    palette.pillBorderDim.copy(alpha = 0.65f)
-                )
-            )
-        }
-
-        val advance: () -> Unit = {
-            if (isLastStep) onFinish() else onStepChange(safeStep + 1)
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = advance
-                )
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize()
         ) {
-            // Smooth dimming veil with live morphing spotlight cutout & golden pulse halo
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            ) {
-                drawRect(color = scrimColor)
+            val viewportHeightPx = with(density) { maxHeight.toPx() }
 
-                val holeW = (animRight - animLeft).coerceAtLeast(1f)
-                val holeH = (animBottom - animTop).coerceAtLeast(1f)
-                val cr = CornerRadius(animRadius, animRadius)
+            val padPx = with(density) { step.paddingDp.toPx() }
+            val targetLeft = rawTarget.left - padPx
+            val targetTop = rawTarget.top - padPx
+            val targetRight = rawTarget.right + padPx
+            val targetBottom = rawTarget.bottom + padPx
+            val targetRadius = if (step.isCircle) {
+                maxOf(targetRight - targetLeft, targetBottom - targetTop) / 2f
+            } else {
+                with(density) { step.cornerRadiusDp.toPx() }
+            }
 
-                // Clear luminous window revealing the real control beneath
-                drawRoundRect(
-                    color = Color.Transparent,
-                    topLeft = Offset(animLeft, animTop),
-                    size = Size(holeW, holeH),
-                    cornerRadius = cr,
-                    blendMode = BlendMode.Clear
-                )
+            val morphSpec = tween<Float>(
+                durationMillis = if (reducedMotion) 0 else 420,
+                easing = FmMotion.EaseOutElegant
+            )
+            val animLeft by animateFloatAsState(targetLeft, morphSpec, label = "${testTagPrefix}_left")
+            val animTop by animateFloatAsState(targetTop, morphSpec, label = "${testTagPrefix}_top")
+            val animRight by animateFloatAsState(targetRight, morphSpec, label = "${testTagPrefix}_right")
+            val animBottom by animateFloatAsState(targetBottom, morphSpec, label = "${testTagPrefix}_bottom")
+            val animRadius by animateFloatAsState(targetRadius, morphSpec, label = "${testTagPrefix}_radius")
 
-                // Expanding breathing golden radar pulse hugging the active element
-                if (!reducedMotion) {
-                    val spread = pulse * 14.dp.toPx()
-                    val pulseAlpha = (1f - pulse) * 0.56f
-                    drawRoundRect(
-                        color = palette.accentLight.copy(alpha = pulseAlpha),
-                        topLeft = Offset(animLeft - spread, animTop - spread),
-                        size = Size(holeW + spread * 2f, holeH + spread * 2f),
-                        cornerRadius = CornerRadius(animRadius + spread, animRadius + spread),
-                        style = Stroke(width = 1.4.dp.toPx())
-                    )
-                }
-
-                // Crisp stationary gold bevel ring framing the spotlight
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            palette.accentSpecular.copy(alpha = 0.90f),
-                            palette.accentPrimary.copy(alpha = 0.85f),
-                            palette.accentLight.copy(alpha = 0.78f)
-                        ),
-                        start = Offset(animLeft, animTop),
-                        end = Offset(animRight, animBottom)
+            val infinite = rememberInfiniteTransition(label = "${testTagPrefix}_pulse")
+            val pulse by if (reducedMotion) {
+                remember { mutableFloatStateOf(0f) }
+            } else {
+                infinite.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
                     ),
-                    topLeft = Offset(animLeft, animTop),
-                    size = Size(holeW, holeH),
-                    cornerRadius = cr,
-                    style = Stroke(width = 1.5.dp.toPx())
+                    label = "${testTagPrefix}_pulse_frac"
                 )
             }
 
-            // Editorial Frosted Guide Card placed smartly away from the active element
+            val scrimColor = if (palette.isLight) {
+                palette.textPrimary.copy(alpha = 0.56f)
+            } else {
+                Color.Black.copy(alpha = 0.74f)
+            }
+
+            val titleBrush = remember(palette.titleGradient) {
+                Brush.linearGradient(colors = palette.titleGradient)
+            }
+            val titleGlow = remember(palette.isLight, palette.accentPrimary) {
+                if (palette.isLight) null else Shadow(
+                    color = palette.accentPrimary.copy(alpha = 0.25f),
+                    offset = Offset(0f, 2f),
+                    blurRadius = 18f
+                )
+            }
+            val cardBorder = remember(palette.accentLight, palette.accentPrimary, palette.pillBorderDim) {
+                Brush.linearGradient(
+                    colors = listOf(
+                        palette.accentLight.copy(alpha = 0.76f),
+                        palette.accentPrimary.copy(alpha = 0.44f),
+                        palette.pillBorderDim.copy(alpha = 0.65f)
+                    )
+                )
+            }
+
+            val advance: () -> Unit = {
+                if (isLastStep) onFinish() else onStepChange(safeStep + 1)
+            }
+
+            // Place guide card opposite the active target so it NEVER obscures what is pointed at
+            val placeAtTop = rawTarget.center.y > viewportHeightPx * 0.46f
+
             Box(
                 modifier = Modifier
-                    .align(if (step.placeBelowTarget) Alignment.TopCenter else Alignment.BottomCenter)
-                    .then(
-                        if (step.placeBelowTarget) {
-                            Modifier
-                                .statusBarsPadding()
-                                .padding(top = 86.dp, start = 20.dp, end = 20.dp)
-                        } else {
-                            Modifier
-                                .navigationBarsPadding()
-                                .padding(bottom = 104.dp, start = 20.dp, end = 20.dp)
-                        }
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = advance
                     )
-                    .widthIn(max = 460.dp)
-                    .fillMaxWidth()
             ) {
-                AnimatedContent(
-                    targetState = safeStep,
-                    transitionSpec = {
-                        if (reducedMotion) {
-                            fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                        } else {
-                            val dir = if (targetState > initialState) 1 else -1
-                            (fadeIn(tween(240, easing = FmMotion.EaseOutElegant)) +
-                                slideInVertically(tween(260, easing = FmMotion.EaseOutElegant)) { it / 8 * dir }) togetherWith
-                                (fadeOut(tween(170, easing = FmMotion.EaseOutElegant)) +
-                                    slideOutVertically(tween(180, easing = FmMotion.EaseOutElegant)) { -it / 10 * dir })
-                        }
-                    },
-                    label = "tour_card_step"
-                ) { activeIdx ->
-                    val active = steps[activeIdx]
-                    val cardShape = RoundedCornerShape(22.dp)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(palette.surfaceElevated.copy(alpha = 0.96f))
-                            .border(width = 1.dp, brush = cardBorder, shape = cardShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = advance
-                            )
-                            .padding(horizontal = 20.dp, vertical = 16.dp)
-                    ) {
-                        // Top meta row: eyebrow + quiet Skip action
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.accentContainer)
-                                        .border(1.dp, palette.accentPrimary.copy(alpha = 0.45f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = active.icon,
-                                        contentDescription = null,
-                                        tint = palette.accentLight,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                                Text(
-                                    text = "${active.indexLabel} / 0${steps.size}  ·  ${active.eyebrow}",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = supportingFamily,
-                                        fontSize = if (isArabic) 12.sp else 10.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        letterSpacing = if (isArabic) 0.sp else 1.8.sp,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = palette.textSecondary
-                                )
-                            }
+                // Dimming veil with live morphing cutout + breathing radar halo
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                ) {
+                    drawRect(color = scrimColor)
 
-                            TextButton(
-                                onClick = onFinish,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("home_tour_skip_button")
-                            ) {
-                                Text(
-                                    text = if (isArabic) "تخطّي" else "Skip",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = supportingFamily,
-                                        fontSize = if (isArabic) 13.sp else 12.sp,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    color = palette.textMuted
-                                )
-                            }
-                        }
+                    val holeW = (animRight - animLeft).coerceAtLeast(1f)
+                    val holeH = (animBottom - animTop).coerceAtLeast(1f)
+                    val cr = CornerRadius(animRadius, animRadius)
 
-                        Spacer(Modifier.height(4.dp))
+                    drawRoundRect(
+                        color = Color.Transparent,
+                        topLeft = Offset(animLeft, animTop),
+                        size = Size(holeW, holeH),
+                        cornerRadius = cr,
+                        blendMode = BlendMode.Clear
+                    )
 
-                        Text(
-                            text = active.title,
-                            style = TextStyle(
-                                fontFamily = displayFamily,
-                                fontSize = if (isArabic) 28.sp else 32.sp,
-                                lineHeight = if (isArabic) 38.sp else 36.sp,
-                                fontWeight = FontWeight.Normal,
-                                brush = titleBrush,
-                                shadow = titleGlow,
-                                textAlign = TextAlign.Start
-                            )
+                    if (!reducedMotion) {
+                        val spread = pulse * 13.dp.toPx()
+                        val pulseAlpha = (1f - pulse) * 0.56f
+                        drawRoundRect(
+                            color = palette.accentLight.copy(alpha = pulseAlpha),
+                            topLeft = Offset(animLeft - spread, animTop - spread),
+                            size = Size(holeW + spread * 2f, holeH + spread * 2f),
+                            cornerRadius = CornerRadius(animRadius + spread, animRadius + spread),
+                            style = Stroke(width = 1.4.dp.toPx())
                         )
+                    }
 
-                        Spacer(Modifier.height(6.dp))
-
-                        Text(
-                            text = active.body,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = supportingFamily,
-                                fontSize = if (isArabic) 13.5.sp else 13.sp,
-                                lineHeight = if (isArabic) 21.sp else 19.5.sp
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                palette.accentSpecular.copy(alpha = 0.92f),
+                                palette.accentPrimary.copy(alpha = 0.88f),
+                                palette.accentLight.copy(alpha = 0.80f)
                             ),
-                            color = palette.textSecondary.copy(alpha = 0.94f)
-                        )
+                            start = Offset(animLeft, animTop),
+                            end = Offset(animRight, animBottom)
+                        ),
+                        topLeft = Offset(animLeft, animTop),
+                        size = Size(holeW, holeH),
+                        cornerRadius = cr,
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
+                }
 
-                        if (active.chips.isNotEmpty()) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                active.chips.forEach { chip ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(palette.accentContainer.copy(alpha = 0.72f))
-                                            .border(
-                                                width = 0.8.dp,
-                                                color = palette.accentPrimary.copy(alpha = 0.45f),
-                                                shape = RoundedCornerShape(999.dp)
-                                            )
-                                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = chip,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = supportingFamily,
-                                                fontSize = if (isArabic) 11.sp else 10.5.sp,
-                                                fontWeight = FontWeight.Medium
-                                            ),
-                                            color = palette.accentLight,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
+                Box(
+                    modifier = Modifier
+                        .align(if (placeAtTop) Alignment.TopCenter else Alignment.BottomCenter)
+                        .then(
+                            if (placeAtTop) {
+                                Modifier
+                                    .statusBarsPadding()
+                                    .padding(top = topAnchorPadding, start = 18.dp, end = 18.dp)
+                            } else {
+                                Modifier
+                                    .navigationBarsPadding()
+                                    .padding(bottom = bottomAnchorPadding, start = 18.dp, end = 18.dp)
                             }
-                        }
+                        )
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                ) {
+                    AnimatedContent(
+                        targetState = safeStep,
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else {
+                                val dir = if (targetState > initialState) 1 else -1
+                                (fadeIn(tween(240, easing = FmMotion.EaseOutElegant)) +
+                                    slideInVertically(tween(260, easing = FmMotion.EaseOutElegant)) { it / 8 * dir }) togetherWith
+                                    (fadeOut(tween(170, easing = FmMotion.EaseOutElegant)) +
+                                        slideOutVertically(tween(180, easing = FmMotion.EaseOutElegant)) { -it / 10 * dir })
+                            }
+                        },
+                        label = "${testTagPrefix}_card_step"
+                    ) { activeIdx ->
+                        val active = validSteps[activeIdx.coerceIn(0, validSteps.lastIndex)]
+                        val cardShape = RoundedCornerShape(22.dp)
+                        val indexFormatted = (activeIdx + 1).toString().padStart(2, '0')
+                        val totalFormatted = validSteps.size.toString().padStart(2, '0')
 
-                        Spacer(Modifier.height(12.dp))
-
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(0.8.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            palette.accentPrimary.copy(alpha = 0.40f),
-                                            palette.divider.copy(alpha = 0.65f),
-                                            Color.Transparent
-                                        )
-                                    )
+                                .clip(cardShape)
+                                .background(palette.surfaceElevated.copy(alpha = 0.96f))
+                                .border(width = 1.dp, brush = cardBorder, shape = cardShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = advance
                                 )
-                        )
-
-                        Spacer(Modifier.height(12.dp))
-
-                        // Bottom controls: signature progress dots + sleek Next / Got-it pill
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 18.dp, vertical = 14.dp)
                         ) {
-                            FmReferenceIndicators(
-                                pageCount = steps.size,
-                                currentPage = activeIdx
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(FmRadius.Pill))
-                                    .background(palette.accentContainer)
-                                    .border(
-                                        width = 1.dp,
-                                        color = palette.accentPrimary.copy(alpha = 0.78f),
-                                        shape = RoundedCornerShape(FmRadius.Pill)
-                                    )
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = ripple(color = palette.accentPrimary.copy(alpha = 0.22f)),
-                                        role = Role.Button,
-                                        onClick = advance
-                                    )
-                                    .padding(horizontal = 20.dp, vertical = 10.dp)
-                                    .testTag("home_tour_next_button"),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.accentContainer)
+                                            .border(1.dp, palette.accentPrimary.copy(alpha = 0.45f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = active.icon,
+                                            contentDescription = null,
+                                            tint = palette.accentLight,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "$indexFormatted / $totalFormatted  ·  ${active.eyebrow}",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = supportingFamily,
+                                            fontSize = if (isArabic) 12.sp else 10.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            letterSpacing = if (isArabic) 0.sp else 1.5.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = palette.textSecondary
+                                    )
+                                }
+
+                                TextButton(
+                                    onClick = onFinish,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("${testTagPrefix}_skip_button")
                                 ) {
                                     Text(
-                                        text = if (activeIdx == steps.lastIndex) {
-                                            if (isArabic) "ابدأ الآن" else "Start"
-                                        } else {
-                                            if (isArabic) "التالي" else "Next"
-                                        },
-                                        style = MaterialTheme.typography.labelLarge.copy(
+                                        text = if (isArabic) "تخطّي" else "Skip",
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = supportingFamily,
-                                            fontSize = if (isArabic) 13.5.sp else 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = if (isArabic) 0.sp else 0.4.sp
+                                            fontSize = if (isArabic) 13.sp else 12.sp,
+                                            fontWeight = FontWeight.Medium
                                         ),
-                                        color = palette.accentLight
+                                        color = palette.textMuted
                                     )
-                                    Icon(
-                                        imageVector = if (activeIdx == steps.lastIndex) FmIcons.Check else FmIcons.Forward,
-                                        contentDescription = null,
-                                        tint = palette.accentPrimary,
-                                        modifier = Modifier.size(16.dp)
+                                }
+                            }
+
+                            Spacer(Modifier.height(2.dp))
+
+                            Text(
+                                text = active.title,
+                                style = TextStyle(
+                                    fontFamily = displayFamily,
+                                    fontSize = if (isArabic) 26.sp else 30.sp,
+                                    lineHeight = if (isArabic) 34.sp else 34.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    brush = titleBrush,
+                                    shadow = titleGlow,
+                                    textAlign = TextAlign.Start
+                                )
+                            )
+
+                            Spacer(Modifier.height(5.dp))
+
+                            Text(
+                                text = active.body,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = supportingFamily,
+                                    fontSize = if (isArabic) 13.5.sp else 13.sp,
+                                    lineHeight = if (isArabic) 20.5.sp else 19.sp
+                                ),
+                                color = palette.textSecondary.copy(alpha = 0.94f)
+                            )
+
+                            if (active.chips.isNotEmpty()) {
+                                Spacer(Modifier.height(9.dp))
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    active.chips.forEach { chip ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(palette.accentContainer.copy(alpha = 0.72f))
+                                                .border(
+                                                    width = 0.8.dp,
+                                                    color = palette.accentPrimary.copy(alpha = 0.45f),
+                                                    shape = RoundedCornerShape(999.dp)
+                                                )
+                                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = chip,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = supportingFamily,
+                                                    fontSize = if (isArabic) 11.sp else 10.5.sp,
+                                                    fontWeight = FontWeight.Medium
+                                                ),
+                                                color = palette.accentLight,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(0.8.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                palette.accentPrimary.copy(alpha = 0.40f),
+                                                palette.divider.copy(alpha = 0.65f),
+                                                Color.Transparent
+                                            )
+                                        )
                                     )
+                            )
+
+                            Spacer(Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FmReferenceIndicators(
+                                    pageCount = validSteps.size,
+                                    currentPage = activeIdx
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val actionLbl = active.actionLabel
+                                    val actionCb = active.onAction
+                                    if (actionLbl != null && actionCb != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(FmRadius.Pill))
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = palette.accentPrimary.copy(alpha = 0.55f),
+                                                    shape = RoundedCornerShape(FmRadius.Pill)
+                                                )
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = ripple(color = palette.accentPrimary.copy(alpha = 0.18f)),
+                                                    role = Role.Button,
+                                                    onClick = actionCb
+                                                )
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                .testTag("${testTagPrefix}_action_button"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = actionLbl,
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontFamily = supportingFamily,
+                                                    fontSize = if (isArabic) 12.5.sp else 12.sp,
+                                                    fontWeight = FontWeight.Medium
+                                                ),
+                                                color = palette.accentLight
+                                            )
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(FmRadius.Pill))
+                                            .background(palette.accentContainer)
+                                            .border(
+                                                width = 1.dp,
+                                                color = palette.accentPrimary.copy(alpha = 0.78f),
+                                                shape = RoundedCornerShape(FmRadius.Pill)
+                                            )
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = ripple(color = palette.accentPrimary.copy(alpha = 0.22f)),
+                                                role = Role.Button,
+                                                onClick = advance
+                                            )
+                                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                                            .testTag("${testTagPrefix}_next_button"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = if (activeIdx == validSteps.lastIndex) {
+                                                    if (isArabic) "تم" else "Done"
+                                                } else {
+                                                    if (isArabic) "التالي" else "Next"
+                                                },
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontFamily = supportingFamily,
+                                                    fontSize = if (isArabic) 13.5.sp else 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    letterSpacing = if (isArabic) 0.sp else 0.4.sp
+                                                ),
+                                                color = palette.accentLight
+                                            )
+                                            Icon(
+                                                imageVector = if (activeIdx == validSteps.lastIndex) FmIcons.Check else FmIcons.Forward,
+                                                contentDescription = null,
+                                                tint = palette.accentPrimary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

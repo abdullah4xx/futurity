@@ -73,9 +73,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -320,7 +319,7 @@ fun HomeScreen(
 
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
-    var rootOffset by remember { mutableStateOf(Offset.Zero) }
+    var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var tourTargets by remember { mutableStateOf(HomeTourTargets()) }
     var showHomeTour by remember { mutableStateOf(false) }
     var homeTourStep by rememberSaveable { mutableIntStateOf(0) }
@@ -336,9 +335,6 @@ fun HomeScreen(
     }
 
     FmAtmosphericBackdrop(
-        modifier = Modifier.onGloballyPositioned { coords ->
-            rootOffset = coords.positionInRoot()
-        },
         strongLightBeam = true
     ) {
         // Silky crystalline Golden Rain constrained strictly to the upper half (halves GPU raster area)
@@ -355,6 +351,7 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { coords -> rootCoords = coords }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -376,9 +373,12 @@ fun HomeScreen(
                     modifier = Modifier
                         .size(48.dp)
                         .onGloballyPositioned { coords ->
-                            val r = coords.boundsInRoot().translate(-rootOffset)
-                            if (r != tourTargets.vault) {
-                                tourTargets = tourTargets.copy(vault = r)
+                            val parent = rootCoords
+                            if (parent != null && parent.isAttached && coords.isAttached) {
+                                val r = parent.localBoundingBoxOf(coords, clipBounds = false)
+                                if (r != tourTargets.vault) {
+                                    tourTargets = tourTargets.copy(vault = r)
+                                }
                             }
                         }
                         .testTag("home_vault_button")
@@ -427,9 +427,12 @@ fun HomeScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .onGloballyPositioned { coords ->
-                        val r = coords.boundsInRoot().translate(-rootOffset)
-                        if (r != tourTargets.settings) {
-                            tourTargets = tourTargets.copy(settings = r)
+                        val parent = rootCoords
+                        if (parent != null && parent.isAttached && coords.isAttached) {
+                            val r = parent.localBoundingBoxOf(coords, clipBounds = false)
+                            if (r != tourTargets.settings) {
+                                tourTargets = tourTargets.copy(settings = r)
+                            }
                         }
                     }
                     .testTag("home_settings_button")
@@ -1295,15 +1298,18 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
                         .onGloballyPositioned { coords ->
-                            val bar = coords.boundsInRoot().translate(-rootOffset)
-                            val capSizePx = with(density) { 52.dp.toPx() }
-                            val capRect = if (isRtl) {
-                                Rect(bar.left, bar.top, bar.left + capSizePx, bar.bottom)
-                            } else {
-                                Rect(bar.right - capSizePx, bar.top, bar.right, bar.bottom)
-                            }
-                            if (bar != tourTargets.messageBar || capRect != tourTargets.actionCap) {
-                                tourTargets = tourTargets.copy(messageBar = bar, actionCap = capRect)
+                            val parent = rootCoords
+                            if (parent != null && parent.isAttached && coords.isAttached) {
+                                val bar = parent.localBoundingBoxOf(coords, clipBounds = false)
+                                val capSizePx = with(density) { 52.dp.toPx() }
+                                val capRect = if (isRtl) {
+                                    Rect(bar.left, bar.top, bar.left + capSizePx, bar.bottom)
+                                } else {
+                                    Rect(bar.right - capSizePx, bar.top, bar.right, bar.bottom)
+                                }
+                                if (bar != tourTargets.messageBar || capRect != tourTargets.actionCap) {
+                                    tourTargets = tourTargets.copy(messageBar = bar, actionCap = capRect)
+                                }
                             }
                         },
                     inputTestTag = "bottom_send_input",
@@ -1318,6 +1324,11 @@ fun HomeScreen(
             currentStep = homeTourStep,
             targets = tourTargets,
             onStepChange = { homeTourStep = it },
+            onOpenSettingsTour = {
+                HomeTourPreferences.markSeen(context)
+                showHomeTour = false
+                onSettingsClick()
+            },
             onFinish = {
                 HomeTourPreferences.markSeen(context)
                 showHomeTour = false

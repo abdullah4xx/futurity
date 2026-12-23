@@ -170,12 +170,14 @@ function applyLanguage(lang) {
   if (!$("view-settings").hidden) {
     updateSettingsCounts();
   }
+  updateEyeToggleLabels();
   paintInviteState();
 }
 
 /* ── Views & Helpers ──────────────────────────────────────────────── */
 
 function show(viewId) {
+  resetPasswordEyes();
   for (const id of ["view-auth", "view-signup", "view-unlock", "view-vault", "view-settings"]) {
     const el = $(id);
     const on = id === viewId;
@@ -245,6 +247,7 @@ async function boot() {
   applyDisplayPrefs();
   bindViewport();
   bindLangButtons();
+  bindPasswordEyes();
   bindAuth();
   bindVault();
   bindPanel();
@@ -279,6 +282,86 @@ function bindLangButtons() {
       if (state.token) await pushRemoteSettings({ language: next }).catch(() => {});
     });
   });
+}
+
+function buildEyeSvgNode() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "eye-svg");
+
+  const aperture = document.createElementNS(ns, "g");
+  aperture.setAttribute("class", "eye-aperture");
+
+  const upper = document.createElementNS(ns, "path");
+  upper.setAttribute("class", "eye-lid-upper");
+  upper.setAttribute("d", "M 2.2 12 C 5.8 6.4, 18.2 6.4, 21.8 12");
+
+  const lower = document.createElementNS(ns, "path");
+  lower.setAttribute("class", "eye-lid-lower");
+  lower.setAttribute("d", "M 2.2 12 C 5.8 17.6, 18.2 17.6, 21.8 12");
+
+  const iris = document.createElementNS(ns, "circle");
+  iris.setAttribute("class", "eye-iris");
+  iris.setAttribute("cx", "12");
+  iris.setAttribute("cy", "12");
+  iris.setAttribute("r", "3.55");
+
+  aperture.append(upper, lower, iris);
+
+  const lashes = document.createElementNS(ns, "g");
+  lashes.setAttribute("class", "eye-lashes");
+  for (const [x1, y1, x2, y2] of [
+    ["7.4", "14.5", "6.2", "17.4"],
+    ["12", "15.2", "12", "18.3"],
+    ["16.6", "14.5", "17.8", "17.4"],
+  ]) {
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", x1);
+    line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2);
+    line.setAttribute("y2", y2);
+    lashes.appendChild(line);
+  }
+
+  svg.append(aperture, lashes);
+  return svg;
+}
+
+function updateEyeToggleLabels() {
+  const s = S();
+  document.querySelectorAll(".eye-toggle").forEach((btn) => {
+    const isOpen = btn.classList.contains("is-open");
+    btn.setAttribute("aria-pressed", String(isOpen));
+    btn.setAttribute("aria-label", isOpen ? s.hidePassword : s.showPassword);
+  });
+}
+
+function resetPasswordEyes() {
+  document.querySelectorAll(".eye-toggle").forEach((btn) => {
+    const input = $(btn.dataset.eyeFor);
+    if (input) input.type = "password";
+    btn.classList.remove("is-open");
+  });
+  updateEyeToggleLabels();
+}
+
+function bindPasswordEyes() {
+  document.querySelectorAll(".eye-toggle").forEach((btn) => {
+    if (!btn.querySelector("svg")) {
+      btn.appendChild(buildEyeSvgNode());
+    }
+    btn.addEventListener("click", () => {
+      const input = $(btn.dataset.eyeFor);
+      if (!input) return;
+      const nextOpen = input.type === "password";
+      input.type = nextOpen ? "text" : "password";
+      btn.classList.toggle("is-open", nextOpen);
+      updateEyeToggleLabels();
+    });
+  });
+  updateEyeToggleLabels();
 }
 
 function showUnlock() {

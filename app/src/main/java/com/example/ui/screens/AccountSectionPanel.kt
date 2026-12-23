@@ -92,6 +92,7 @@ import com.example.core.util.DeleteAuthHelper
 import com.example.data.model.AppPreferences
 import com.example.data.model.CapsuleMessage
 import com.example.data.model.UserAccount
+import com.example.ui.components.FmPasswordEyeIconButton
 import com.example.ui.components.FmRecessedSwitch
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmRadius
@@ -543,19 +544,14 @@ fun AccountSectionPanel(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (savedPassword.isNotEmpty()) {
-                    IconButton(
-                        onClick = { passwordVisible = !passwordVisible },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("account_password_visibility_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (passwordVisible) FmIcons.VisibilityOff else FmIcons.Visibility,
-                            contentDescription = strings.accountPasswordField,
-                            tint = palette.textSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    FmPasswordEyeIconButton(
+                        visible = passwordVisible,
+                        onToggle = { passwordVisible = !passwordVisible },
+                        contentDescription = strings.accountPasswordField,
+                        tint = palette.textSecondary,
+                        iconSize = 19.dp,
+                        modifier = Modifier.testTag("account_password_visibility_toggle")
+                    )
                 }
             }
         }
@@ -1018,13 +1014,14 @@ fun AccountSectionPanel(
                                 PasswordVisualTransformation()
                             },
                             trailingIcon = {
-                                IconButton(onClick = { showDraftPass = !showDraftPass }) {
-                                    Icon(
-                                        imageVector = if (showDraftPass) FmIcons.VisibilityOff else FmIcons.Visibility,
-                                        contentDescription = strings.accountPasswordField,
-                                        tint = palette.textSecondary
-                                    )
-                                }
+                                FmPasswordEyeIconButton(
+                                    visible = showDraftPass,
+                                    onToggle = { showDraftPass = !showDraftPass },
+                                    contentDescription = strings.accountPasswordField,
+                                    tint = palette.textSecondary,
+                                    iconSize = 20.dp,
+                                    modifier = Modifier.testTag("credentials_password_visibility_toggle")
+                                )
                             },
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password,
@@ -1198,6 +1195,7 @@ fun AccountSectionPanel(
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textSecondary
                     )
+                    var showDeletePass by remember { mutableStateOf(false) }
                     OutlinedTextField(
                         value = deletePassDraft,
                         onValueChange = {
@@ -1206,7 +1204,17 @@ fun AccountSectionPanel(
                         },
                         singleLine = true,
                         label = { Text(if (isArabic) "كلمة المرور" else "Password") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (showDeletePass) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            FmPasswordEyeIconButton(
+                                visible = showDeletePass,
+                                onToggle = { showDeletePass = !showDeletePass },
+                                contentDescription = strings.accountPasswordField,
+                                tint = palette.textSecondary,
+                                iconSize = 20.dp,
+                                modifier = Modifier.testTag("delete_account_password_visibility_toggle")
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Done

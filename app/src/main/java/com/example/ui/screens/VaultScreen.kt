@@ -55,7 +55,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -104,7 +104,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -139,6 +142,9 @@ import com.example.data.model.MessageType
 import com.example.ui.components.FmAtmosphericBackdrop
 import com.example.ui.components.FmShinyGoldBackIcon
 import com.example.ui.components.FmShinyGoldVaultIcon
+import com.example.ui.components.VaultFeatureTourOverlay
+import com.example.ui.components.VaultTourPreferences
+import com.example.ui.components.VaultTourTargets
 import com.example.ui.components.formatVoiceDuration
 import com.example.ui.theme.ArefRuqaaFamily
 import com.example.ui.theme.CaveatFamily
@@ -204,6 +210,20 @@ fun VaultScreen(
     val voiceScope = rememberCoroutineScope()
     var voiceJob by remember { mutableStateOf<Job?>(null) }
     val scratchSoundPlayer = remember { FoilScratchSoundPlayer() }
+    var rootOffset by remember { mutableStateOf(Offset.Zero) }
+    var vaultTourTargets by remember { mutableStateOf(VaultTourTargets()) }
+    var showVaultTour by remember { mutableStateOf(false) }
+    var vaultTourStep by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        if (!VaultTourPreferences.hasSeen(context)) {
+            delay(460L)
+            if (!VaultTourPreferences.hasSeen(context)) {
+                vaultTourStep = 0
+                showVaultTour = true
+            }
+        }
+    }
 
     LaunchedEffect(activePlayingId, mediaPlayer) {
         val currentId = activePlayingId ?: return@LaunchedEffect
@@ -400,6 +420,11 @@ fun VaultScreen(
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
         Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords -> rootOffset = coords.positionInRoot() }
+        ) {
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -482,6 +507,12 @@ fun VaultScreen(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
+                            .onGloballyPositioned { coords ->
+                                val r = coords.boundsInRoot().translate(-rootOffset)
+                                if (r != vaultTourTargets.archivedButton) {
+                                    vaultTourTargets = vaultTourTargets.copy(archivedButton = r)
+                                }
+                            }
                             .clip(RoundedCornerShape(999.dp))
                             .then(
                                 if (showingArchived) {
@@ -623,9 +654,21 @@ fun VaultScreen(
                         contentPadding = PaddingValues(bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(displayedMessages, key = { it.id }) { msg ->
+                        itemsIndexed(displayedMessages, key = { _, item -> item.id }) { idx, msg ->
                             val isLocked = msg.status != DeliveryStatus.DELIVERED
                             val isDissolving = msg.id in dissolvingIds
+                            Box(
+                                modifier = if (idx == 0) {
+                                    Modifier.onGloballyPositioned { coords ->
+                                        val r = coords.boundsInRoot().translate(-rootOffset)
+                                        if (r != vaultTourTargets.firstCard) {
+                                            vaultTourTargets = vaultTourTargets.copy(firstCard = r)
+                                        }
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            ) {
                             TelegramDissolveContainer(
                                 seed = msg.id.hashCode(),
                                 isDissolving = isDissolving,
@@ -642,6 +685,7 @@ fun VaultScreen(
                                     playbackProgress = if (activePlayingId == msg.id) playbackProgress else 0f,
                                     playbackPositionMs = if (activePlayingId == msg.id) playbackPositionMs else 0L,
                                     playbackDurationMs = if (activePlayingId == msg.id) playbackDurationMs else 0L,
+                                    rootOffset = rootOffset,
                                     onRevealed = {
                                         scratchSoundPlayer.playRevealPeel()
                                         sessionRevealedIds = sessionRevealedIds + msg.id
@@ -661,6 +705,7 @@ fun VaultScreen(
                                     onQuickDeleteTap = { if (!isDissolving) statusNotice = strings.vaultHoldToDeleteHint },
                                     onRequestVerifiedDelete = { if (!isDissolving) requestVerifiedDelete(msg.id) }
                                 )
+                            }
                             }
                         }
                     }
@@ -700,6 +745,18 @@ fun VaultScreen(
                     )
                 }
             }
+        }
+
+        VaultFeatureTourOverlay(
+            visible = showVaultTour,
+            currentStep = vaultTourStep,
+            targets = vaultTourTargets,
+            onStepChange = { vaultTourStep = it },
+            onFinish = {
+                VaultTourPreferences.markSeen(context)
+                showVaultTour = false
+            }
+        )
         }
     }
 
@@ -921,6 +978,7 @@ private fun SealedEnvelopeCard(
     playbackProgress: Float = 0f,
     playbackPositionMs: Long = 0L,
     playbackDurationMs: Long = 0L,
+    rootOffset: Offset,
     onRevealed: () -> Unit,
     onScratchTap: () -> Unit = {},
     onScratchMotion: (Float) -> Unit = {},
@@ -1001,7 +1059,7 @@ private fun SealedEnvelopeCard(
             modifier = modifier
                 .size(48.dp)
                 .onGloballyPositioned { coords ->
-                    val pos = coords.positionInRoot() - cardRootPos
+                    val pos = coords.boundsInRoot().translate(-rootOffset).let { Offset(it.left, it.top) } - cardRootPos
                     trashCenterInCard = Offset(
                         x = pos.x + coords.size.width / 2f,
                         y = pos.y + coords.size.height / 2f
@@ -1074,7 +1132,7 @@ private fun SealedEnvelopeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { coords ->
-                    cardRootPos = coords.positionInRoot()
+                    cardRootPos = coords.boundsInRoot().translate(-rootOffset).let { Offset(it.left, it.top) }
                     cardSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
                 }
                 .clip(RoundedCornerShape(18.dp))
@@ -1104,7 +1162,7 @@ private fun SealedEnvelopeCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onGloballyPositioned { coords ->
-                                val localTop = coords.positionInRoot().y - cardRootPos.y
+                                val localTop = coords.boundsInRoot().translate(-rootOffset).top - cardRootPos.y
                                 headerBottomInCard = localTop + coords.size.height.toFloat()
                             },
                         verticalAlignment = Alignment.CenterVertically,
@@ -1147,7 +1205,7 @@ private fun SealedEnvelopeCard(
                             .fillMaxWidth()
                             .height(22.dp)
                             .onGloballyPositioned { coords ->
-                                val pos = coords.positionInRoot() - cardRootPos
+                                val pos = coords.boundsInRoot().translate(-rootOffset).let { Offset(it.left, it.top) } - cardRootPos
                                 barLeftInCard = pos.x
                                 barRightInCard = pos.x + coords.size.width.toFloat()
                                 barMidYInCard = pos.y + coords.size.height / 2f

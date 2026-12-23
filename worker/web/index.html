@@ -122,7 +122,10 @@
           </label>
           <label class="field">
             <span class="field__label" data-i18n="password">Password</span>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Enter your password">
+            <div class="field__password">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Enter your password">
+              <button class="eye-toggle" type="button" data-eye-for="login-password" aria-pressed="false" aria-label="Show password"></button>
+            </div>
           </label>
           <button id="login-submit" class="btn btn--primary btn--block" type="submit">
             <span data-i18n="enterFuturity">Enter Futurity</span>
@@ -177,7 +180,10 @@
             </label>
             <label class="field">
               <span class="field__label" data-i18n="password">Password</span>
-              <input id="signup-password" name="password" type="password" autocomplete="new-password" data-i18n-placeholder="passwordMinPlaceholder" placeholder="8 characters or more">
+              <div class="field__password">
+                <input id="signup-password" name="password" type="password" autocomplete="new-password" data-i18n-placeholder="passwordMinPlaceholder" placeholder="8 characters or more">
+                <button class="eye-toggle" type="button" data-eye-for="signup-password" aria-pressed="false" aria-label="Show password"></button>
+              </div>
             </label>
           </div>
 
@@ -205,7 +211,10 @@
       <form id="form-unlock" class="form form--narrow" novalidate>
         <label class="field">
           <span class="field__label" data-i18n="password">Password</span>
-          <input id="unlock-password" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Enter your password">
+          <div class="field__password">
+            <input id="unlock-password" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Enter your password">
+            <button class="eye-toggle" type="button" data-eye-for="unlock-password" aria-pressed="false" aria-label="Show password"></button>
+          </div>
         </label>
         <button id="unlock-submit" class="btn btn--primary btn--block" type="submit">
           <span data-i18n="openMyVault">Open my vault</span>
@@ -386,15 +395,24 @@
         <form id="form-password" class="form form--tight" novalidate>
           <label class="field">
             <span class="field__label" data-i18n="currentPass">Current password</span>
-            <input id="pass-current" type="password" autocomplete="current-password">
+            <div class="field__password">
+              <input id="pass-current" type="password" autocomplete="current-password">
+              <button class="eye-toggle" type="button" data-eye-for="pass-current" aria-pressed="false" aria-label="Show password"></button>
+            </div>
           </label>
           <label class="field">
             <span class="field__label" data-i18n="newPass">New password</span>
-            <input id="pass-new" type="password" autocomplete="new-password">
+            <div class="field__password">
+              <input id="pass-new" type="password" autocomplete="new-password">
+              <button class="eye-toggle" type="button" data-eye-for="pass-new" aria-pressed="false" aria-label="Show password"></button>
+            </div>
           </label>
           <label class="field">
             <span class="field__label" data-i18n="confirmPass">Confirm new password</span>
-            <input id="pass-confirm" type="password" autocomplete="new-password">
+            <div class="field__password">
+              <input id="pass-confirm" type="password" autocomplete="new-password">
+              <button class="eye-toggle" type="button" data-eye-for="pass-confirm" aria-pressed="false" aria-label="Show password"></button>
+            </div>
           </label>
           <button id="pass-submit" class="btn btn--primary" type="submit">
             <span data-i18n="updatePassword">Update password</span>
@@ -725,7 +743,10 @@
     <form id="form-delete-account" class="form form--tight" novalidate>
       <label class="field">
         <span class="field__label" data-i18n="deleteAccountPasswordLabel">Current password</span>
-        <input id="delete-account-password" type="password" autocomplete="current-password" data-i18n-placeholder="deleteAccountPasswordPlaceholder" placeholder="Enter your password">
+        <div class="field__password">
+          <input id="delete-account-password" type="password" autocomplete="current-password" data-i18n-placeholder="deleteAccountPasswordPlaceholder" placeholder="Enter your password">
+          <button class="eye-toggle" type="button" data-eye-for="delete-account-password" aria-pressed="false" aria-label="Show password"></button>
+        </div>
       </label>
       <p class="form__note" id="delete-account-note" role="alert"></p>
       <div class="dialog__actions">

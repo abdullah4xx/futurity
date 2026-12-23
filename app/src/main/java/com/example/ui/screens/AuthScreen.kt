@@ -122,6 +122,7 @@ import com.example.core.util.DeleteAuthHelper
 import com.example.data.model.RainIntensity
 import com.example.ui.components.FmAtmosphericBackdrop
 import com.example.ui.components.FmLanguageTogglePill
+import com.example.ui.components.FmPasswordEyeIconButton
 import com.example.ui.components.FmSunburstIcon
 import com.example.ui.components.GoldenRainCascadeOverlay
 import com.example.ui.theme.CaveatFamily
@@ -640,21 +641,18 @@ fun AuthScreen(
                     ),
                     focusRequester = passwordFocusRequester,
                     trailingContent = {
-                        IconButton(
-                            onClick = { passwordVisible = !passwordVisible },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (passwordVisible) FmIcons.VisibilityOff else FmIcons.Visibility,
-                                contentDescription = if (passwordVisible) {
-                                    if (isArabic) "إخفاء كلمة المرور" else "Hide password"
-                                } else {
-                                    if (isArabic) "إظهار كلمة المرور" else "Show password"
-                                },
-                                tint = palette.textSecondary.copy(alpha = 0.85f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                        FmPasswordEyeIconButton(
+                            visible = passwordVisible,
+                            onToggle = { passwordVisible = !passwordVisible },
+                            contentDescription = if (passwordVisible) {
+                                if (isArabic) "إخفاء كلمة المرور" else "Hide password"
+                            } else {
+                                if (isArabic) "إظهار كلمة المرور" else "Show password"
+                            },
+                            tint = palette.textSecondary.copy(alpha = 0.85f),
+                            iconSize = 21.dp,
+                            modifier = Modifier.testTag("auth_password_visibility_toggle")
+                        )
                     },
                     inputTestTag = "auth_password_input"
                 )

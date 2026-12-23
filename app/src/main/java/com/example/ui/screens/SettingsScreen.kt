@@ -51,7 +51,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -111,6 +114,9 @@ import com.example.ui.components.FmAtmosphericBackdrop
 import com.example.ui.components.FmRecessedSwitch
 import com.example.ui.components.FmShinyGoldBackIcon
 import com.example.ui.components.FmShinyGoldStarburstIcon
+import com.example.ui.components.FmSpotlightTourOverlay
+import com.example.ui.components.SettingsTourPreferences
+import com.example.ui.components.SpotlightTourStep
 import com.example.ui.theme.ArefRuqaaFamily
 import com.example.ui.theme.CaveatFamily
 import com.example.ui.theme.FmIcons
@@ -457,9 +463,239 @@ fun SettingsScreen(
         mutableStateListOf<Offset?>().apply { repeat(sections.size) { add(null) } }
     }
 
+    // Coordinates & state for the interactive Settings spotlight tour pointing directly at every node
+    var tourRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var webVaultRect by remember { mutableStateOf(Rect.Zero) }
+    val sectionRects = remember { mutableStateMapOf<SettingsSection, Rect>() }
+    val menuScrollState = rememberScrollState()
+    var showSettingsTour by remember { mutableStateOf(false) }
+    var settingsTourStep by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        if (!SettingsTourPreferences.hasSeen(context)) {
+            delay(580L)
+            if (!SettingsTourPreferences.hasSeen(context) && selectedSection == null) {
+                speedDialExpanded = true
+                settingsTourStep = 0
+                showSettingsTour = true
+            }
+        }
+    }
+
+    val settingsTourSteps = remember(isArabic, webVaultRect, sectionRects.toMap()) {
+        buildList {
+            if (webVaultRect != Rect.Zero) {
+                add(
+                    SpotlightTourStep(
+                        key = "settings_web_vault",
+                        eyebrow = if (isArabic) "خزنة الويب" else "WEB VAULT",
+                        title = if (isArabic) "الموقع المتزامن" else "Open Web Vault",
+                        body = if (isArabic) {
+                            "افتح خزنتك من المتصفح بنفس التشفير والثيمات الأربعة والخط الزمني والإحصائيات المتزامنة لحظياً مع التطبيق."
+                        } else {
+                            "Launch your encrypted vault in any browser with the same 4 themes, timeline, insights, and live sync."
+                        },
+                        chips = if (isArabic) listOf("متزامن", "تشفير كامل", "إحصائيات")
+                        else listOf("Live Sync", "E2E Encrypted", "Web Access"),
+                        icon = FmIcons.Language,
+                        targetRect = webVaultRect,
+                        isCircle = true,
+                        paddingDp = 7.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.ACCOUNT]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_account",
+                        eyebrow = if (isArabic) "الحساب والأمان" else "ACCOUNT & SECURITY",
+                        title = if (isArabic) "الحساب وقفل البصمة" else "Account & Vault Lock",
+                        body = if (isArabic) {
+                            "حدّث اسمك وصورتك وكلمة المرور مع أيقونة العين التفاعلية، وفعّل قفل الخزنة بالبصمة، وأدر جلساتك على كل الأجهزة."
+                        } else {
+                            "Update your profile, avatar, and password with the animated eye toggle, enable Biometric Vault Lock, and manage sessions."
+                        },
+                        chips = if (isArabic) listOf("حسابك", "قفل البصمة", "كلمة المرور")
+                        else listOf("Profile", "Biometric Lock", "Sessions"),
+                        icon = FmIcons.Person,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.DELIVERY]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_delivery",
+                        eyebrow = if (isArabic) "التوصيل والتنبيه" else "DELIVERY & TELEGRAM",
+                        title = if (isArabic) "قنوات التوصيل" else "Delivery Channels",
+                        body = if (isArabic) {
+                            "أضف بريدك الإلكتروني أو واتساب أو اربط بوت تيليجرام الرسمي ليصلك تنبيه فوري عند وصول أي كبسولة."
+                        } else {
+                            "Configure Email, WhatsApp, or link our official Telegram bot for instant content-free arrival alerts."
+                        },
+                        chips = if (isArabic) listOf("تيليجرام", "البريد", "واتساب")
+                        else listOf("Telegram Bot", "Email", "WhatsApp"),
+                        icon = FmIcons.Send,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.APPEARANCE]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_appearance",
+                        eyebrow = if (isArabic) "المظهر والهوية" else "APPEARANCE",
+                        title = if (isArabic) "المظهر والثيمات الأربعة" else "4 Luxury Themes & Rain",
+                        body = if (isArabic) {
+                            "بدّل بين 4 ثيمات (الأسود الذهبي، الأسود الفضي، الأبيض الذهبي، الأبيض الفضي)، وتحكم في مطر الذهب وكثافته، ونوع الخط وتقليل الحركة."
+                        } else {
+                            "Choose from 4 luxury themes (Obsidian Gold/Silver & Ivory Gold/Silver), tune Golden Rain intensity, font style, and reduced motion."
+                        },
+                        chips = if (isArabic) listOf("4 ثيمات", "مطر الذهب", "نوع الخط")
+                        else listOf("4 Themes", "Golden Rain", "Typography"),
+                        icon = FmIcons.Theme,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.LANGUAGE]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_language",
+                        eyebrow = if (isArabic) "اللغة" else "LANGUAGE",
+                        title = if (isArabic) "العربية والإنجليزية" else "Arabic & English",
+                        body = if (isArabic) {
+                            "بدّل واجهة التطبيق كاملة بين العربية والإنجليزية باتجاه أصلي متقن وفي لحظة واحدة."
+                        } else {
+                            "Switch seamlessly between Arabic RTL and English LTR across every screen in the app."
+                        },
+                        chips = if (isArabic) listOf("عربي أصلي", "English")
+                        else listOf("Arabic RTL", "English LTR"),
+                        icon = FmIcons.Language,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.NOTIFICATIONS]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_notifications",
+                        eyebrow = if (isArabic) "التنبيهات" else "NOTIFICATIONS",
+                        title = if (isArabic) "إشعارات الوصول" else "Arrival Notifications",
+                        body = if (isArabic) {
+                            "تحكم في إشعارات وصول الرسائل في موعدها والتذكيرات المسبقة قبل الفتح."
+                        } else {
+                            "Control capsule arrival notifications and upcoming schedule reminders."
+                        },
+                        chips = if (isArabic) listOf("تنبيه فوري", "تذكيرات")
+                        else listOf("Instant Alerts", "Reminders"),
+                        icon = FmIcons.Notifications,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.BACKUP]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_backup",
+                        eyebrow = if (isArabic) "النسخ السحابي" else "GOOGLE BACKUP",
+                        title = if (isArabic) "حساب جوجل والنسخ الاحتياطي" else "Google Account Backup",
+                        body = if (isArabic) {
+                            "اربط حساب جوجل واضبط النسخ الاحتياطي التلقائي المشفّر يومياً أو أسبوعياً أو شهرياً لحماية رسائلك وأرشيفك."
+                        } else {
+                            "Select your Google account and schedule encrypted daily, weekly, or monthly backups of your vault and archive."
+                        },
+                        chips = if (isArabic) listOf("حساب جوجل", "نسخ تلقائي", "تشفير كامل")
+                        else listOf("Google Account", "Auto Schedule", "Encrypted"),
+                        icon = FmIcons.CloudUpload,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.CONNECTION]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_connection",
+                        eyebrow = if (isArabic) "الشبكة والمزامنة" else "CONNECTION & OFFLINE",
+                        title = if (isArabic) "الاتصال والعمل دون إنترنت" else "Connection & Sync",
+                        body = if (isArabic) {
+                            "تحقق من اتصال الخادم، وزامن الرسائل المعلقة التي كُتبت دون إنترنت فور عودة الشبكة."
+                        } else {
+                            "Inspect backend health and manually sync pending offline capsules anytime."
+                        },
+                        chips = if (isArabic) listOf("دون إنترنت", "مزامنة فورية")
+                        else listOf("Offline Queue", "Health Check"),
+                        icon = FmIcons.Offline,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+            sectionRects[SettingsSection.UPDATES]?.let { rect ->
+                add(
+                    SpotlightTourStep(
+                        key = "settings_updates",
+                        eyebrow = if (isArabic) "الإصدارات" else "APP UPDATES",
+                        title = if (isArabic) "تحديثات التطبيق" else "App Updates",
+                        body = if (isArabic) {
+                            "افحص وجود إصدارات جديدة موقّعة من التطبيق وحمّلها وثبّتها بضغطة واحدة."
+                        } else {
+                            "Check for signed app releases, download progress, and install updates right from here."
+                        },
+                        chips = if (isArabic) listOf("تحديث مباشر", "إصدارات موقّعة")
+                        else listOf("Direct Update", "Signed APK"),
+                        icon = FmIcons.SystemUpdate,
+                        targetRect = rect,
+                        isCircle = false,
+                        cornerRadiusDp = 24.dp,
+                        paddingDp = 10.dp
+                    )
+                )
+            }
+        }
+    }
+
+    // Automatically smooth-scroll the Constellation menu so every spotlighted Settings node is clearly visible
+    LaunchedEffect(showSettingsTour, settingsTourStep, settingsTourSteps.size) {
+        if (showSettingsTour && settingsTourSteps.isNotEmpty() && menuScrollState.maxValue > 0) {
+            val activeKey = settingsTourSteps[settingsTourStep.coerceIn(0, settingsTourSteps.lastIndex)].key
+            val targetScroll = when (activeKey) {
+                "settings_web_vault", "settings_account", "settings_delivery", "settings_appearance" -> 0
+                "settings_language", "settings_notifications" -> (menuScrollState.maxValue * 0.45f).toInt()
+                else -> menuScrollState.maxValue
+            }
+            menuScrollState.animateScrollTo(targetScroll)
+        }
+    }
+
     FmAtmosphericBackdrop(strongLightBeam = false) {
         Box(
             modifier = modifier
+                .fillMaxSize()
+                .onGloballyPositioned { tourRootCoords = it }
+        ) {
+        Box(
+            modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -653,6 +889,13 @@ fun SettingsScreen(
                             onClick = openWebVault,
                             modifier = Modifier
                                 .size(48.dp)
+                                .onGloballyPositioned { coords ->
+                                    val parent = tourRootCoords
+                                    if (parent != null && parent.isAttached && coords.isAttached) {
+                                        val r = parent.localBoundingBoxOf(coords, clipBounds = false)
+                                        if (r != webVaultRect) webVaultRect = r
+                                    }
+                                }
                                 .testTag("settings_open_web_button")
                         ) {
                             Icon(
@@ -702,7 +945,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 56.dp)
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(menuScrollState)
                             .padding(bottom = 24.dp)
                             .onGloballyPositioned { menuCoords = it }
                             .testTag("settings_speed_dial_menu")
@@ -863,6 +1106,15 @@ fun SettingsScreen(
                                             nodeCenters[index] = localCenter
                                         }
                                     },
+                                    onRowPositioned = { coords ->
+                                        val parent = tourRootCoords
+                                        if (parent != null && parent.isAttached && coords.isAttached) {
+                                            val r = parent.localBoundingBoxOf(coords, clipBounds = false)
+                                            if (sectionRects[item.section] != r) {
+                                                sectionRects[item.section] = r
+                                            }
+                                        }
+                                    },
                                     onClick = {
                                         selectedSection = item.section
                                         speedDialExpanded = false
@@ -873,6 +1125,21 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        FmSpotlightTourOverlay(
+            visible = showSettingsTour && speedDialExpanded && selectedSection == null && settingsTourSteps.isNotEmpty(),
+            currentStep = settingsTourStep,
+            steps = settingsTourSteps,
+            onStepChange = { settingsTourStep = it },
+            onFinish = {
+                SettingsTourPreferences.markSeen(context)
+                showSettingsTour = false
+            },
+            bottomAnchorPadding = 24.dp,
+            topAnchorPadding = 72.dp,
+            testTagPrefix = "settings_tour"
+        )
         }
     }
 }
@@ -885,6 +1152,7 @@ private fun ConstellationSpeedDialNode(
     progressProvider: () -> Float,
     selected: Boolean,
     onNodePositioned: (LayoutCoordinates) -> Unit,
+    onRowPositioned: (LayoutCoordinates) -> Unit,
     onClick: () -> Unit
 ) {
     val density = LocalDensity.current
@@ -896,6 +1164,7 @@ private fun ConstellationSpeedDialNode(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         modifier = Modifier
             .padding(end = item.arcInset)
+            .onGloballyPositioned(onRowPositioned)
             .testTag("speed_dial_item_${item.section.testKey}")
     ) {
         // Floating borderless typography + tapering metallic comet-tail underline (zero bulky box!)

@@ -101,7 +101,10 @@ jobs:
           set -euo pipefail
           echo "RELEASE_TAG=${{ inputs.release_tag || github.event.client_payload.release_tag || 'latest' }}" >> "$GITHUB_ENV"
           find app/build/outputs/apk -name '*.apk' -print
-          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          apk=app/build/outputs/apk/release/app-release.apk
+          [ -f "$apk" ] || apk=$(ls app/build/outputs/apk/release/*universal*.apk 2>/dev/null | head -1)
+          [ -f "$apk" ] || apk=$(ls app/build/outputs/apk/release/*x86_64*.apk 2>/dev/null | head -1)
+          [ -f "$apk" ] || apk=$(ls -S app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
           test -n "$apk"
           echo "APP_APK=$PWD/$apk" >> "$GITHUB_ENV"
           ls -l "$apk"

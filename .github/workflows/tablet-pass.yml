@@ -5,8 +5,6 @@ name: Tablet layout pass
 # Remove this file when the tablet layout has been reviewed.
 
 on:
-  repository_dispatch:
-    types: [tablet-pass]
   workflow_dispatch:
     inputs:
       ref:
@@ -39,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || github.event.client_payload.ref }}
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -83,14 +81,14 @@ jobs:
       - name: Walk the app
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          FUTURITY_USER: ${{ inputs.username || github.event.client_payload.username }}
-          FUTURITY_PASS: ${{ inputs.password || github.event.client_payload.password }}
-          LABEL: ${{ inputs.label || github.event.client_payload.label }}
+          FUTURITY_USER: ${{ inputs.username }}
+          FUTURITY_PASS: ${{ inputs.password }}
+          LABEL: ${{ inputs.label }}
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
-          profile: ${{ inputs.profile || github.event.client_payload.profile }}
+          profile: ${{ inputs.profile }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
@@ -103,19 +101,14 @@ jobs:
             adb shell wm size | tee out/wm-size.txt
             adb shell wm density | tee out/wm-density.txt
             adb logcat -c
-            timeout 2400 adb shell am instrument -w -r \
-              -e class com.example.FuturityTabletPassTest \
-              -e futurityUsername "$FUTURITY_USER" \
-              -e futurityPassword "$FUTURITY_PASS" \
-              -e label "$LABEL" \
-              com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            timeout 2400 adb shell am instrument -w -r -e class com.example.FuturityTabletPassTest -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" -e label "$LABEL" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
             adb pull /sdcard/Android/data/com.futurity.app/files/shots out/shots || true
             adb logcat -d > out/logcat-full.txt || true
             ls -l out/shots || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tablet-shots-${{ inputs.label || github.event.client_payload.label }}
+          name: tablet-shots-${{ inputs.label }}
           path: out
           if-no-files-found: ignore
           retention-days: 14

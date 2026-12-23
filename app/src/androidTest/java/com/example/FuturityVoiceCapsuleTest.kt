@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.core.localization.AppLanguage
+import com.example.data.model.AppRoute
 import com.example.data.model.DeliveryStatus
 import com.example.data.model.MessageType
 import com.example.ui.components.HomeTourPreferences
@@ -96,7 +97,10 @@ class FuturityVoiceCapsuleTest {
         log("step 1 sign in as $username")
         vm.signIn(username!!, password!!)
         compose.waitUntil(90_000) { vm.uiState.value.activeAccount != null }
-        log("signed in as ${vm.uiState.value.activeAccount?.id}")
+        compose.waitUntil(30_000) { vm.uiState.value.pendingBiometricEnrollment != null || vm.uiState.value.currentRoute == AppRoute.Home }
+        vm.completeBiometricEnrollment(false)
+        compose.waitUntil(30_000) { vm.uiState.value.currentRoute == AppRoute.Home }
+        log("signed in as ${vm.uiState.value.activeAccount?.id}, route=${vm.uiState.value.currentRoute}")
 
         log("step 2 copy the recording into the app cache")
         val recording = File(context.cacheDir, "futureme_voice_${System.currentTimeMillis()}.m4a")
@@ -124,8 +128,11 @@ class FuturityVoiceCapsuleTest {
         compose.waitUntil(120_000) {
             vm.uiState.value.messages.any { it.id == messageId && it.type == MessageType.VOICE }
         }
-        compose.waitUntil(180_000) { vm.uiState.value.pendingSyncCount == 0 }
-        log("upload settled, pendingSyncCount=${vm.uiState.value.pendingSyncCount}")
+        // Force the queued upload to run, then pull the server's copy back.
+        runBlocking { vm.syncVaultNow() }
+        compose.waitUntil(120_000) { vm.uiState.value.pendingSyncCount == 0 }
+        val uploaded = vm.uiState.value.messages.first { it.id == messageId }
+        log("after sync: status=${uploaded.status} type=${uploaded.type} pendingSyncCount=${vm.uiState.value.pendingSyncCount}")
 
         log("step 4 open the vault while still sealed")
         compose.onNodeWithTag("home_vault_button").performClick()

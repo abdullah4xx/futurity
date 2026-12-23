@@ -92,7 +92,7 @@ class AppUpdateManagerTest {
             {
               "tag_name": "v9.9.0",
               "html_url": "https://github.com/abdullah4xx/futurity/releases/tag/v9.9.0",
-              "body": "What changed:\n- Updates check themselves.\n\n## Arabic\nما تغير:\n- التحديثات بقت تفحص لوحدها.",
+              "body": "What changed:\n- Updates check themselves.\n\n## Arabic\nما تغير:\n- التحديثات بقت تفحص لوحدها.\n\nPackage: com.futurity.app. Version 9.9.0 (versionCode 10).",
               "assets": [
                 { "name": "Futurity-9.9.0.apk", "browser_download_url": "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-9.9.0.apk", "size": 1000 },
                 { "name": "Futurity-latest.apk", "browser_download_url": "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-latest.apk", "size": 5242880 }
@@ -100,7 +100,7 @@ class AppUpdateManagerTest {
             }
         """.trimIndent()
 
-        val release = GitHubReleaseSource.parse(releaseJson)
+        val release = GitHubReleaseSource.parse(releaseJson, installedVersionCode = 20)
         assertNotNull(release)
         assertEquals("9.9.0", release!!.versionName)
         assertEquals(GitHubReleaseSource.FIXED_ASSET_URL, release.downloadUrl)
@@ -117,7 +117,7 @@ class AppUpdateManagerTest {
             "\"name\": \"Futurity-latest.apk\", \"browser_download_url\": \"https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-latest.apk\", \"size\": 5242880",
             "\"name\": \"Futurity-latest.apk\", \"browser_download_url\": \"https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-latest.apk\", \"size\": 5242880 },\n                { \"name\": \"Futurity-update.apk\", \"browser_download_url\": \"https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-update.apk\", \"size\": 3145728"
         )
-        val small = GitHubReleaseSource.parse(withUpdate)
+        val small = GitHubReleaseSource.parse(withUpdate, installedVersionCode = 9)
         assertNotNull(small)
         assertEquals(GitHubReleaseSource.UPDATE_ASSET_URL, small!!.downloadUrl)
         assertEquals(3145728L, small.fileSizeBytes)
@@ -159,6 +159,48 @@ class AppUpdateManagerTest {
             server.close()
             serverThread.join(2000)
         }
+    }
+
+    @Test
+    fun `one step takes the small APK, a large jump takes the full one`() {
+        val body = """
+            {
+              "tag_name": "v9.9.0",
+              "body": "What changed:\n- Something.\n\nData migration: no\n\nPackage: com.futurity.app. Version 9.9.0 (versionCode 99).",
+              "assets": [
+                { "name": "Futurity-9.9.0.apk", "browser_download_url": "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-9.9.0.apk", "size": 4630558 },
+                { "name": "Futurity-latest.apk", "browser_download_url": "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-latest.apk", "size": 4630558 },
+                { "name": "Futurity-update.apk", "browser_download_url": "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-update.apk", "size": 4532622 }
+              ]
+            }
+        """.trimIndent()
+
+        // The release right after the installed one: the small arm64 APK is enough.
+        val next = GitHubReleaseSource.parse(body, installedVersionCode = 98)
+        assertNotNull(next)
+        assertEquals(99, next!!.versionCode)
+        assertEquals(GitHubReleaseSource.UPDATE_ASSET_URL, next.downloadUrl)
+        assertEquals(4532622L, next.fileSizeBytes)
+        // The marker is the updater's, not something to read in the app.
+        assertTrue(!next.releaseNotesEn.contains("Data migration"))
+
+        // Two releases skipped: the full APK, so nothing a skipped version carried is bypassed.
+        val jump = GitHubReleaseSource.parse(body, installedVersionCode = 97)
+        assertEquals(
+            "https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-9.9.0.apk",
+            jump!!.downloadUrl
+        )
+        assertEquals(4630558L, jump.fileSizeBytes)
+
+        // A release that declares a migration always gets the full APK, even one step away.
+        val migrating = GitHubReleaseSource.parse(
+            body.replace("Data migration: no", "Data migration: yes"),
+            installedVersionCode = 98
+        )
+        assertEquals(4630558L, migrating!!.fileSizeBytes)
+
+        // Nothing to compare against: assume a jump.
+        assertEquals(4630558L, GitHubReleaseSource.parse(body, installedVersionCode = 0)!!.fileSizeBytes)
     }
 
     @Test

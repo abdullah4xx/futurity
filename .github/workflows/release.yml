@@ -103,7 +103,13 @@ jobs:
           size_arm=$(stat -c%s "$arm64")
           notes="$RUNNER_TEMP/notes.md"
           cp ".github/release-notes/v$version.md" "$notes"
+          # The updater reads two things out of the notes: the versionCode, and whether this
+          # release carries a data migration. A release whose notes say "Migration: yes" makes the
+          # app take the full APK even when the jump is one step, because a migration a skipped
+          # version would carry must not be bypassed.
+          if grep -qi '^migration: yes' ".github/release-notes/v$version.md"; then mig=yes; else mig=no; fi
           {
+            printf '\nData migration: %s\n' "$mig"
             printf '\nPackage: com.futurity.app. Version %s (versionCode %s).\n' "$version" "$code"
             printf 'Futurity-%s.apk and Futurity-latest.apk are the universal APK: %s bytes, SHA-256 %s.\n' \
               "$version" "$size_all" "$sha_all"

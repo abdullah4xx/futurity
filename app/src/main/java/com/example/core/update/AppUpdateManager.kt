@@ -117,7 +117,7 @@ class AppUpdateManager(private val application: Application) {
         _status.value = AppUpdateStatus.Checking
         return try {
             val release = withContext(Dispatchers.IO) {
-                GitHubReleaseSource.fetch("Futurity/" + currentVersionName)
+                GitHubReleaseSource.fetch("Futurity/" + currentVersionName, currentVersionCode)
             }
             val now = System.currentTimeMillis()
             UpdateNotificationPrefs.setLastCheckMillis(application, now)

@@ -132,6 +132,7 @@ import kotlinx.coroutines.launch
 
 enum class SettingsSection(val testKey: String) {
     ACCOUNT("account"),
+    INVITES("invites"),
     DELIVERY("delivery"),
     APPEARANCE("appearance"),
     LANGUAGE("language"),
@@ -198,6 +199,9 @@ fun SettingsScreen(
     onProbeBackend: (suspend (String?) -> BackendHealth) = { target ->
         BackendHealth(reachable = false, publicUrl = target ?: FuturityApi.PUBLIC_BASE, errorCode = "offline")
     },
+    onListInvites: (suspend () -> Result<List<com.example.data.model.InviteCodeItem>>) = { Result.success(emptyList()) },
+    onCreateInvite: (suspend (note: String, expiresInDays: Int) -> Result<com.example.data.model.InviteCodeItem>) = { _, _ -> Result.failure(IllegalStateException("OFFLINE")) },
+    onRevokeInvite: (suspend (inviteId: String) -> Result<Unit>) = { Result.failure(IllegalStateException("OFFLINE")) },
     currentVersionName: String = BuildConfig.VERSION_NAME,
     currentVersionCode: Int = BuildConfig.VERSION_CODE,
     updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
@@ -307,9 +311,15 @@ fun SettingsScreen(
         updateStatus is AppUpdateStatus.Downloaded
 
     // Balanced 8-node crescent arc sweeping inward from the starburst
+    val isOwner = remember(activeAccount) {
+        val u = activeAccount?.username?.trim()?.lowercase() ?: ""
+        u == "abdullah" || u == "abdullah4xx" || u.contains("abdullah")
+    }
+
     val sections = remember(
         strings,
         preferences,
+        isOwner,
         accountSummary,
         appearanceMotionSummary,
         deliverySummary,
@@ -317,67 +327,93 @@ fun SettingsScreen(
         updateSummary,
         hasUpdateBadge
     ) {
-        listOf(
-            SpeedDialSectionItem(
-                section = SettingsSection.ACCOUNT,
-                label = strings.sectionAccount,
-                summary = accountSummary,
-                icon = FmIcons.Person,
-                arcInset = 10.dp
-            ),
-            SpeedDialSectionItem(
-                section = SettingsSection.DELIVERY,
-                label = strings.sectionDelivery,
-                summary = deliverySummary,
-                icon = FmIcons.Send,
-                arcInset = 28.dp
-            ),
-            SpeedDialSectionItem(
-                section = SettingsSection.APPEARANCE,
-                label = strings.sectionAppearanceAndMotion,
-                summary = appearanceMotionSummary,
-                icon = FmIcons.Theme,
-                arcInset = 42.dp
-            ),
-            SpeedDialSectionItem(
-                section = SettingsSection.LANGUAGE,
-                label = strings.sectionLanguage,
-                summary = preferences.language.nativeName,
-                icon = FmIcons.Language,
-                arcInset = 44.dp
-            ),
-            SpeedDialSectionItem(
-                section = SettingsSection.NOTIFICATIONS,
-                label = strings.sectionNotifications,
-                summary = if (preferences.notificationsEnabled) strings.done else strings.close,
-                icon = FmIcons.Notifications,
-                arcInset = 34.dp
-            ),
-            SpeedDialSectionItem(
-                section = SettingsSection.BACKUP,
-                label = strings.sectionBackup,
-                summary = backupSummary,
-                icon = FmIcons.CloudUpload,
-                arcInset = 22.dp
-            ),
-            SpeedDialSectionItem(
-                section = SettingsSection.CONNECTION,
-                label = strings.sectionConnection,
-                summary = if (preferences.serverUrl.isNotBlank()) strings.connectionConfiguredBadge else strings.connectionOfflineValue,
-                icon = FmIcons.Offline,
-                arcInset = 12.dp
-            ),
-            SpeedDialSectionItem(
-                section = SettingsSection.UPDATES,
-                label = strings.sectionUpdates,
-                summary = updateSummary,
-                icon = FmIcons.SystemUpdate,
-                arcInset = 4.dp,
-                hasBadge = hasUpdateBadge
+        buildList {
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.ACCOUNT,
+                    label = strings.sectionAccount,
+                    summary = accountSummary,
+                    icon = FmIcons.Person,
+                    arcInset = 10.dp
+                )
             )
-        )
+            if (isOwner) {
+                add(
+                    SpeedDialSectionItem(
+                        section = SettingsSection.INVITES,
+                        label = strings.sectionInvites,
+                        summary = strings.inviteSectionSummary,
+                        icon = FmIcons.Key,
+                        arcInset = 18.dp
+                    )
+                )
+            }
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.DELIVERY,
+                    label = strings.sectionDelivery,
+                    summary = deliverySummary,
+                    icon = FmIcons.Send,
+                    arcInset = 28.dp
+                )
+            )
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.APPEARANCE,
+                    label = strings.sectionAppearanceAndMotion,
+                    summary = appearanceMotionSummary,
+                    icon = FmIcons.Theme,
+                    arcInset = 42.dp
+                )
+            )
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.LANGUAGE,
+                    label = strings.sectionLanguage,
+                    summary = preferences.language.nativeName,
+                    icon = FmIcons.Language,
+                    arcInset = 44.dp
+                )
+            )
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.NOTIFICATIONS,
+                    label = strings.sectionNotifications,
+                    summary = if (preferences.notificationsEnabled) strings.done else strings.close,
+                    icon = FmIcons.Notifications,
+                    arcInset = 34.dp
+                )
+            )
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.BACKUP,
+                    label = strings.sectionBackup,
+                    summary = backupSummary,
+                    icon = FmIcons.CloudUpload,
+                    arcInset = 22.dp
+                )
+            )
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.CONNECTION,
+                    label = strings.sectionConnection,
+                    summary = if (preferences.serverUrl.isNotBlank()) strings.connectionConfiguredBadge else strings.connectionOfflineValue,
+                    icon = FmIcons.Offline,
+                    arcInset = 12.dp
+                )
+            )
+            add(
+                SpeedDialSectionItem(
+                    section = SettingsSection.UPDATES,
+                    label = strings.sectionUpdates,
+                    summary = updateSummary,
+                    icon = FmIcons.SystemUpdate,
+                    arcInset = 4.dp,
+                    hasBadge = hasUpdateBadge
+                )
+            )
+        }
     }
-
     // Orchestrated constellation ribbon + staggered orbital bloom physics
     var renderMenu by remember { mutableStateOf(speedDialExpanded) }
     val scrimAlpha = remember { Animatable(if (speedDialExpanded) 1f else 0f) }
@@ -482,7 +518,7 @@ fun SettingsScreen(
         }
     }
 
-    val settingsTourSteps = remember(isArabic, webVaultRect, sectionRects.toMap()) {
+    val settingsTourSteps = remember(isArabic, isOwner, webVaultRect, sectionRects.toMap()) {
         buildList {
             if (webVaultRect != Rect.Zero) {
                 add(
@@ -524,6 +560,29 @@ fun SettingsScreen(
                         paddingDp = 10.dp
                     )
                 )
+            }
+            if (isOwner) {
+                sectionRects[SettingsSection.INVITES]?.let { rect ->
+                    add(
+                        SpotlightTourStep(
+                            key = "settings_invites",
+                            eyebrow = if (isArabic) "خاص بالمالك" else "OWNER EXCLUSIVE",
+                            title = if (isArabic) "كود الدعوة" else "Invite Codes",
+                            body = if (isArabic) {
+                                "بصفتك المالك (abdullah)، يمكنك إنشاء وتوزيع أكواد الدعوة لتسجيل المستخدمين الجدد في التطبيق."
+                            } else {
+                                "As the owner (abdullah), you can generate and share invite codes to welcome new users."
+                            },
+                            chips = if (isArabic) listOf("كود الدعوة", "صلاحية 30 يوماً", "مشاركة فورية")
+                            else listOf("Invite Code", "30-Day Expiry", "Instant Share"),
+                            icon = FmIcons.Key,
+                            targetRect = rect,
+                            isCircle = false,
+                            cornerRadiusDp = 24.dp,
+                            paddingDp = 10.dp
+                        )
+                    )
+                }
             }
             sectionRects[SettingsSection.DELIVERY]?.let { rect ->
                 add(
@@ -776,6 +835,9 @@ fun SettingsScreen(
                             onDownloadUpdate = onDownloadUpdate,
                             onCancelUpdateDownload = onCancelUpdateDownload,
                             onOpenDownloadedUpdate = onOpenDownloadedUpdate,
+                            onCreateInvite = onCreateInvite,
+                            onListInvites = onListInvites,
+                            onRevokeInvite = onRevokeInvite,
                             onUpdateNotificationsToggle = onUpdateNotificationsToggle,
                             onOpenConnectionSettings = { selectedSection = SettingsSection.CONNECTION },
                             onClose = {
@@ -1382,6 +1444,9 @@ private fun OpenCanvasSectionPanel(
     onDownloadUpdate: () -> Unit,
     onCancelUpdateDownload: () -> Unit,
     onOpenDownloadedUpdate: () -> Unit,
+    onCreateInvite: suspend (note: String, expiresInDays: Int) -> Result<com.example.data.model.InviteCodeItem>,
+    onListInvites: suspend () -> Result<List<com.example.data.model.InviteCodeItem>>,
+    onRevokeInvite: suspend (inviteId: String) -> Result<Unit>,
     onUpdateNotificationsToggle: (Boolean) -> Unit,
     onOpenConnectionSettings: () -> Unit,
     onClose: () -> Unit
@@ -1392,6 +1457,7 @@ private fun OpenCanvasSectionPanel(
 
     val title = when (section) {
         SettingsSection.ACCOUNT -> strings.sectionAccount
+        SettingsSection.INVITES -> strings.sectionInvites
         SettingsSection.DELIVERY -> strings.sectionDelivery
         SettingsSection.APPEARANCE -> strings.sectionAppearanceAndMotion
         SettingsSection.LANGUAGE -> strings.sectionLanguage
@@ -1402,6 +1468,7 @@ private fun OpenCanvasSectionPanel(
     }
     val icon = when (section) {
         SettingsSection.ACCOUNT -> FmIcons.Person
+        SettingsSection.INVITES -> FmIcons.Key
         SettingsSection.DELIVERY -> FmIcons.Send
         SettingsSection.APPEARANCE -> FmIcons.Theme
         SettingsSection.LANGUAGE -> FmIcons.Language
@@ -1475,6 +1542,13 @@ private fun OpenCanvasSectionPanel(
         Spacer(Modifier.height(2.dp))
 
         when (section) {
+            SettingsSection.INVITES -> {
+                InvitesSectionPanel(
+                    onCreateInvite = onCreateInvite,
+                    onListInvites = onListInvites,
+                    onRevokeInvite = onRevokeInvite
+                )
+            }
             SettingsSection.ACCOUNT -> {
                 AccountSectionPanel(
                     preferences = preferences,

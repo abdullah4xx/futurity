@@ -120,18 +120,18 @@ export default {
 
       // ---- admin ---------------------------------------------------------
       if (p === "/admin/invites") {
-        if (method === "POST") return await createInvites(request, env);
-        if (method === "GET") return await listInvites(request, env);
+        if (method === "POST") return await createInvites(request, env, ctx);
+        if (method === "GET") return await listInvites(request, env, ctx);
         return err("method_not_allowed");
       }
       const revoke = REVOKE_RE.exec(p);
       if (revoke) {
         if (method !== "POST") return err("method_not_allowed");
-        return await revokeInvite(request, env, revoke[1]);
+        return await revokeInvite(request, env, revoke[1], ctx);
       }
       if (p === "/admin/users") {
         if (method !== "GET") return err("method_not_allowed");
-        return await listUsers(request, env);
+        return await listUsers(request, env, ctx);
       }
 
       return err("not_found");

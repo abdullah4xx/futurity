@@ -198,6 +198,56 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
         Unit
     }
 
+    suspend fun listInvites(): Result<List<InviteCodeItem>> = runCatching {
+        val (_, token) = runtime.session.storedSession() ?: error("UNAUTHORIZED")
+        val res = runtime.api.json(FuturityApi.PUBLIC_BASE, "/admin/invites?state=all", "GET", token)
+        val arr = res.optJSONArray("invites") ?: org.json.JSONArray()
+        val list = mutableListOf<InviteCodeItem>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            list.add(
+                InviteCodeItem(
+                    id = obj.optString("id"),
+                    code = obj.optString("code").takeIf { it.isNotBlank() } ?: obj.optString("hint", ""),
+                    note = obj.optString("note", ""),
+                    maxUses = obj.optInt("maxUses", 1),
+                    uses = obj.optInt("uses", 0),
+                    usedBy = obj.optString("usedBy").takeIf { it.isNotBlank() },
+                    usedAt = if (obj.has("usedAt") && !obj.isNull("usedAt")) obj.optLong("usedAt") else null,
+                    createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                    expiresAt = if (obj.has("expiresAt") && !obj.isNull("expiresAt")) obj.optLong("expiresAt") else null,
+                    revokedAt = if (obj.has("revokedAt") && !obj.isNull("revokedAt")) obj.optLong("revokedAt") else null
+                )
+            )
+        }
+        list
+    }
+
+    suspend fun createInvite(note: String = "", expiresInDays: Int = 30): Result<InviteCodeItem> = runCatching {
+        val (_, token) = runtime.session.storedSession() ?: error("UNAUTHORIZED")
+        val body = JSONObject().apply {
+            put("count", 1)
+            put("note", note)
+            put("expiresInDays", expiresInDays)
+        }
+        val res = runtime.api.json(FuturityApi.PUBLIC_BASE, "/admin/invites", "POST", token, body)
+        val arr = res.getJSONArray("invites")
+        val obj = arr.getJSONObject(0)
+        InviteCodeItem(
+            id = obj.getString("id"),
+            code = obj.getString("code"),
+            note = obj.optString("note", note),
+            createdAt = System.currentTimeMillis(),
+            expiresAt = if (obj.has("expiresAt") && !obj.isNull("expiresAt")) obj.optLong("expiresAt") else null
+        )
+    }
+
+    suspend fun revokeInvite(inviteId: String): Result<Unit> = runCatching {
+        val (_, token) = runtime.session.storedSession() ?: error("UNAUTHORIZED")
+        runtime.api.json(FuturityApi.PUBLIC_BASE, "/admin/invites/$inviteId/revoke", "POST", token, JSONObject())
+        Unit
+    }
+
     suspend fun refresh(owner: String, full: Boolean = false) = syncLock.withLock {
         val (storedOwner, token) = runtime.session.storedSession() ?: return@withLock
         if (owner != storedOwner) return@withLock

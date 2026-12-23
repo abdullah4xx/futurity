@@ -813,6 +813,73 @@ class AppStrings(
             }
         }
 
+    // Owner Invite Codes Section
+    val sectionInvites: String
+        get() = if (language == AppLanguage.AR) "كود الدعوة" else "Invite Codes"
+    val inviteSectionSummary: String
+        get() = if (language == AppLanguage.AR) "إنشاء وإدارة أكواد التسجيل" else "Generate & manage signup codes"
+    val inviteOwnerExclusiveBadge: String
+        get() = if (language == AppLanguage.AR) "خاص بالمالك" else "Owner Exclusive"
+    val inviteOwnerNotice: String
+        get() = if (language == AppLanguage.AR) {
+            "بصفتك المالك (abdullah)، يمكنك إنشاء وتوزيع أكواد الدعوة لتسجيل المستخدمين الجدد في التطبيق."
+        } else {
+            "As the owner (abdullah), you can generate and share invite codes to welcome new users."
+        }
+    val inviteGenerateButton: String
+        get() = if (language == AppLanguage.AR) "توليد كود دعوة جديد" else "Generate New Invite Code"
+    val inviteGeneratingLabel: String
+        get() = if (language == AppLanguage.AR) "جارٍ إنشاء الكود…" else "Generating code…"
+    val inviteNoteLabel: String
+        get() = if (language == AppLanguage.AR) "ملاحظة (اختياري)" else "Note (optional)"
+    val inviteNotePlaceholder: String
+        get() = if (language == AppLanguage.AR) "مثال: لصديقي أحمد" else "e.g. for a friend"
+    val inviteNewCodeTitle: String
+        get() = if (language == AppLanguage.AR) "كود الدعوة الجديد جاهز!" else "New Invite Code Ready!"
+    val inviteCopyButton: String
+        get() = if (language == AppLanguage.AR) "نسخ الكود" else "Copy Code"
+    val inviteShareButton: String
+        get() = if (language == AppLanguage.AR) "مشاركة الكود" else "Share Code"
+    val inviteShareSubject: String
+        get() = if (language == AppLanguage.AR) "دعوة للانضمام إلى Futurity" else "Invitation to join Futurity"
+    val inviteShareBody: (String) -> String
+        get() = { code ->
+            if (language == AppLanguage.AR) {
+                "دعوتك الخاصة للانضمام إلى Futurity: $code\nسجّل حسابك الآن عبر: https://futurity.abdullah684u.workers.dev"
+            } else {
+                "Your private invite code for Futurity: $code\nSign up at: https://futurity.abdullah684u.workers.dev"
+            }
+        }
+    val inviteCodeCopied: String
+        get() = if (language == AppLanguage.AR) "تم نسخ كود الدعوة إلى الحافظة" else "Invite code copied to clipboard"
+    val inviteListTitle: String
+        get() = if (language == AppLanguage.AR) "سجل أكواد الدعوة" else "Invite Codes History"
+    val inviteNoCodesYet: String
+        get() = if (language == AppLanguage.AR) "لم يتم إنشاء أكواد بعد. اضغط زر التوليد بالأعلى." else "No invite codes created yet. Tap generate above."
+    val inviteStatusAvailable: String
+        get() = if (language == AppLanguage.AR) "متاح للاستخدام" else "Available"
+    val inviteStatusUsed: String
+        get() = if (language == AppLanguage.AR) "تم استخدامه" else "Used"
+    val inviteStatusRevoked: String
+        get() = if (language == AppLanguage.AR) "ملغي" else "Revoked"
+    val inviteStatusExpired: String
+        get() = if (language == AppLanguage.AR) "منتهي" else "Expired"
+    val inviteRevokeAction: String
+        get() = if (language == AppLanguage.AR) "إلغاء الكود" else "Revoke"
+    val inviteRevokeConfirmTitle: String
+        get() = if (language == AppLanguage.AR) "تأكيد إلغاء كود الدعوة" else "Confirm Revoke Invite Code"
+    val inviteRevokeConfirmBody: (String) -> String
+        get() = { code ->
+            if (language == AppLanguage.AR) "هل أنت متأكد من إلغاء كود الدعوة $code؟ لن يتمكن أحد من استخدامه للتسجيل."
+            else "Are you sure you want to revoke invite code $code? It can no longer be used for signup."
+        }
+    val inviteRevokedNotice: String
+        get() = if (language == AppLanguage.AR) "تم إلغاء كود الدعوة بنجاح" else "Invite code revoked"
+    val inviteRefreshTooltip: String
+        get() = if (language == AppLanguage.AR) "تحديث القائمة" else "Refresh list"
+    val inviteExpiresInDaysLabel: String
+        get() = if (language == AppLanguage.AR) "صلاحية 30 يوماً" else "30-day validity"
+
     // Appearance Font Toggle
     val useSystemFontLabel: String
         get() = if (language == AppLanguage.AR) "الخط الافتراضي للجهاز" else "Device default font"

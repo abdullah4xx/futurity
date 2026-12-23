@@ -60,6 +60,24 @@ data class UserAccount(
         if (language == AppLanguage.AR && relationAr.isNotBlank()) relationAr else relation
 }
 
+data class InviteCodeItem(
+    val id: String,
+    val code: String,
+    val note: String = "",
+    val maxUses: Int = 1,
+    val uses: Int = 0,
+    val usedBy: String? = null,
+    val usedAt: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val expiresAt: Long? = null,
+    val revokedAt: Long? = null
+) {
+    val isRevoked: Boolean get() = revokedAt != null
+    val isUsed: Boolean get() = uses >= maxUses
+    val isExpired: Boolean get() = expiresAt != null && System.currentTimeMillis() > expiresAt
+    val isAvailable: Boolean get() = !isRevoked && !isUsed && !isExpired
+}
+
 data class VoiceRecordingMeta(
     val recordingId: String,
     val durationSeconds: Int,

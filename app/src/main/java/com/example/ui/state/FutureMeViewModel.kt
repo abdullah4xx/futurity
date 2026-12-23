@@ -668,6 +668,10 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     suspend fun createTelegramLink() = dataStore.createTelegramLink()
     suspend fun unlinkTelegram() = dataStore.unlinkTelegram()
 
+    suspend fun listInvites(): Result<List<com.example.data.model.InviteCodeItem>> = dataStore.listInvites()
+    suspend fun createInvite(note: String, expiresInDays: Int = 30): Result<com.example.data.model.InviteCodeItem> = dataStore.createInvite(note, expiresInDays)
+    suspend fun revokeInvite(inviteId: String): Result<Unit> = dataStore.revokeInvite(inviteId)
+
     suspend fun openVoice(messageId: String): ByteArray? {
         val owner = _uiState.value.activeAccount?.id ?: return null
         return recoverably { dataStore.openVoice(owner, messageId) }

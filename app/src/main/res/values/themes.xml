@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/fm_background_primary</item>
+        <item name="android:statusBarColor">@color/fm_background_primary</item>
+        <item name="android:navigationBarColor">@color/fm_background_primary</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- The platform splash stays clean on the background colour so the live Compose animation starts directly with no static logo flash. -->
+    <style name="Theme.Futurity.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fm_background_primary</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_empty</item>
+        <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
+        <item name="android:statusBarColor">@color/fm_background_primary</item>
+        <item name="android:navigationBarColor">@color/fm_background_primary</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

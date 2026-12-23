@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="black_gold">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Futurity — اختم رسالة أو تسجيلاً صوتياً اليوم، وتُفتح تلقائياً في اليوم الذي اخترته. كبسولة زمنية مشفّرة بالكامل للأندرويد والويب.">
+  <title>Futurity — رسائل لنفسك في المستقبل</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <canvas id="ambient" aria-hidden="true"></canvas>
+  <div class="aura" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="wrap nav__in">
+      <a class="brand" href="#top" aria-label="الصفحة الرئيسية">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11.65 8.18L12.00 0.48L12.35 8.18ZM12.98 8.29L14.79 4.33L13.63 8.53ZM14.19 8.85L19.40 3.18L14.72 9.29ZM15.14 9.79L19.07 7.92L15.49 10.39ZM15.71 10.99L23.34 10.00L15.83 11.68ZM15.83 12.32L20.04 13.42L15.71 13.01ZM15.49 13.61L21.98 17.76L15.14 14.21ZM14.72 14.71L17.25 18.25L14.19 15.15ZM13.63 15.47L15.94 22.83L12.98 15.71ZM12.35 15.82L12.00 20.16L11.65 15.82ZM11.02 15.71L8.06 22.83L10.37 15.47ZM9.81 15.15L6.75 18.25L9.28 14.71ZM8.86 14.21L2.02 17.76L8.51 13.61ZM8.29 13.01L3.96 13.42L8.17 12.32ZM8.17 11.68L0.66 10.00L8.29 10.99ZM8.51 10.39L4.93 7.92L8.86 9.79ZM9.28 9.29L4.60 3.18L9.81 8.85ZM10.37 8.53L9.21 4.33L11.02 8.29Z"/>
+          <circle cx="12" cy="12" r="4.4"/>
+        </svg>
+        <span class="brand__word" dir="ltr">Futur<em>ity</em></span>
+      </a>
+
+      <nav class="nav__links" aria-label="التنقل الرئيسي">
+        <a href="#journey">كيف يعمل</a>
+        <a href="#gallery">لقطات الشاشة</a>
+        <a href="#privacy">الخصوصية والبنية</a>
+        <a href="#features">المميزات</a>
+      </nav>
+
+      <div class="nav__actions">
+        <a class="pill-link" href="index.html" lang="en">English</a>
+        <a class="pill-link" href="https://futurity.abdullah684u.workers.dev" target="_blank" rel="noopener">فتح خزنة الويب</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="reveal is-in">
+        <span class="eyebrow">كبسولة زمنية خاصة · أندرويد وويب</span>
+        <h1>اختم لحظتك اليوم، وافتحها <span>حين يحين وقتها.</span></h1>
+        <p class="hero__lead">
+          اكتب رسالة أو سجّل مقطعاً صوتياً لنفسك في المستقبل. يقوم التطبيق بتشفيرها مباشرة على جهازك بتشفير AES-256-GCM وتبقى مختومة حتى اليوم الذي اخترته.
+        </p>
+
+        <div class="hero__cta">
+          <a class="btn btn--primary" href="https://github.com/abdullah4xx/futurity/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            تحميل تطبيق الأندرويد
+          </a>
+          <a class="btn" href="https://futurity.abdullah684u.workers.dev" target="_blank" rel="noopener">
+            فتح موقع الويب
+          </a>
+          <a class="btn" href="https://github.com/abdullah4xx/futurity" target="_blank" rel="noopener">
+            المصدر على GitHub
+          </a>
+        </div>
+
+        <div class="theme-switcher" role="group" aria-label="تجربة ألوان التطبيق">
+          <span class="theme-switcher__label">جرّب السمة</span>
+          <button class="swatch is-active" type="button" data-set-theme="black_gold" aria-label="أسود وذهبي"></button>
+          <button class="swatch" type="button" data-set-theme="white_gold" aria-label="عاجي وذهبي"></button>
+          <button class="swatch" type="button" data-set-theme="silver_black" aria-label="أوبسيديان فضي"></button>
+          <button class="swatch" type="button" data-set-theme="white_silver" aria-label="أبيض فضي"></button>
+        </div>
+      </div>
+
+      <div class="hero__stage reveal is-in">
+        <div class="phone-stack">
+          <div class="phone phone--back">
+            <img src="screenshots/vault.png" alt="خزنة Futurity مع الكبسولات المختومة">
+          </div>
+          <div class="phone phone--front">
+            <img src="screenshots/home.png" alt="الشاشة الرئيسية في Futurity">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust strip -->
+    <section class="badge-row reveal">
+      <div class="metric">
+        <strong dir="ltr">AES-256-GCM</strong>
+        <span>تشفير كامل على جهازك</span>
+      </div>
+      <div class="metric">
+        <strong>4 سمات</strong>
+        <span>متزامنة بين التطبيق والموقع</span>
+      </div>
+      <div class="metric">
+        <strong>عربي / EN</strong>
+        <span>دعم كامل لاتجاه RTL</span>
+      </div>
+      <div class="metric">
+        <strong dir="ltr">MIT</strong>
+        <span>مفتوح المصدر بالكامل</span>
+      </div>
+    </section>
+
+    <!-- 3-step journey -->
+    <section id="journey" class="section">
+      <div class="section__head reveal">
+        <h2>ثلاث خطوات هادئة عبر الزمن</h2>
+        <p>بلا إعلانات، بلا تتبّع، ولا نص صريح يغادر جهازك. فقط كلماتك تنتظر بصبر الشخص الذي ستصبح عليه.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card reveal">
+          <span class="card__num">01 · اكتب</span>
+          <h3>رسائل نصية أو صوتية</h3>
+          <p>اكتب رسالتك من الأندرويد أو المتصفح، أو سجّل كبسولة صوتية مشفّرة حتى 10 ميجابايت مباشرة من هاتفك.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card__num">02 · اختم</span>
+          <h3>تشفير محلي قبل الرفع</h3>
+          <p>قبل إرسال أي شيء للسيرفر، يُشفّر على جهازك بمفتاح مشتق من كلمة مرورك. لا السيرفر ولا المستودع يستطيع قراءة رسائلك.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card__num">03 · افتح</span>
+          <h3>تصل في موعدها بالضبط</h3>
+          <p>في التاريخ الذي اخترته تُفتح الكبسولة تلقائياً في التطبيق والويب، ويمكنك ربط تيليجرام ليصلك تنبيه بدون كشف محتواها.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Gallery -->
+    <section id="gallery" class="section">
+      <div class="section__head reveal">
+        <h2>نظرة من داخل التطبيق</h2>
+        <p>اضغط على أي صورة لعرضها بالحجم الكامل.</p>
+      </div>
+      <div class="gallery">
+        <figure class="shot reveal">
+          <img src="screenshots/onboarding-1.png" alt="شاشة الترحيب الأولى" loading="lazy">
+          <figcaption>شاشات ترحيب حيّة وسلسة</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/onboarding-2.png" alt="المزامنة والخزنة" loading="lazy">
+          <figcaption>خزنة مشفّرة ومزامنة سحابية</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/onboarding-3.png" alt="المظهر والخصوصية" loading="lazy">
+          <figcaption>تصميم هادئ وفاخر</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/sign-in.png" alt="شاشة تسجيل الدخول" loading="lazy">
+          <figcaption>دخول سريع بالبصمة</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/home.png" alt="الشاشة الرئيسية" loading="lazy">
+          <figcaption>كتابة سريعة مع تأثير المطر الذهبي</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/vault.png" alt="الخزنة" loading="lazy">
+          <figcaption>الخزنة وعدّاد انتظار الكبسولات</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="privacy" class="section">
+      <div class="section__head reveal">
+        <h2>خصوصية حقيقية من الأساس</h2>
+        <p>كل جزء صغير وقابل للمراجعة، مع فصل كامل بين بيانات الحساب ومحتوى الرسائل المشفّر.</p>
+      </div>
+      <div class="arch reveal">
+        <div class="arch__node">
+          <strong>جهازك</strong>
+          <span>يشتق المفتاح ويشفّر الرسائل بتقنية AES-256-GCM</span>
+        </div>
+        <div class="arch__arrow" aria-hidden="true">→</div>
+        <div class="arch__node">
+          <strong>الووركر العام</strong>
+          <span>الحسابات، الجلسات، الإعدادات، واستضافة صفحة الويب</span>
+        </div>
+        <div class="arch__arrow" aria-hidden="true">→</div>
+        <div class="arch__node">
+          <strong>الووركر الخاص</strong>
+          <span>فهرس الكبسولات المشفّرة وجدولة التسليم كل دقيقة</span>
+        </div>
+        <div class="arch__arrow" aria-hidden="true">→</div>
+        <div class="arch__node">
+          <strong>تنبيه تيليجرام</strong>
+          <span>إشعار وصول بدون إرسال أي حرف من الرسالة</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features split -->
+    <section id="features" class="section">
+      <div class="grid-2">
+        <article class="card reveal">
+          <span class="card__num">تطبيق الأندرويد</span>
+          <h3>Kotlin و Jetpack Compose</h3>
+          <ul class="feature-list">
+            <li>رسائل نصية وصوتية حتى 10 ميجابايت مع حماية وإعادة رفع تلقائية</li>
+            <li>قفل بالبصمة لتسجيل الدخول ولقفل الخزنة</li>
+            <li>ربط مباشر لبوت تيليجرام وطلب إذن الإشعارات</li>
+            <li>مزامنة الصورة الشخصية والاسم والنبذة والسمة مع الويب</li>
+            <li>فحص تحديثات موقّعة مباشرة من GitHub Releases</li>
+          </ul>
+        </article>
+        <article class="card reveal">
+          <span class="card__num">خزنة الويب</span>
+          <h3>نفس الخزنة داخل المتصفح</h3>
+          <ul class="feature-list">
+            <li>4 سمات كاملة ودعم العربية والإنجليزية بكل التفاصيل</li>
+            <li>عدّاد تنازلي مباشر لأقرب رسالة مع خط زمني وإحصائيات</li>
+            <li>فك تشفير وتشغيل الرسائل الصوتية مباشرة من المتصفح</li>
+            <li>مسودات محلية، طباعة PDF، تحميل .txt، وتصدير JSON</li>
+            <li>قابلة للتثبيت كتطبيق ويب (PWA) بسياسة أمان صارمة</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="section">
+      <div class="cta reveal">
+        <h2>اكتب رسالة لنفسك… ستسعد بقراءتها لاحقاً.</h2>
+        <p>حمّل آخر إصدار موقّع للأندرويد أو افتح خزنة الويب مباشرة من متصفحك.</p>
+        <div class="cta__actions">
+          <a class="btn btn--primary" href="https://github.com/abdullah4xx/futurity/releases/latest" target="_blank" rel="noopener">تحميل أحدث APK</a>
+          <a class="btn" href="https://futurity.abdullah684u.workers.dev" target="_blank" rel="noopener">فتح خزنة الويب</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__in">
+      <span>Futurity — رخصة MIT</span>
+      <div class="footer__links">
+        <a href="https://github.com/abdullah4xx/futurity" target="_blank" rel="noopener">المستودع</a>
+        <a href="https://github.com/abdullah4xx/futurity/releases" target="_blank" rel="noopener">الإصدارات</a>
+        <a href="backend-spec.md">مواصفات الباك إند</a>
+        <a href="index.html" lang="en">English</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="معاينة الصورة">
+    <button class="lightbox__close" id="lightbox-close" type="button" aria-label="إغلاق المعاينة">×</button>
+    <img id="lightbox-img" alt="">
+  </div>
+</body>
+</html>

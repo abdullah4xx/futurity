@@ -1,0 +1,19 @@
+{
+  "name": "Futurity — The Vault",
+  "short_name": "Futurity",
+  "description": "Seal a letter today. Open it when its moment arrives.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "en",
+  "dir": "auto",
+  "icons": [
+    {
+      "src": "/icons/sunburst.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

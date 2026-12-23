@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="black_gold">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000" id="meta-theme-color">
+<meta name="color-scheme" content="dark" id="meta-color-scheme">
+<meta name="description" content="Futurity — seal a letter today, open it when its moment comes.">
+<title>Futurity — The Vault</title>
+<link rel="icon" href="/icons/sunburst.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/sunburst.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/fonts/caveat.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/fonts/inter.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/fonts/aref_ruqaa.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<canvas id="grain" aria-hidden="true"></canvas>
+
+<svg class="svg-defs" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <symbol id="sunburst" viewBox="0 0 24 24">
+      <path d="M11.65 8.18L12.00 0.48L12.35 8.18ZM12.98 8.29L14.79 4.33L13.63 8.53ZM14.19 8.85L19.40 3.18L14.72 9.29ZM15.14 9.79L19.07 7.92L15.49 10.39ZM15.71 10.99L23.34 10.00L15.83 11.68ZM15.83 12.32L20.04 13.42L15.71 13.01ZM15.49 13.61L21.98 17.76L15.14 14.21ZM14.72 14.71L17.25 18.25L14.19 15.15ZM13.63 15.47L15.94 22.83L12.98 15.71ZM12.35 15.82L12.00 20.16L11.65 15.82ZM11.02 15.71L8.06 22.83L10.37 15.47ZM9.81 15.15L6.75 18.25L9.28 14.71ZM8.86 14.21L2.02 17.76L8.51 13.61ZM8.29 13.01L3.96 13.42L8.17 12.32ZM8.17 11.68L0.66 10.00L8.29 10.99ZM8.51 10.39L4.93 7.92L8.86 9.79ZM9.28 9.29L4.60 3.18L9.81 8.85ZM10.37 8.53L9.21 4.33L11.02 8.29Z"/>
+      <circle cx="12" cy="12" r="4.416" class="sunburst-core"/>
+    </symbol>
+    <symbol id="plane" viewBox="0 0 24 24">
+      <path d="M3.2 11.1 20.4 3.9c.6-.3 1.2.3.9.9l-7.2 17.2c-.3.7-1.3.6-1.5-.1l-1.7-6.1-6.1-1.7c-.7-.2-.8-1.2-.1-1.5Z"/>
+    </symbol>
+    <symbol id="ic-vault" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="3"/>
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M12 9v-2M12 17v-2M9 12H7M17 12h-2"/>
+    </symbol>
+    <symbol id="ic-timeline" viewBox="0 0 24 24">
+      <path d="M6 4v16M11 7h9M11 12h7M11 17h9"/>
+      <circle cx="6" cy="7" r="2"/>
+      <circle cx="6" cy="12" r="2"/>
+      <circle cx="6" cy="17" r="2"/>
+    </symbol>
+    <symbol id="ic-insights" viewBox="0 0 24 24">
+      <path d="M4 19h16M7 16v-4M12 16V8M17 16v-6"/>
+    </symbol>
+    <symbol id="ic-settings" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+    </symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="M20 20l-3.8-3.8"/>
+    </symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/>
+      <path d="M20 3.5v5h-5"/>
+    </symbol>
+    <symbol id="ic-logout" viewBox="0 0 24 24">
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>
+    </symbol>
+    <symbol id="ic-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M3.5 9h17M3.5 15h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+    </symbol>
+    <symbol id="ic-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2"/>
+      <path d="M5 15V6a2 2 0 0 1 2-2h9"/>
+    </symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24">
+      <path d="M12 4v11M7 10l5 5 5-5M5 19h14"/>
+    </symbol>
+    <symbol id="ic-print" viewBox="0 0 24 24">
+      <path d="M7 9V4h10v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+      <rect x="7" y="14" width="10" height="6" rx="1"/>
+    </symbol>
+    <symbol id="ic-spark" viewBox="0 0 24 24">
+      <path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9L12 3z"/>
+    </symbol>
+    <symbol id="ic-mic" viewBox="0 0 24 24">
+      <rect x="9" y="3" width="6" height="11" rx="3"/>
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>
+    </symbol>
+    <symbol id="ic-back" viewBox="0 0 24 24">
+      <path d="M14 6l-6 6 6 6"/>
+    </symbol>
+    <symbol id="ic-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </symbol>
+    <symbol id="ic-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main id="root">
+  <!-- ── sign in ──────────────────────────────────────────────────────── -->
+  <section id="view-auth" class="view" hidden>
+    <div class="auth-topbar">
+      <button class="lang-pill" type="button" data-action="toggle-lang" aria-label="Switch language">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-globe"/></svg>
+        <span data-i18n="langSwitch">العربية</span>
+      </button>
+    </div>
+    <div class="auth">
+      <div class="auth__brand">
+        <div class="auth__mark-wrap">
+          <svg class="mark mark--xl" aria-hidden="true"><use href="#sunburst"/></svg>
+        </div>
+        <h1 class="wordmark"><span>Futur</span><em>ity</em></h1>
+        <p class="auth__tagline" data-i18n="authTagline">Letters waiting for the person you are becoming.</p>
+        <ul class="auth__notes">
+          <li data-i18n="authPillEncrypt">End-to-end encrypted</li>
+          <li data-i18n="authPillSync">Synced with the app</li>
+          <li data-i18n="authPillPrivate">Zero-knowledge vault</li>
+        </ul>
+      </div>
+      <div class="auth__panel">
+        <form id="form-login" class="form" novalidate>
+          <h2 class="form__title" data-i18n="welcomeBack">Welcome back</h2>
+          <label class="field">
+            <span class="field__label" data-i18n="username">Username</span>
+            <input id="login-username" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" data-i18n-placeholder="usernamePlaceholder" placeholder="e.g. abdullah">
+          </label>
+          <label class="field">
+            <span class="field__label" data-i18n="password">Password</span>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Enter your password">
+          </label>
+          <button id="login-submit" class="btn btn--primary btn--block" type="submit">
+            <span data-i18n="enterFuturity">Enter Futurity</span>
+          </button>
+          <p class="form__note" id="login-note" role="alert"></p>
+        </form>
+        <div class="auth__switch">
+          <span data-i18n="firstTimeHere">First time here?</span>
+          <button id="go-signup" class="auth__switch-link" type="button" data-i18n="createYourVault">Create your vault</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── create account ───────────────────────────────────────────────── -->
+  <section id="view-signup" class="view" hidden>
+    <div class="signup">
+      <header class="signup__bar">
+        <button id="go-login" class="signup__back" type="button">
+          <svg viewBox="0 0 24 24" class="flip-rtl" aria-hidden="true"><use href="#ic-back"/></svg>
+          <span data-i18n="signIn">Sign in</span>
+        </button>
+        <button class="lang-pill" type="button" data-action="toggle-lang" aria-label="Switch language">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-globe"/></svg>
+          <span data-i18n="langSwitch">العربية</span>
+        </button>
+      </header>
+
+      <div class="signup__intro">
+        <svg class="mark mark--lg" aria-hidden="true"><use href="#sunburst"/></svg>
+        <h1 class="signup__title" data-i18n="vaultOfYourOwn">A vault of your own</h1>
+        <p class="signup__sub" data-i18n="brandSub">Seal a letter today. Open it when its moment arrives.</p>
+      </div>
+
+      <div class="signup__card">
+        <form id="form-signup" class="signup__form" novalidate>
+          <div class="key" id="key">
+            <div class="key__head">
+              <span class="key__label" id="key-label" data-i18n="inviteLabel">Invitation code</span>
+              <span class="key__state" id="key-state">Waiting</span>
+            </div>
+            <input id="signup-invite" name="invite" class="key__input" type="text" inputmode="text"
+                   autocomplete="one-time-code" spellcheck="false" autocapitalize="characters"
+                   placeholder="FM-XXXX-XXXX" maxlength="12" aria-labelledby="key-label" aria-describedby="key-hint" dir="ltr">
+            <p class="key__hint" id="key-hint" role="alert"></p>
+          </div>
+
+          <div class="signup__fields">
+            <label class="field">
+              <span class="field__label" data-i18n="username">Username</span>
+              <input id="signup-username" name="username" type="text" inputmode="text" autocomplete="username" spellcheck="false" autocapitalize="none" data-i18n-placeholder="usernamePlaceholder" placeholder="e.g. abdullah">
+            </label>
+            <label class="field">
+              <span class="field__label" data-i18n="password">Password</span>
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" data-i18n-placeholder="passwordMinPlaceholder" placeholder="8 characters or more">
+            </label>
+          </div>
+
+          <button id="signup-submit" class="btn btn--primary btn--field btn--block" type="submit">
+            <span data-i18n="createMyVault">Create my vault</span>
+          </button>
+          <p class="form__note" id="signup-note" role="alert"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── unlock a known session ───────────────────────────────────────── -->
+  <section id="view-unlock" class="view" hidden>
+    <div class="auth-topbar">
+      <button class="lang-pill" type="button" data-action="toggle-lang" aria-label="Switch language">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-globe"/></svg>
+        <span data-i18n="langSwitch">العربية</span>
+      </button>
+    </div>
+    <div class="unlock">
+      <svg class="mark mark--lg" aria-hidden="true"><use href="#sunburst"/></svg>
+      <h1 class="wordmark"><span>Futur</span><em>ity</em></h1>
+      <p class="unlock__hello" id="unlock-hello">Welcome back</p>
+      <form id="form-unlock" class="form form--narrow" novalidate>
+        <label class="field">
+          <span class="field__label" data-i18n="password">Password</span>
+          <input id="unlock-password" type="password" autocomplete="current-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Enter your password">
+        </label>
+        <button id="unlock-submit" class="btn btn--primary btn--block" type="submit">
+          <span data-i18n="openMyVault">Open my vault</span>
+        </button>
+        <p class="form__note" id="unlock-note" role="alert"></p>
+      </form>
+      <button id="unlock-switch" class="link" type="button" data-i18n="notYouSwitch">Not you? Sign in as someone else</button>
+    </div>
+  </section>
+
+  <!-- ── settings ─────────────────────────────────────────────────────── -->
+  <section id="view-settings" class="view" hidden>
+    <div class="settings">
+      <header class="settings__bar">
+        <button id="settings-back" class="signup__back" type="button">
+          <svg viewBox="0 0 24 24" class="flip-rtl" aria-hidden="true"><use href="#ic-back"/></svg>
+          <span data-i18n="backToVault">Vault</span>
+        </button>
+        <span class="settings__sync-pill" id="settings-sync-pill" data-i18n="syncedBadge">Synced with app</span>
+      </header>
+
+      <h1 class="settings__title" data-i18n="settingsTitle">Settings</h1>
+
+      <!-- Account -->
+      <div class="settings__group">
+        <h2 class="settings__label" data-i18n="settingsAccount">Account</h2>
+        <div class="settings__row settings__row--account">
+          <button id="settings-avatar-btn" class="avatar avatar--lg avatar--button" type="button" aria-label="Change profile photo">
+            <span id="settings-initial">F</span>
+          </button>
+          <input id="settings-avatar-input" type="file" accept="image/*" hidden>
+          <div class="rail__who rail__who--left">
+            <span class="settings__account-name" id="settings-name">—</span>
+            <span class="rail__handle" id="settings-username" dir="ltr">@—</span>
+            <div class="settings__avatar-actions">
+              <button id="settings-avatar-change" class="link settings__avatar-link" type="button" data-i18n="changePhoto">Change photo</button>
+              <button id="settings-avatar-remove" class="link settings__avatar-link settings__avatar-link--danger" type="button" data-i18n="removePhoto" hidden>Remove</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings__divider"></div>
+        <form id="form-profile" class="form form--tight" novalidate>
+          <label class="field">
+            <span class="field__label" data-i18n="profileNameLabel">Display name</span>
+            <input id="settings-profile-name" type="text" maxlength="80" dir="auto" data-i18n-placeholder="profileNamePlaceholder" placeholder="How your name appears in the app">
+          </label>
+          <label class="field">
+            <span class="field__label" data-i18n="profileBioLabel">Bio (optional)</span>
+            <textarea id="settings-profile-bio" rows="2" maxlength="200" dir="auto" data-i18n-placeholder="profileBioPlaceholder" placeholder="A short note about your future self"></textarea>
+          </label>
+          <button id="settings-profile-save" class="btn btn--primary" type="submit">
+            <span data-i18n="saveProfile">Save profile</span>
+          </button>
+          <p class="form__note" id="profile-note" role="alert"></p>
+        </form>
+      </div>
+
+      <!-- Appearance -->
+      <div class="settings__group">
+        <h2 class="settings__label" data-i18n="settingsAppearance">Appearance</h2>
+
+        <div class="settings__subhead">
+          <strong data-i18n="themeLabel">Theme</strong>
+          <span data-i18n="themeSub">Synced across Web &amp; Android</span>
+        </div>
+        <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="Theme">
+          <button class="theme-swatch" type="button" data-theme-choice="black_gold" role="radio" aria-checked="true">
+            <span class="theme-swatch__chip theme-swatch__chip--black-gold"></span>
+            <span data-i18n="themeBlackGold">Black &amp; Gold</span>
+          </button>
+          <button class="theme-swatch" type="button" data-theme-choice="white_gold" role="radio" aria-checked="false">
+            <span class="theme-swatch__chip theme-swatch__chip--white-gold"></span>
+            <span data-i18n="themeWhiteGold">Ivory &amp; Gold</span>
+          </button>
+          <button class="theme-swatch" type="button" data-theme-choice="silver_black" role="radio" aria-checked="false">
+            <span class="theme-swatch__chip theme-swatch__chip--silver-black"></span>
+            <span data-i18n="themeSilverBlack">Obsidian Silver</span>
+          </button>
+          <button class="theme-swatch" type="button" data-theme-choice="white_silver" role="radio" aria-checked="false">
+            <span class="theme-swatch__chip theme-swatch__chip--white-silver"></span>
+            <span data-i18n="themeWhiteSilver">Frost Silver</span>
+          </button>
+        </div>
+
+        <div class="settings__divider"></div>
+
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="languageLabel">Language</h3>
+            <p class="settings__body" data-i18n="languageSub">Switch between English and Arabic</p>
+          </div>
+          <div class="segmented" id="lang-segmented">
+            <button type="button" class="segmented__btn" data-set-lang="en">EN</button>
+            <button type="button" class="segmented__btn" data-set-lang="ar">عربي</button>
+          </div>
+        </div>
+
+        <div class="settings__divider"></div>
+
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="rainLabel">Golden Rain</h3>
+            <p class="settings__body" data-i18n="rainSub">Localized metallic dust on save and reveal</p>
+          </div>
+          <button id="settings-rain" class="switch" type="button" role="switch" aria-checked="true" aria-label="Golden Rain">
+            <span class="switch__knob"></span>
+          </button>
+        </div>
+
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="rainIntensityLabel">Effect intensity</h3>
+          </div>
+          <div class="segmented" id="rain-intensity-seg">
+            <button type="button" class="segmented__btn" data-rain-intensity="SUBTLE" data-i18n="rainSubtle">Subtle</button>
+            <button type="button" class="segmented__btn" data-rain-intensity="BALANCED" data-i18n="rainBalanced">Balanced</button>
+            <button type="button" class="segmented__btn" data-rain-intensity="EXPRESSIVE" data-i18n="rainExpressive">Expressive</button>
+          </div>
+        </div>
+
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="reducedMotionLabel">Reduced motion</h3>
+            <p class="settings__body" data-i18n="reducedMotionSub">Minimize animations across screens</p>
+          </div>
+          <button id="settings-reduced-motion" class="switch" type="button" role="switch" aria-checked="false" aria-label="Reduced motion">
+            <span class="switch__knob"></span>
+          </button>
+        </div>
+
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="systemFontLabel">System font</h3>
+            <p class="settings__body" data-i18n="systemFontSub">Use clean system typography instead of handwriting</p>
+          </div>
+          <button id="settings-system-font" class="switch" type="button" role="switch" aria-checked="false" aria-label="System font">
+            <span class="switch__knob"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Synced App Notifications -->
+      <div class="settings__group">
+        <h2 class="settings__label" data-i18n="settingsNotifications">App notifications</h2>
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="notifEnabledLabel">Notifications</h3>
+            <p class="settings__body" data-i18n="notifEnabledSub">Synced preference for the Android app</p>
+          </div>
+          <button id="settings-notif" class="switch" type="button" role="switch" aria-checked="true" aria-label="Notifications">
+            <span class="switch__knob"></span>
+          </button>
+        </div>
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="notifRemindersLabel">Upcoming reminders</h3>
+            <p class="settings__body" data-i18n="notifRemindersSub">Alert before a capsule unlocks</p>
+          </div>
+          <button id="settings-reminders" class="switch" type="button" role="switch" aria-checked="true" aria-label="Upcoming reminders">
+            <span class="switch__knob"></span>
+          </button>
+        </div>
+        <div class="settings__row settings__row--switch">
+          <div class="settings__copy">
+            <h3 class="settings__item-title" data-i18n="notifUpdatesLabel">Update alerts</h3>
+            <p class="settings__body" data-i18n="notifUpdatesSub">Notify when a new app version ships</p>
+          </div>
+          <button id="settings-updates-notif" class="switch" type="button" role="switch" aria-checked="true" aria-label="Update alerts">
+            <span class="switch__knob"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Security & Change Password -->
+      <div class="settings__group">
+        <h2 class="settings__label" data-i18n="settingsSecurity">Security &amp; key</h2>
+        <p class="settings__body" data-i18n="keyNote">Your password wraps your encryption key directly in your browser. It is never sent in plain text to open your letters.</p>
+        <form id="form-password" class="form form--tight" novalidate>
+          <label class="field">
+            <span class="field__label" data-i18n="currentPass">Current password</span>
+            <input id="pass-current" type="password" autocomplete="current-password">
+          </label>
+          <label class="field">
+            <span class="field__label" data-i18n="newPass">New password</span>
+            <input id="pass-new" type="password" autocomplete="new-password">
+          </label>
+          <label class="field">
+            <span class="field__label" data-i18n="confirmPass">Confirm new password</span>
+            <input id="pass-confirm" type="password" autocomplete="new-password">
+          </label>
+          <button id="pass-submit" class="btn btn--primary" type="submit">
+            <span data-i18n="updatePassword">Update password</span>
+          </button>
+          <p class="form__note" id="pass-note" role="alert"></p>
+        </form>
+      </div>
+
+      <!-- Vault & Backup -->
+      <div class="settings__group">
+        <h2 class="settings__label" data-i18n="settingsData">Vault &amp; backup</h2>
+        <p class="settings__body" id="settings-count">—</p>
+        <button id="settings-export" class="btn btn--block" type="button">
+          <svg viewBox="0 0 24 24" class="btn__icon" aria-hidden="true"><use href="#ic-download"/></svg>
+          <span data-i18n="exportJson">Export opened letters (JSON)</span>
+        </button>
+      </div>
+
+      <!-- Server Connection -->
+      <div class="settings__group">
+        <h2 class="settings__label" data-i18n="settingsServer">Connection</h2>
+        <div class="server-status">
+          <span class="status-dot" id="server-dot"></span>
+          <span class="settings__body" id="server-status-text" data-i18n="serverChecking">Checking server…</span>
+        </div>
+        <p class="server-url" id="server-private-url" dir="ltr" hidden></p>
+        <button id="server-test-btn" class="btn btn--block" type="button">
+          <svg viewBox="0 0 24 24" class="btn__icon" aria-hidden="true"><use href="#ic-refresh"/></svg>
+          <span data-i18n="serverTest">Test connection</span>
+        </button>
+      </div>
+
+      <!-- Sessions -->
+      <div class="settings__group">
+        <h2 class="settings__label" data-i18n="settingsSessions">Sessions</h2>
+        <div class="settings__actions-stack">
+          <button id="settings-signout" class="btn btn--block" type="button" data-i18n="signOut">Sign out</button>
+          <button id="settings-signout-all" class="btn btn--danger btn--block" type="button" data-i18n="signOutAll">Sign out all devices</button>
+          <button id="settings-delete-account" class="btn btn--danger btn--block" type="button" data-i18n="deleteAccount">Delete account</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── main vault shell ─────────────────────────────────────────────── -->
+  <section id="view-vault" class="view" hidden>
+    <div class="app">
+      <aside class="rail">
+        <div class="rail__brand">
+          <svg class="mark" aria-hidden="true"><use href="#sunburst"/></svg>
+          <span class="wordmark wordmark--sm"><span>Futur</span><em>ity</em></span>
+        </div>
+
+        <nav class="rail__nav" aria-label="Workspace">
+          <button class="nav-item is-active" type="button" data-tab="vault">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-vault"/></svg>
+            <span data-i18n="navVault">Vault</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="timeline">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-timeline"/></svg>
+            <span data-i18n="navTimeline">Timeline</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="insights">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-insights"/></svg>
+            <span data-i18n="navInsights">Insights</span>
+          </button>
+        </nav>
+
+        <div class="rail__section-sep"></div>
+        <nav class="filters" id="filters" aria-label="Filter letters"></nav>
+
+        <div class="rail__tools">
+          <button class="lang-pill lang-pill--block" type="button" data-action="toggle-lang" aria-label="Switch language">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-globe"/></svg>
+            <span data-i18n="langSwitch">العربية</span>
+          </button>
+        </div>
+
+        <div class="rail__account">
+          <div class="avatar" id="account-initial">F</div>
+          <div class="rail__who">
+            <span id="account-name">—</span>
+            <span id="account-username" class="rail__handle" dir="ltr">@—</span>
+          </div>
+          <button id="rail-refresh" class="icon-btn" type="button" aria-label="Refresh">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-refresh"/></svg>
+          </button>
+          <button id="rail-settings" class="icon-btn" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-settings"/></svg>
+          </button>
+          <button id="signout" class="icon-btn" type="button" aria-label="Sign out">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-logout"/></svg>
+          </button>
+        </div>
+      </aside>
+
+      <main class="vault">
+        <!-- Vault tab -->
+        <div id="tab-vault" class="tab-view">
+          <header class="vault__head">
+            <div>
+              <h1 class="vault__title" data-i18n="vaultTitle">The Vault</h1>
+              <p class="vault__sub" id="vault-sub">—</p>
+            </div>
+            <button id="vault-sort-btn" class="sort-pill" type="button">
+              <span id="vault-sort-label" data-i18n="sortSoonest">Soonest</span>
+            </button>
+          </header>
+
+          <!-- Live Countdown Hero -->
+          <div class="hero-card" id="hero-card" hidden>
+            <div class="hero-card__body">
+              <span class="hero-card__eyebrow" id="hero-eyebrow" data-i18n="heroNextLabel">Next capsule unlocks in</span>
+              <div class="countdown" id="hero-countdown" dir="ltr">
+                <div class="countdown__unit"><b id="cd-days">00</b><span data-i18n="unitDays">days</span></div>
+                <div class="countdown__sep">:</div>
+                <div class="countdown__unit"><b id="cd-hours">00</b><span data-i18n="unitHours">hrs</span></div>
+                <div class="countdown__sep">:</div>
+                <div class="countdown__unit"><b id="cd-mins">00</b><span data-i18n="unitMins">min</span></div>
+                <div class="countdown__sep">:</div>
+                <div class="countdown__unit"><b id="cd-secs">00</b><span data-i18n="unitSecs">sec</span></div>
+              </div>
+              <p class="hero-card__meta" id="hero-meta"></p>
+            </div>
+            <div class="progress hero-card__progress" role="progressbar" aria-label="Next capsule progress">
+              <i id="hero-progress-fill"></i>
+            </div>
+          </div>
+
+          <!-- Search + Mobile Filter Chips -->
+          <div class="search-bar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-search"/></svg>
+            <input id="vault-search" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search titles, letters, recipients…" autocomplete="off">
+          </div>
+          <div class="mobile-filters" id="mobile-filters" aria-label="Filter letters"></div>
+
+          <div class="letters" id="letters"></div>
+          <div class="empty" id="vault-empty" hidden>
+            <svg class="mark mark--lg" aria-hidden="true"><use href="#sunburst"/></svg>
+            <h2 id="empty-title" data-i18n="vaultQuiet">Your vault is quiet</h2>
+            <p id="empty-body" data-i18n="vaultQuietBody">Write a letter to your future self and choose the moment it arrives.</p>
+          </div>
+        </div>
+
+        <!-- Timeline tab -->
+        <div id="tab-timeline" class="tab-view" hidden>
+          <header class="vault__head">
+            <div>
+              <h1 class="vault__title" data-i18n="timelineTitle">Timeline</h1>
+              <p class="vault__sub" data-i18n="timelineSub">Every sealed promise and opened letter in order.</p>
+            </div>
+          </header>
+          <div class="timeline" id="timeline-list"></div>
+        </div>
+
+        <!-- Insights tab -->
+        <div id="tab-insights" class="tab-view" hidden>
+          <header class="vault__head">
+            <div>
+              <h1 class="vault__title" data-i18n="insightsTitle">Insights</h1>
+              <p class="vault__sub" data-i18n="insightsSub">A quiet look at your capsules across time.</p>
+            </div>
+          </header>
+          <div class="stats-grid" id="stats-grid"></div>
+          <div class="balance-card" id="balance-card">
+            <h2 class="settings__label" data-i18n="statBreakdown">Vault balance</h2>
+            <div class="balance-bar" id="balance-bar"></div>
+            <div class="balance-legend" id="balance-legend"></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Side panel: composer + reader -->
+      <section class="panel" id="panel" aria-live="polite">
+        <div class="panel__pane" id="panel-compose">
+          <div class="panel__head">
+            <h2 class="panel__title" data-i18n="newLetter">New letter</h2>
+            <button class="icon-btn panel__close" id="compose-close" type="button" aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-close"/></svg>
+            </button>
+          </div>
+          <div class="compose-card">
+            <form id="form-compose" class="form form--tight" novalidate>
+              <div class="compose__row-2">
+                <label class="field">
+                  <span class="field__label" data-i18n="titleLabel">Title</span>
+                  <input id="compose-title" type="text" maxlength="120" dir="auto" data-i18n-placeholder="titlePlaceholder" placeholder="Give this moment a name">
+                </label>
+                <label class="field">
+                  <span class="field__label" data-i18n="recipientLabel">Recipient (optional)</span>
+                  <input id="compose-recipient" type="text" maxlength="80" dir="auto" data-i18n-placeholder="recipientPlaceholder" placeholder="Myself, or someone dear">
+                </label>
+              </div>
+              <label class="field field--grow">
+                <span class="field__label" data-i18n="bodyLabel">Letter</span>
+                <textarea id="compose-body" rows="8" dir="auto" data-i18n-placeholder="bodyPlaceholder" placeholder="Write honestly to the person you are becoming…"></textarea>
+              </label>
+              <div class="settings__row settings__row--switch compose__memory-row">
+                <div class="settings__copy">
+                  <strong class="settings__item-title" data-i18n="memoryToggle">Save as a memory</strong>
+                  <span class="field__hint" data-i18n="memoryHint">Highlight this capsule in your Memories collection.</span>
+                </div>
+                <button id="compose-memory" class="switch" type="button" role="switch" aria-checked="false" aria-label="Save as a memory">
+                  <span class="switch__knob"></span>
+                </button>
+              </div>
+              <div class="compose__when">
+                <label class="field">
+                  <span class="field__label" data-i18n="deliveryDate">Delivery date</span>
+                  <input id="compose-date" type="date">
+                </label>
+                <label class="field">
+                  <span class="field__label" data-i18n="deliveryTime">Delivery time</span>
+                  <input id="compose-time" type="time">
+                </label>
+              </div>
+              <div class="chips" id="compose-chips">
+                <button class="chip" type="button" data-months="1" data-i18n="chip1m">1 month</button>
+                <button class="chip" type="button" data-months="6" data-i18n="chip6m">6 months</button>
+                <button class="chip" type="button" data-months="12" data-i18n="chip1y">1 year</button>
+                <button class="chip" type="button" data-months="60" data-i18n="chip5y">5 years</button>
+                <button class="chip" type="button" data-preset="newyear" data-i18n="chipNextYear">New Year</button>
+              </div>
+              <div class="compose__meta-row">
+                <span class="compose__count" id="compose-count">0 chars · 0 words</span>
+                <div class="compose__draft-wrap">
+                  <span class="compose__draft" id="compose-draft-status"></span>
+                  <button id="compose-clear-draft" class="link compose__clear-btn" type="button" data-i18n="clearDraft" hidden>Clear draft</button>
+                </div>
+              </div>
+              <div class="compose__foot">
+                <span class="compose__shortcut" data-i18n="shortcutHint">Ctrl + Enter to seal</span>
+                <button id="compose-submit" class="btn btn--primary" type="submit">
+                  <span data-i18n="sealAndSchedule">Seal &amp; schedule</span>
+                </button>
+              </div>
+              <p class="form__note" id="compose-note" role="alert"></p>
+            </form>
+          </div>
+        </div>
+
+        <div class="panel__pane" id="panel-reader" hidden>
+          <div class="panel__head">
+            <div class="reader-head-left">
+              <h2 class="panel__title" id="reader-type">Letter</h2>
+              <span class="pill pill--memory" id="reader-memory-badge" hidden data-i18n="readerMemory">Memory</span>
+            </div>
+            <div class="reader-head-actions">
+              <button class="icon-btn" id="reader-font-dec" type="button" aria-label="Smaller text">A-</button>
+              <button class="icon-btn" id="reader-font-inc" type="button" aria-label="Larger text">A+</button>
+              <button class="icon-btn panel__close" id="reader-close" type="button" aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-close"/></svg>
+              </button>
+            </div>
+          </div>
+          <article class="letter" id="reader-article">
+            <span class="letter__rule" aria-hidden="true"></span>
+            <p class="letter__recipient" id="reader-recipient" hidden></p>
+            <h3 class="letter__title" id="reader-title"></h3>
+            <audio id="reader-audio" class="reader-audio" controls preload="metadata" hidden></audio>
+            <div class="letter__body" id="reader-body"></div>
+            <footer class="letter__meta" id="reader-meta"></footer>
+          </article>
+          <div class="reader-toolbar">
+            <button class="btn btn--ghost" id="reader-copy" type="button">
+              <svg viewBox="0 0 24 24" class="btn__icon" aria-hidden="true"><use href="#ic-copy"/></svg>
+              <span data-i18n="readerCopy">Copy</span>
+            </button>
+            <button class="btn btn--ghost" id="reader-print" type="button">
+              <svg viewBox="0 0 24 24" class="btn__icon" aria-hidden="true"><use href="#ic-print"/></svg>
+              <span data-i18n="readerPrint">Print / PDF</span>
+            </button>
+            <button class="btn btn--ghost" id="reader-download" type="button">
+              <svg viewBox="0 0 24 24" class="btn__icon" aria-hidden="true"><use href="#ic-download"/></svg>
+              <span data-i18n="readerDownload">Download .txt</span>
+            </button>
+            <button class="btn btn--danger" id="reader-delete" type="button">
+              <svg viewBox="0 0 24 24" class="btn__icon" aria-hidden="true"><use href="#ic-trash"/></svg>
+              <span data-i18n="readerDelete">Delete</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Mobile bottom navigation -->
+    <nav class="bottom-nav" aria-label="Primary">
+      <button class="bottom-nav__btn is-active" type="button" data-tab="vault">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-vault"/></svg>
+        <span data-i18n="navVault">Vault</span>
+      </button>
+      <button class="bottom-nav__btn" type="button" data-tab="timeline">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-timeline"/></svg>
+        <span data-i18n="navTimeline">Timeline</span>
+      </button>
+      <button class="bottom-nav__btn" type="button" data-tab="insights">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-insights"/></svg>
+        <span data-i18n="navInsights">Insights</span>
+      </button>
+      <button class="bottom-nav__btn" type="button" data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-settings"/></svg>
+        <span data-i18n="navSettings">Settings</span>
+      </button>
+    </nav>
+
+    <button class="fab" id="fab" type="button">
+      <svg class="fab__cap" aria-hidden="true"><use href="#plane"/></svg>
+      <span data-i18n="writeLetter">Write a letter</span>
+    </button>
+  </section>
+</main>
+
+<div class="scrim" id="dialog-scrim" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">Delete sealed capsule?</h2>
+    <p id="dialog-body">This message will be permanently removed from your vault.</p>
+    <div class="dialog__actions">
+      <button class="btn btn--ghost" id="dialog-cancel" type="button">Keep it</button>
+      <button class="btn btn--danger" id="dialog-confirm" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="delete-account-scrim" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+    <h2 id="delete-account-title" data-i18n="deleteAccountConfirmTitle">Delete account permanently?</h2>
+    <p id="delete-account-body" data-i18n="deleteAccountConfirmBody">Enter your password to remove your account, sessions, encryption key envelope, and synced settings from the server. This cannot be undone.</p>
+    <form id="form-delete-account" class="form form--tight" novalidate>
+      <label class="field">
+        <span class="field__label" data-i18n="deleteAccountPasswordLabel">Current password</span>
+        <input id="delete-account-password" type="password" autocomplete="current-password" data-i18n-placeholder="deleteAccountPasswordPlaceholder" placeholder="Enter your password">
+      </label>
+      <p class="form__note" id="delete-account-note" role="alert"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" id="delete-account-cancel" type="button" data-i18n="keepIt">Keep it</button>
+        <button class="btn btn--danger" id="delete-account-confirm" type="submit">
+          <span data-i18n="deleteAccountConfirmBtn">Delete my account</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<canvas id="rain" aria-hidden="true"></canvas>
+</body>
+</html>

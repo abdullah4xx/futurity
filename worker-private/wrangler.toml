@@ -1,0 +1,22 @@
+name = "futurity-private"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "futureme-msg-db"
+database_id = "90f606a5-1e5e-4554-a2aa-67e966f9d996"
+migrations_dir = "migrations"
+
+[[services]]
+binding = "IDENTITY"
+service = "futurity"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+GITHUB_OWNER = "abdullah4xx"
+GITHUB_REPO = "futurity-private"
+GITHUB_BRANCH = "main"
+TELEGRAM_BOT_USERNAME = "futur_itybot"

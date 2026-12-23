@@ -1,0 +1,26 @@
+name = "futurity"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# The vault page. Static assets answer everything that is not an API route, so
+# every JSON path below is claimed by the worker before the asset layer sees it.
+[assets]
+directory = "./web"
+run_worker_first = ["/health", "/config", "/auth/*", "/settings", "/admin/*", "/letters/*"]
+
+# The letters live on the private worker. The page calls /letters/* on its own
+# origin and this binding forwards the call, so the browser never needs CORS.
+[[services]]
+binding = "LETTERS"
+service = "futurity-private"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "futureme-db"
+database_id = "d1d9fcda-2ab5-4edf-92e6-541ee7ea8f26"
+migrations_dir = "migrations"
+
+[vars]
+PBKDF2_ITER = "100000"
+PRIVATE_BASE_URL = "https://futurity-private.abdullah684u.workers.dev"
+MIN_APP_VERSION = "1.0.0"

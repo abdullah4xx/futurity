@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="black_gold">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Futurity — Seal a letter or voice note today. It opens on the day you chose. End-to-end encrypted time capsule for Android and Web.">
+  <title>Futurity — Letters for your future self</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <canvas id="ambient" aria-hidden="true"></canvas>
+  <div class="aura" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="wrap nav__in">
+      <a class="brand" href="#top" aria-label="Futurity home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11.65 8.18L12.00 0.48L12.35 8.18ZM12.98 8.29L14.79 4.33L13.63 8.53ZM14.19 8.85L19.40 3.18L14.72 9.29ZM15.14 9.79L19.07 7.92L15.49 10.39ZM15.71 10.99L23.34 10.00L15.83 11.68ZM15.83 12.32L20.04 13.42L15.71 13.01ZM15.49 13.61L21.98 17.76L15.14 14.21ZM14.72 14.71L17.25 18.25L14.19 15.15ZM13.63 15.47L15.94 22.83L12.98 15.71ZM12.35 15.82L12.00 20.16L11.65 15.82ZM11.02 15.71L8.06 22.83L10.37 15.47ZM9.81 15.15L6.75 18.25L9.28 14.71ZM8.86 14.21L2.02 17.76L8.51 13.61ZM8.29 13.01L3.96 13.42L8.17 12.32ZM8.17 11.68L0.66 10.00L8.29 10.99ZM8.51 10.39L4.93 7.92L8.86 9.79ZM9.28 9.29L4.60 3.18L9.81 8.85ZM10.37 8.53L9.21 4.33L11.02 8.29Z"/>
+          <circle cx="12" cy="12" r="4.4"/>
+        </svg>
+        <span class="brand__word">Futur<em>ity</em></span>
+      </a>
+
+      <nav class="nav__links" aria-label="Primary">
+        <a href="#journey">How it works</a>
+        <a href="#gallery">Screenshots</a>
+        <a href="#privacy">Architecture</a>
+        <a href="#features">Features</a>
+      </nav>
+
+      <div class="nav__actions">
+        <a class="pill-link" href="ar.html" lang="ar">العربية</a>
+        <a class="pill-link" href="https://futurity.abdullah684u.workers.dev" target="_blank" rel="noopener">Open Web Vault</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="reveal is-in">
+        <span class="eyebrow">Private Time Capsule · Android &amp; Web</span>
+        <h1>Seal a moment today. Open it <span>when it arrives.</span></h1>
+        <p class="hero__lead">
+          Write a letter or record a voice note to your future self. Futurity encrypts it directly on your device with AES-256-GCM and keeps it sealed until the exact day you chose.
+        </p>
+
+        <div class="hero__cta">
+          <a class="btn btn--primary" href="https://github.com/abdullah4xx/futurity/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            Download Android APK
+          </a>
+          <a class="btn" href="https://futurity.abdullah684u.workers.dev" target="_blank" rel="noopener">
+            Open Web Vault
+          </a>
+          <a class="btn" href="https://github.com/abdullah4xx/futurity" target="_blank" rel="noopener">
+            GitHub
+          </a>
+        </div>
+
+        <div class="theme-switcher" role="group" aria-label="Preview app theme">
+          <span class="theme-switcher__label">Preview theme</span>
+          <button class="swatch is-active" type="button" data-set-theme="black_gold" aria-label="Black and Gold"></button>
+          <button class="swatch" type="button" data-set-theme="white_gold" aria-label="Ivory and Gold"></button>
+          <button class="swatch" type="button" data-set-theme="silver_black" aria-label="Obsidian Silver"></button>
+          <button class="swatch" type="button" data-set-theme="white_silver" aria-label="Frost Silver"></button>
+        </div>
+      </div>
+
+      <div class="hero__stage reveal is-in">
+        <div class="phone-stack">
+          <div class="phone phone--back">
+            <img src="screenshots/vault.png" alt="Futurity Vault showing sealed capsules">
+          </div>
+          <div class="phone phone--front">
+            <img src="screenshots/home.png" alt="Futurity Home screen with composer pill">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust strip -->
+    <section class="badge-row reveal">
+      <div class="metric">
+        <strong>AES-256-GCM</strong>
+        <span>On-device encryption</span>
+      </div>
+      <div class="metric">
+        <strong>4 Themes</strong>
+        <span>Synced Web &amp; Android</span>
+      </div>
+      <div class="metric">
+        <strong>AR / EN</strong>
+        <span>Native RTL &amp; LTR</span>
+      </div>
+      <div class="metric">
+        <strong>MIT</strong>
+        <span>Open-source client &amp; backend</span>
+      </div>
+    </section>
+
+    <!-- 3-step journey -->
+    <section id="journey" class="section">
+      <div class="section__head reveal">
+        <h2>Three quiet steps across time</h2>
+        <p>No feeds, no tracking, no plain text leaving your device. Just your words waiting patiently for the person you are becoming.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card reveal">
+          <span class="card__num">01 · WRITE</span>
+          <h3>Letters or voice notes</h3>
+          <p>Compose a thoughtful letter from Android or the Web Vault, or record an encrypted voice capsule up to 10 MB straight from your phone.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card__num">02 · SEAL</span>
+          <h3>Locked on your device</h3>
+          <p>Before anything uploads, your device encrypts it under a key derived from your password. Neither the server nor the storage repository can read it.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card__num">03 · OPEN</span>
+          <h3>Arrives right on schedule</h3>
+          <p>On the date you picked, the capsule unlocks inside both Android and Web. Link Telegram for a content-free nudge when its moment arrives.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Gallery -->
+    <section id="gallery" class="section">
+      <div class="section__head reveal">
+        <h2>Inside Futurity</h2>
+        <p>Tap any screenshot to inspect it closely.</p>
+      </div>
+      <div class="gallery">
+        <figure class="shot reveal">
+          <img src="screenshots/onboarding-1.png" alt="First launch onboarding screen" loading="lazy">
+          <figcaption>Living 60fps onboarding</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/onboarding-2.png" alt="Vault and sync introduction" loading="lazy">
+          <figcaption>Encrypted vault &amp; cloud sync</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/onboarding-3.png" alt="Privacy and timeless design" loading="lazy">
+          <figcaption>Quiet-luxury appearance</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/sign-in.png" alt="Futurity sign in screen" loading="lazy">
+          <figcaption>Biometric-ready sign in</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/home.png" alt="Home composer screen" loading="lazy">
+          <figcaption>Home composer &amp; golden rain</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/vault.png" alt="Vault with sealed capsules" loading="lazy">
+          <figcaption>The Vault with sealed countdowns</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="privacy" class="section">
+      <div class="section__head reveal">
+        <h2>Zero-knowledge by construction</h2>
+        <p>Every piece is small, auditable, and strictly separated between identity and encrypted capsules.</p>
+      </div>
+      <div class="arch reveal">
+        <div class="arch__node">
+          <strong>Your Device</strong>
+          <span>Android / Browser derives key &amp; seals with AES-256-GCM</span>
+        </div>
+        <div class="arch__arrow" aria-hidden="true">→</div>
+        <div class="arch__node">
+          <strong>Public Worker</strong>
+          <span>Sessions, invite signup, synced settings &amp; Web Vault</span>
+        </div>
+        <div class="arch__arrow" aria-hidden="true">→</div>
+        <div class="arch__node">
+          <strong>Private Worker</strong>
+          <span>Encrypted capsule index, per-minute delivery cron &amp; voice</span>
+        </div>
+        <div class="arch__arrow" aria-hidden="true">→</div>
+        <div class="arch__node">
+          <strong>Content-Free Nudge</strong>
+          <span>Optional Telegram ping without ever exposing text</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features split -->
+    <section id="features" class="section">
+      <div class="grid-2">
+        <article class="card reveal">
+          <span class="card__num">ANDROID APP</span>
+          <h3>Kotlin &amp; Jetpack Compose</h3>
+          <ul class="feature-list">
+            <li>Text and voice capsules up to 10 MB with offline outbox recovery</li>
+            <li>Fingerprint / device lock for both sign-in and vault access</li>
+            <li>Live Telegram Bot linking and runtime notification controls</li>
+            <li>Profile photo, display name, bio &amp; theme synced two-way with Web</li>
+            <li>Signed self-update checks straight from GitHub Releases</li>
+          </ul>
+        </article>
+        <article class="card reveal">
+          <span class="card__num">WEB VAULT</span>
+          <h3>Same vault in any browser</h3>
+          <ul class="feature-list">
+            <li>All 4 themes and full Arabic / English RTL &amp; LTR parity</li>
+            <li>Live next-capsule countdown hero, Timeline, and Insights</li>
+            <li>In-browser decryption and playback of voice capsules</li>
+            <li>Local auto-saved drafts, Print/PDF, Download .txt &amp; JSON export</li>
+            <li>Installable as a PWA with strict Content Security Policy</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="section">
+      <div class="cta reveal">
+        <h2>Write to someone who will be glad you did.</h2>
+        <p>Install the signed Android release or open the Web Vault directly in your browser.</p>
+        <div class="cta__actions">
+          <a class="btn btn--primary" href="https://github.com/abdullah4xx/futurity/releases/latest" target="_blank" rel="noopener">Get Latest APK</a>
+          <a class="btn" href="https://futurity.abdullah684u.workers.dev" target="_blank" rel="noopener">Launch Web Vault</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__in">
+      <span>Futurity — MIT License</span>
+      <div class="footer__links">
+        <a href="https://github.com/abdullah4xx/futurity" target="_blank" rel="noopener">Repository</a>
+        <a href="https://github.com/abdullah4xx/futurity/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="backend-spec.md">Backend Spec</a>
+        <a href="ar.html" lang="ar">النسخة العربية</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <button class="lightbox__close" id="lightbox-close" type="button" aria-label="Close preview">×</button>
+    <img id="lightbox-img" alt="">
+  </div>
+</body>
+</html>

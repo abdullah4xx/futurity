@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample data extraction rules file; uncomment and customize as necessary.
+   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   for details.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="false">
+        <include domain="sharedpref" path="futurity_boot_prefs.xml"/>
+        <include domain="sharedpref" path="futurity_ui_tours.xml"/>
+        <include domain="file" path="datastore/futurity.preferences_pb"/>
+        <include domain="file" path="futurity_backup_manifest.json"/>
+        <include domain="file" path="profile_avatar.jpg"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="futurity_boot_prefs.xml"/>
+        <include domain="sharedpref" path="futurity_ui_tours.xml"/>
+        <include domain="file" path="datastore/futurity.preferences_pb"/>
+        <include domain="file" path="futurity_backup_manifest.json"/>
+        <include domain="file" path="profile_avatar.jpg"/>
+    </device-transfer>
+</data-extraction-rules>

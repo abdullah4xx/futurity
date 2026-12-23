@@ -1,12 +1,12 @@
 package com.example
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.EnglishStrings
 import com.example.core.localization.LocalAppLanguage
@@ -17,28 +17,28 @@ import com.example.data.model.DeliveryStatus
 import com.example.data.model.MessageType
 import com.example.ui.screens.VaultScreen
 import com.example.ui.theme.FutureMeTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
- * Renders an opened capsule at phone width and writes a PNG into the unit-test report folder, so
- * the exact frame the device shows can be looked at instead of argued about.
+ * Reads the text layout of an opened capsule's body: how many lines it takes, and whether the
+ * layout overflowed the width it was given. A body that the device cuts mid-word at the card's
+ * edge must show up here either as one line or as a width overflow.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VaultBodyShotTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `write a frame of an opened capsule`() {
+    fun `an opened capsule body lays out on more than one line inside its width`() {
         val now = System.currentTimeMillis()
         val body = "A note sealed on the live page for the reveal test."
         val message = CapsuleMessage(
@@ -67,11 +67,19 @@ class VaultBodyShotTest {
         composeTestRule.onNodeWithTag("vault_card_msg_shot_1").performClick()
         composeTestRule.waitForIdle()
 
-        val image = composeTestRule.onNodeWithTag("vault_card_msg_shot_1").captureToImage().asAndroidBitmap()
-        val dir = File(System.getProperty("user.dir") ?: ".", "build/reports/tests/testDebugUnitTest")
-        dir.mkdirs()
-        val out = File(dir, "vault-body-shot.png")
-        out.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("SHOT_WRITTEN ${out.absolutePath} ${image.width}x${image.height}")
+        val node = composeTestRule.onNodeWithText(body).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        val action = node.config[SemanticsActions.GetTextLayoutResult]
+        assertTrue("no text layout result on the body node", action != null)
+        action!!.action!!.invoke(results)
+        val layout = results.first()
+        println(
+            "BODY_LAYOUT lines=${layout.lineCount} size=${layout.size.width}x${layout.size.height} " +
+                "overflowWidth=${layout.didOverflowWidth} overflowHeight=${layout.didOverflowHeight} " +
+                "visualOverflow=${layout.hasVisualOverflow} multiParagraphWidth=${layout.multiParagraph.width}"
+        )
+
+        assertTrue("the body should wrap onto more than one line", layout.lineCount > 1)
+        assertEquals("the body should not overflow its width", false, layout.didOverflowWidth)
     }
 }

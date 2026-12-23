@@ -68,8 +68,10 @@ repository:
    its username goes into `[vars]` as `TELEGRAM_BOT_USERNAME`.
 4. A webhook secret: `openssl rand -hex 32`. It becomes
    `TELEGRAM_WEBHOOK_SECRET`.
-5. Two random secrets for the public worker: `PASS_PEPPER` and `ADMIN_TOKEN`,
-   each from `openssl rand -hex 32`.
+5. Three random secrets for the public worker: `PASS_PEPPER`, `ADMIN_TOKEN`
+   and `SERVICE_TOKEN`, each from `openssl rand -hex 32`. `SERVICE_TOKEN` is the
+   shared secret that lets the private worker ask whether a username exists
+   before it links a Telegram chat to it; the same value goes on both workers.
 
 ## 3. The commands, in order
 
@@ -83,6 +85,7 @@ npx wrangler d1 migrations apply futureme-db --local
 npx wrangler d1 migrations apply futureme-db --remote
 npx wrangler secret put PASS_PEPPER                  # openssl rand -hex 32
 npx wrangler secret put ADMIN_TOKEN                  # openssl rand -hex 32
+npx wrangler secret put SERVICE_TOKEN                # openssl rand -hex 32, the same value on both workers
 npx wrangler deploy                                  # prints https://futurity.<subdomain>.workers.dev
 
 # ---------- private worker ----------
@@ -94,6 +97,8 @@ npx wrangler d1 migrations apply futureme-msg-db --remote
 npx wrangler secret put GITHUB_TOKEN
 npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
+npx wrangler secret put SERVICE_TOKEN                # the same value as the public worker's
+npx wrangler secret put ADMIN_TOKEN                  # POST /telegram/setup uses this one
 npx wrangler deploy                                  # prints https://futurity-private.<subdomain>.workers.dev
 
 # ---------- the Telegram webhook, once, after the private worker is live ----------

@@ -5,6 +5,7 @@ import { requireAuth, signup, login, me, logout, changePassword, deleteAccount }
 import { putKeys, readKeys } from "./keys.js";
 import { getSettings, putSettings } from "./settings.js";
 import { createInvites, listInvites, revokeInvite, listUsers } from "./admin.js";
+import { lookupUser } from "./lookup.js";
 import { joinPage } from "./join.js";
 
 const REVOKE_RE = /^\/admin\/invites\/(inv_[0-9a-f]{12})\/revoke$/;
@@ -63,6 +64,13 @@ export default {
       if (p === "/") {
         if (method !== "GET") return err("method_not_allowed");
         return json({ service: "futurity-accounts", version: 1, time: Date.now() });
+      }
+      // ---- service only ------------------------------------------------
+      // The private worker asks whether a username exists before it links a
+      // Telegram chat to it. Not a public route: SERVICE_TOKEN is required.
+      if (p === "/internal/user-lookup") {
+        if (method !== "POST") return err("method_not_allowed");
+        return await lookupUser(request, env);
       }
       if (p === "/health") {
         if (method !== "GET") return err("method_not_allowed");

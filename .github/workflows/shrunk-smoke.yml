@@ -62,8 +62,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
             mkdir -p shots
-            curl --fail --location --silent --show-error -o release.apk \
-              https://github.com/abdullah4xx/futurity/releases/latest/download/Futurity-update.apk
+            curl --fail --location --silent --show-error -o release.apk https://github.com/abdullah4xx/futurity/releases/latest/download/Futurity-update.apk
             adb install -r release.apk
             adb logcat -c
             adb shell am start -W -n com.futurity.app/com.example.MainActivity | tee launch.txt

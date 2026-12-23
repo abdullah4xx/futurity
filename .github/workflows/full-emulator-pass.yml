@@ -113,7 +113,7 @@ jobs:
           echo "RELEASE_TAG=${{ inputs.release_tag || github.event.client_payload.release_tag || 'latest' }}" >> "$GITHUB_ENV"
           echo "VARIANT=${{ inputs.variant || github.event.client_payload.variant || 'release' }}" >> "$GITHUB_ENV"
           find app/build/outputs/apk -name '*.apk' -print
-          if [ "${VARIANT:-release}" = "debug" ]; then
+          if ls app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
             dapk=app/build/outputs/apk/debug/app-debug.apk
             [ -f "$dapk" ] || dapk=$(ls app/build/outputs/apk/debug/*universal*.apk 2>/dev/null | head -1)
             [ -f "$dapk" ] || dapk=$(ls app/build/outputs/apk/debug/*x86_64*.apk 2>/dev/null | head -1)
@@ -143,7 +143,7 @@ jobs:
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$signer" sign --ks "$KEYSTORE_PATH" --ks-pass env:STORE_PASSWORD --ks-key-alias upload \
             --key-pass env:KEY_PASSWORD --out "$out" "$in"
-          if [ "${VARIANT:-release}" = "debug" ]; then
+          if ls app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
             echo "debug build: the test APK is signed with the same debug key, nothing to re-sign"
             exit 0
           fi

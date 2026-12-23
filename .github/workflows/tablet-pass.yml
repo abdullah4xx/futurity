@@ -5,6 +5,8 @@ name: Tablet layout pass
 # Remove this file when the tablet layout has been reviewed.
 
 on:
+  repository_dispatch:
+    types: [tablet-pass]
   workflow_dispatch:
     inputs:
       ref:

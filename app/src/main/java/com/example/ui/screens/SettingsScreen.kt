@@ -2197,7 +2197,7 @@ private fun FmSettingsTilesLayout(
                             icon = item.icon,
                             hasBadge = item.hasBadge,
                             isArabic = isArabic,
-                            tileHeight = if (columns >= 3) 196.dp else 132.dp,
+                            tileHeight = if (columns >= 3) 176.dp else 132.dp,
                             onClick = { onOpenSection(item.section) },
                             testTag = "settings_tile_${item.section.testKey}"
                         )

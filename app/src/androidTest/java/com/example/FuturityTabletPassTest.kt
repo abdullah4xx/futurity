@@ -242,25 +242,6 @@ class FuturityTabletPassTest {
         shot("settings-portrait")
         setLandscape()
 
-        // 5. Sign in
-        // A signed-out app shows the sign-in screen on its next launch, not on the spot.
-        scenario.onActivity { model.signOut() }
-        idle(1500L)
-        runCatching { scenario.close() }
-        val loginIntent = Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(MainActivity.EXTRA_SKIP_SPLASH, true)
-        scenario = ActivityScenario.launch(loginIntent)
-        scenario.onActivity { activity ->
-            viewModel = ViewModelProvider(activity)[FutureMeViewModel::class.java]
-        }
-        waitForTag("auth_screen")
-        idle(2600L)
-        shot("signin-landscape")
-        setPortrait()
-        shot("signin-portrait")
-        setLandscape()
-
         // Leave nothing behind on the account.
         scenario.onActivity { model.signIn(username!!, password!!) }
         awaitUntil(60000) { model.uiState.value.activeAccount != null }

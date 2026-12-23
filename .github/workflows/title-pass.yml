@@ -84,16 +84,21 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
             mkdir -p out/shots
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb wait-for-device
+            for i in $(seq 1 120); do
+              booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+              if [ "$booted" = "1" ]; then break; fi
+              sleep 3
+            done
+            adb shell getprop sys.boot_completed | tee out/boot.txt
+            adb install -r app/build/outputs/apk/debug/app-debug.apk || adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell pm grant com.futurity.app android.permission.RECORD_AUDIO || true
             adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put secure show_ime_with_hard_keyboard 0 || true
             adb logcat -c
-            timeout 1800 adb shell am instrument -w -r \
-              -e class com.example.FuturityTitlePassTest \
-              com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            timeout 1800 adb shell am instrument -w -r -e class com.example.FuturityTitlePassTest com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
             adb pull /sdcard/Android/data/com.futurity.app/files/shots out/shots || true
             adb pull /sdcard/Android/data/com.futurity.app/files/results.txt out/results.txt || true
             adb logcat -d -s TitlePass:* > out/titlepass-logcat.txt || true

@@ -42,8 +42,11 @@ jobs:
           mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/24.0"
           manager="$sdk/cmdline-tools/24.0/bin/sdkmanager"
           (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > "$RUNNER_TEMP/android-licenses.log")
-          "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
+          "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools' 'emulator'
+          ln -sfn "$sdk/cmdline-tools/24.0" "$sdk/cmdline-tools/latest"
           printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+          # The emulator action shells out to sdkmanager and adb by name, so they must be on PATH.
+          printf '%s\n' "$sdk/cmdline-tools/24.0/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
       - name: Cache Gradle
         uses: actions/cache@v4
         with:

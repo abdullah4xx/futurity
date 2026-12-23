@@ -156,11 +156,14 @@ import com.example.ui.theme.LocalFmPalette
 import com.example.ui.theme.LocalUseSystemFont
 import com.example.ui.theme.appDisplayFontFamily
 import com.example.ui.theme.appSupportingFontFamily
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.media.MediaDataSource
 import com.example.data.model.DeliveryStatus
+import java.io.File
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -207,6 +210,7 @@ fun VaultScreen(
     var activePlayingId by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var voiceSource by remember { mutableStateOf<MemoryVoiceSource?>(null) }
+    var voiceFile by remember { mutableStateOf<File?>(null) }
     var playbackProgress by remember { mutableFloatStateOf(0f) }
     var playbackPositionMs by remember { mutableLongStateOf(0L) }
     var playbackDurationMs by remember { mutableLongStateOf(0L) }
@@ -250,6 +254,8 @@ fun VaultScreen(
         mediaPlayer = null
         voiceSource?.close()
         voiceSource = null
+        voiceFile?.let { runCatching { it.delete() } }
+        voiceFile = null
         activePlayingId = null
         playbackProgress = 0f
         playbackPositionMs = 0L
@@ -350,14 +356,26 @@ fun VaultScreen(
                 statusNotice = strings.vaultVoicePlayError
                 return@launch
             }
+            // Some phone decoders take an in-memory data source, prepare without an error, and then
+            // play nothing. The recording goes to a cache file first and is played from that path,
+            // and the in-memory source stays as the fallback for a device that cannot open the file.
+            val playbackFile = withContext(Dispatchers.IO) {
+                runCatching {
+                    File(context.cacheDir, "voice_playback_${msg.id}.m4a").also { it.writeBytes(bytes) }
+                }.getOrNull()
+            }
             val source = MemoryVoiceSource(bytes)
             var player: MediaPlayer? = null
+            var prepared = false
             try {
                 val newPlayer = MediaPlayer().also { player = it }
                 voiceSource = source
+                voiceFile = playbackFile
                 mediaPlayer = newPlayer
                 activePlayingId = msg.id
-                newPlayer.setDataSource(source)
+                val fromFile = playbackFile != null &&
+                    runCatching { newPlayer.setDataSource(playbackFile.absolutePath) }.isSuccess
+                if (!fromFile) newPlayer.setDataSource(source)
                 newPlayer.setOnCompletionListener { if (mediaPlayer === it) releaseVoice() }
                 newPlayer.setOnErrorListener { broken, _, _ ->
                     if (mediaPlayer === broken) releaseVoice()
@@ -365,6 +383,7 @@ fun VaultScreen(
                     true
                 }
                 newPlayer.setOnPreparedListener {
+                    prepared = true
                     if (mediaPlayer === it) {
                         playbackDurationMs = it.duration.toLong().coerceAtLeast(0L)
                         playbackPositionMs = 0L
@@ -373,6 +392,12 @@ fun VaultScreen(
                     }
                 }
                 newPlayer.prepareAsync()
+                // A decoder that never prepares must not leave the card silent and unexplained.
+                delay(5_000L)
+                if (!prepared && mediaPlayer === newPlayer) {
+                    releaseVoice()
+                    statusNotice = strings.vaultVoicePlayError
+                }
             } catch (_: Exception) {
                 if (mediaPlayer === player) releaseVoice() else source.close()
                 statusNotice = strings.vaultVoicePlayError

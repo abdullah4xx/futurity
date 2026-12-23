@@ -95,17 +95,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
             mkdir -p out/shots
-            # The app ships one APK per CPU, so the emulator gets the x86_64 build.
-            echo "apks on disk:"; find app/build/outputs/apk -name '*.apk' || true
-            main_apk=$(find app/build/outputs/apk/debug -name '*.apk' | grep -E 'x86_64|universal' | head -1)
-            [ -z "$main_apk" ] && main_apk=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
-            test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' | grep -E 'x86_64|universal' | head -1)
-            [ -z "$test_apk" ] && test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1)
-            echo "installing $main_apk and $test_apk"
-            test -f "$main_apk" || { echo "no app apk built"; exit 1; }
-            test -f "$test_apk" || { echo "no test apk built"; exit 1; }
-            adb install -r "$main_apk"
-            adb install -r "$test_apk"
+            # One line on purpose: the action runs each line in its own shell, so variables
+            # only survive inside a single line. The app ships one APK per CPU now.
+            echo "apks on disk:"; find app/build/outputs/apk -name '*.apk'
+            main_apk=$(find app/build/outputs/apk/debug -name '*.apk' | grep -E 'x86_64|universal' | head -1); [ -z "$main_apk" ] && main_apk=$(find app/build/outputs/apk/debug -name '*.apk' | head -1); test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1); echo "installing $main_apk and $test_apk"; adb install -r "$main_apk"; adb install -r "$test_apk"
             adb shell pm grant com.futurity.app android.permission.RECORD_AUDIO || true
             adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
             adb shell settings put global window_animation_scale 0 || true

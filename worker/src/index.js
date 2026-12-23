@@ -5,8 +5,22 @@ import { requireAuth, signup, login, me, logout, changePassword, deleteAccount }
 import { putKeys, readKeys } from "./keys.js";
 import { getSettings, putSettings } from "./settings.js";
 import { createInvites, listInvites, revokeInvite, listUsers } from "./admin.js";
+import { joinPage } from "./join.js";
 
 const REVOKE_RE = /^\/admin\/invites\/(inv_[0-9a-f]{12})\/revoke$/;
+
+// Android App Links: the join page and the app claim the same host, and this
+// file is what makes the phone open the link in the app instead of a browser.
+// The fingerprint is the Futurity release key, the same one the release
+// workflow checks every APK against.
+const ASSET_LINKS = [{
+  relation: ["delegate_permission/common.handle_all_urls"],
+  target: {
+    namespace: "android_app",
+    package_name: "com.futurity.app",
+    sha256_cert_fingerprints: ["E0:56:51:06:A6:AE:F2:04:A4:B5:B5:83:9E:D9:A0:6E:53:40:FE:FB:A3:36:81:EB:3A:5C:CB:C5:90:FF:2D:74"],
+  },
+}];
 
 // Only the three calls the vault page makes are forwarded. The proxy is not a
 // tunnel: the path set is closed, and the private worker still resolves the
@@ -61,6 +75,18 @@ export default {
           privateBaseUrl: env.PRIVATE_BASE_URL,
           minAppVersion: env.MIN_APP_VERSION || "1.0.0",
         });
+      }
+
+      if (p === "/.well-known/assetlinks.json") {
+        if (method !== "GET") return err("method_not_allowed");
+        return json(ASSET_LINKS);
+      }
+
+      // A link that carries an invite code. GET only, and it never spends the
+      // code: the page reads the row, signup is still the only thing that uses it.
+      if (p === "/join" || p.startsWith("/join/")) {
+        if (method !== "GET") return err("method_not_allowed");
+        return await joinPage(request, env);
       }
 
       if (p === "/auth/signup") {

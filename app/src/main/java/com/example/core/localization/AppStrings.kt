@@ -836,14 +836,28 @@ class AppStrings(
         get() = if (language == AppLanguage.AR) "مشاركة" else "Share"
     val inviteShareSubject: String
         get() = if (language == AppLanguage.AR) "دعوة للانضمام إلى Futurity" else "Invitation to join Futurity"
+    /** The share action sends the link, not the bare code: the code travels inside it. */
     val inviteShareBody: (String) -> String
-        get() = { code ->
+        get() = { link ->
             if (language == AppLanguage.AR) {
-                "دعوتك الخاصة للانضمام إلى Futurity: $code\nسجّل حسابك من هنا: https://futurity.abdullah684u.workers.dev"
+                "انضم إليّ على Futurity من الرابط ده:\n$link\nالكود جوّه الرابط، مش هتحتاج تكتبه."
             } else {
-                "Your private invite code for Futurity: $code\nSign up at: https://futurity.abdullah684u.workers.dev"
+                "Join me on Futurity:\n$link\nThe code is inside the link, so you will not have to type it."
             }
         }
+    val inviteShareLinkLabel: String
+        get() = if (language == AppLanguage.AR) "الرابط اللي هيتبعت" else "The link that gets sent"
+    /** Shown on the sign-in screen when the app was opened from an invite link. */
+    val inviteLinkAppliedTitle: String
+        get() = if (language == AppLanguage.AR) "الدعوة جاهزة" else "Invite applied"
+    val inviteLinkAppliedBody: String
+        get() = if (language == AppLanguage.AR) {
+            "الرابط جاب الكود معاه، فهيتحط لوحده في صفحة التسجيل. كمّل من هناك عشان تعمل حسابك."
+        } else {
+            "The link brought the code with it, so the sign-up page fills it in for you. Continue there to create your account."
+        }
+    val inviteLinkContinue: String
+        get() = if (language == AppLanguage.AR) "كمّل التسجيل" else "Continue sign-up"
     val inviteListTitle: String
         get() = if (language == AppLanguage.AR) "الأكواد" else "Codes"
     val inviteNoCodesYet: String

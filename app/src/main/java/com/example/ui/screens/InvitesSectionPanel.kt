@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.example.core.localization.AppStrings
 import com.example.core.localization.LocalAppLanguage
 import com.example.core.localization.LocalAppStrings
+import com.example.core.util.JoinLink
 import com.example.data.model.InviteCodeItem
 import com.example.data.remote.ApiFailure
 import com.example.ui.components.FmSculptedButton
@@ -124,11 +125,15 @@ fun InvitesSectionPanel(
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
+    // The share action sends the link, not the bare code: the link carries the
+    // code, so the person who opens it never types one. A code that is not on
+    // this screen in plaintext cannot be turned into a link, which is why only
+    // the code just created offers this.
     val share: (String) -> Unit = { code ->
         val send = Intent().apply {
             action = Intent.ACTION_SEND
             putExtra(Intent.EXTRA_SUBJECT, strings.inviteShareSubject)
-            putExtra(Intent.EXTRA_TEXT, strings.inviteShareBody(code))
+            putExtra(Intent.EXTRA_TEXT, strings.inviteShareBody(JoinLink.joinUrl(code)))
             type = "text/plain"
         }
         context.startActivity(Intent.createChooser(send, strings.inviteShareSubject))
@@ -178,6 +183,19 @@ fun InvitesSectionPanel(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.sp,
                         color = palette.accentSpecular
+                    )
+                    Text(
+                        text = strings.inviteShareLinkLabel,
+                        fontFamily = supportingFamily,
+                        fontSize = 10.5.sp,
+                        color = palette.textMuted
+                    )
+                    Text(
+                        text = JoinLink.joinUrl(item.code),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = palette.textSecondary,
+                        modifier = Modifier.testTag("new_invite_link")
                     )
                     Text(
                         text = strings.inviteCreatedHint,
@@ -284,6 +302,8 @@ fun InvitesSectionPanel(
                     InviteCodeRow(
                         item = item,
                         onRequestRevoke = { pendingRevoke = item },
+                        onCopy = copy,
+                        onShare = share,
                         strings = strings,
                         supportingFamily = supportingFamily
                     )
@@ -364,6 +384,8 @@ fun InvitesSectionPanel(
 private fun InviteCodeRow(
     item: InviteCodeItem,
     onRequestRevoke: () -> Unit,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
     strings: AppStrings,
     supportingFamily: FontFamily
 ) {
@@ -398,6 +420,33 @@ private fun InviteCodeRow(
             color = statusColor
         )
         if (item.isAvailable) {
+            // A code whose plaintext is on screen can be copied and shared as a
+            // link. The list only ever carries the masked hint, so this stays
+            // absent for every code that was created on another day.
+            if (item.canReveal) {
+                IconButton(
+                    onClick = { onCopy(item.code) },
+                    modifier = Modifier.size(36.dp).testTag("copy_invite_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = FmIcons.Check,
+                        contentDescription = strings.inviteCopyButton,
+                        tint = palette.textMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                IconButton(
+                    onClick = { onShare(item.code) },
+                    modifier = Modifier.size(36.dp).testTag("share_invite_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = FmIcons.Send,
+                        contentDescription = strings.inviteShareButton,
+                        tint = palette.accentPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
             IconButton(
                 onClick = onRequestRevoke,
                 modifier = Modifier.size(36.dp).testTag("revoke_invite_${item.id}")

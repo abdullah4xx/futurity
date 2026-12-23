@@ -127,6 +127,7 @@ import com.example.ui.components.FmSunburstIcon
 import com.example.ui.components.GoldenRainCascadeOverlay
 import com.example.ui.theme.CaveatFamily
 import com.example.ui.theme.FmIcons
+import com.example.core.util.JoinLink
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmRadius
 import com.example.ui.theme.LocalFmPalette
@@ -156,7 +157,8 @@ fun AuthScreen(
     onCompleteBiometricEnrollment: ((Boolean) -> Unit)? = null,
     onBiometricSignIn: (() -> Unit)? = null,
     onClearBiometricCredentials: (() -> Unit)? = null,
-    onLanguageChange: ((AppLanguage) -> Unit)? = null
+    onLanguageChange: ((AppLanguage) -> Unit)? = null,
+    pendingInviteCode: String? = null
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -172,7 +174,10 @@ fun AuthScreen(
 
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val signupUrl = "https://futurity.abdullah684u.workers.dev/"
+    // A tapped invite link arrives with its code; the sign-up page is opened with
+    // the code already in it, so the person never types it.
+    val appliedInvite = JoinLink.normalized(pendingInviteCode)
+    val signupUrl = JoinLink.signupUrl(appliedInvite)
 
     val openSignupUrl: () -> Unit = {
         try {
@@ -695,6 +700,62 @@ fun AuthScreen(
                         ),
                         color = palette.error
                     )
+                }
+            }
+
+            if (appliedInvite != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.surfaceElevated.copy(alpha = 0.72f))
+                        .border(
+                            width = 1.dp,
+                            color = palette.accentPrimary.copy(alpha = 0.42f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .testTag("auth_invite_applied_card"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = FmIcons.Check,
+                        contentDescription = null,
+                        tint = palette.accentPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.inviteLinkAppliedTitle,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = supportingFamily,
+                                fontSize = if (isArabic) 13.sp else 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = JoinLink.display(appliedInvite),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 14.sp,
+                                letterSpacing = 1.sp
+                            ),
+                            color = palette.accentSpecular,
+                            modifier = Modifier.testTag("auth_invite_applied_code")
+                        )
+                        Text(
+                            text = strings.inviteLinkAppliedBody,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = supportingFamily,
+                                fontSize = if (isArabic) 12.sp else 11.5.sp,
+                                lineHeight = 16.sp
+                            ),
+                            color = palette.textMuted
+                        )
+                    }
                 }
             }
 

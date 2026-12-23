@@ -45,6 +45,7 @@ import com.example.core.localization.LocalAppStrings
 import com.example.core.notifications.FuturityDeliveryNotifier
 import com.example.core.util.DeleteAuthHelper
 import com.example.core.util.FuturityBootPrefs
+import com.example.core.util.JoinLink
 import com.example.data.model.AppThemeStyle
 import com.example.data.model.DeliveryStatus
 import com.example.ui.screens.AuthScreen
@@ -64,6 +65,9 @@ import kotlinx.coroutines.delay
 class MainActivity : FragmentActivity() {
     private val openVaultSignal = androidx.compose.runtime.mutableStateOf(false)
 
+    /** The code from a tapped invite link, until the app is closed. */
+    private val joinInviteCode = androidx.compose.runtime.mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         splashScreen.setOnExitAnimationListener { splashView -> splashView.remove() }
@@ -71,6 +75,7 @@ class MainActivity : FragmentActivity() {
         if (intent?.getBooleanExtra(FuturityDeliveryNotifier.EXTRA_OPEN_VAULT, false) == true) {
             openVaultSignal.value = true
         }
+        joinInviteCode.value = JoinLink.codeFromUrl(intent?.dataString)
         val bootTheme = FuturityBootPrefs.loadThemeStyle(this) ?: AppThemeStyle.BLACK_GOLD
         val isBootLight = bootTheme == AppThemeStyle.WHITE_GOLD || bootTheme == AppThemeStyle.WHITE_SILVER
         val bootBgColor = when (bootTheme) {
@@ -91,7 +96,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             FutureMeApp(
                 pendingOpenVault = openVaultSignal.value,
-                onConsumeOpenVault = { openVaultSignal.value = false }
+                onConsumeOpenVault = { openVaultSignal.value = false },
+                pendingInviteCode = joinInviteCode.value
             )
         }
     }
@@ -102,6 +108,7 @@ class MainActivity : FragmentActivity() {
         if (intent.getBooleanExtra(FuturityDeliveryNotifier.EXTRA_OPEN_VAULT, false)) {
             openVaultSignal.value = true
         }
+        JoinLink.codeFromUrl(intent.dataString)?.let { joinInviteCode.value = it }
     }
 }
 
@@ -109,7 +116,8 @@ class MainActivity : FragmentActivity() {
 fun FutureMeApp(
     viewModel: FutureMeViewModel = viewModel(),
     pendingOpenVault: Boolean = false,
-    onConsumeOpenVault: () -> Unit = {}
+    onConsumeOpenVault: () -> Unit = {},
+    pendingInviteCode: String? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
@@ -287,7 +295,8 @@ fun FutureMeApp(
                                 },
                                 onBiometricSignIn = { viewModel.signInWithBiometrics() },
                                 onClearBiometricCredentials = { viewModel.clearBiometricCredentials() },
-                                onLanguageChange = viewModel::updateLanguage
+                                onLanguageChange = viewModel::updateLanguage,
+                                pendingInviteCode = pendingInviteCode
                             )
                         }
 

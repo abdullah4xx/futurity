@@ -21,7 +21,31 @@
             android:exported="true"
             android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.Futurity.Splash" />
+            android:theme="@style/Theme.Futurity.Splash">
+
+            <!-- An invite link: the code travels inside it, so the person never types it.
+                 autoVerify asks Android to check /.well-known/assetlinks.json on the
+                 worker; once it does, the link opens here instead of in a browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="futurity.abdullah684u.workers.dev"
+                    android:pathPrefix="/join/" />
+            </intent-filter>
+
+            <!-- The same link when it is written as futurity://join/FM-XXXX-XXXX. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="futurity"
+                    android:host="join" />
+            </intent-filter>
+        </activity>
 
         <activity-alias
             android:name=".LauncherBlackGold"

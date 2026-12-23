@@ -254,8 +254,16 @@ async function boot() {
   bindSettings();
   bindShortcuts();
 
+  const invited = inviteFromUrl();
   const token = readToken();
   if (!token) {
+    if (invited) {
+      show("view-signup");
+      $("signup-invite").value = invited;
+      paintInviteState();
+      $("signup-username").focus();
+      return;
+    }
     show("view-auth");
     $("login-username").focus();
     return;
@@ -417,18 +425,44 @@ function paintInviteState() {
   hint.classList.toggle("is-error", full && !ok);
 }
 
+// "fm 7k3q 9wxd", "7K3Q9WXD" and "FM-7K3Q-9WXD" all become FM-7K3Q-9WXD.
+function formatInvite(raw) {
+  let v = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (v.length <= 2) return v;
+  if (v.startsWith("FM")) v = v.slice(2);
+  const body = v.slice(0, 8);
+  const parts = ["FM"];
+  if (body.length) parts.push(body.slice(0, 4));
+  if (body.length > 4) parts.push(body.slice(4));
+  return parts.join("-");
+}
+
+// A join link is /join/<code>, which lands here as ?invite=<code>. The code is
+// applied to the signup form and taken out of the address bar, so it is not
+// left in the URL, in history, or in a referrer.
+function inviteFromUrl() {
+  let url;
+  try {
+    url = new URL(window.location.href);
+  } catch (e) {
+    return "";
+  }
+  const raw = url.searchParams.get("invite");
+  if (!raw) return "";
+  url.searchParams.delete("invite");
+  const query = url.searchParams.toString();
+  try {
+    window.history.replaceState({}, "", url.pathname + (query ? `?${query}` : "") + url.hash);
+  } catch (e) {
+    // A browser that refuses replaceState still gets the code in the field.
+  }
+  const formatted = formatInvite(raw);
+  return INVITE_SHAPE.test(formatted) ? formatted : "";
+}
+
 function bindInviteKey() {
   const input = $("signup-invite");
-  const format = (raw) => {
-    let v = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (v.length <= 2) return v;
-    if (v.startsWith("FM")) v = v.slice(2);
-    const body = v.slice(0, 8);
-    const parts = ["FM"];
-    if (body.length) parts.push(body.slice(0, 4));
-    if (body.length > 4) parts.push(body.slice(4));
-    return parts.join("-");
-  };
+  const format = formatInvite;
   input.addEventListener("input", () => {
     const atEnd = input.selectionStart === input.value.length;
     const next = format(input.value);

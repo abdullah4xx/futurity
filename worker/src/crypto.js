@@ -95,3 +95,7 @@ export function normalizeInvite(raw) {
 export const inviteShapeOk = (c) => /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{8}$/.test(c);
 
 export const codeHint = (code) => `FM-${code.slice(3, 7)}-****`;
+
+// The normalised eight characters written the way a person reads them:
+// "7K3Q9WXD" becomes "FM-7K3Q-9WXD".
+export const displayInvite = (code) => `FM-${String(code).slice(0, 4)}-${String(code).slice(4)}`;

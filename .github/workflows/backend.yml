@@ -27,7 +27,7 @@ jobs:
           node-version: '22'
       - name: Public worker tests
         working-directory: worker
-        run: node --test test/crypto-vectors.test.mjs test/helpers.test.mjs test/web-crypto.test.mjs
+        run: node --test test/crypto-vectors.test.mjs test/helpers.test.mjs test/web-crypto.test.mjs test/join.test.mjs
       - name: Private worker tests
         working-directory: worker-private
         run: node --test test/paths.test.mjs test/telegram.test.mjs

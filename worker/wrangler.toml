@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 # every JSON path below is claimed by the worker before the asset layer sees it.
 [assets]
 directory = "./web"
-run_worker_first = ["/health", "/config", "/auth/*", "/settings", "/admin/*", "/letters/*"]
+run_worker_first = ["/health", "/config", "/auth/*", "/settings", "/admin/*", "/letters/*", "/join", "/join/*", "/.well-known/assetlinks.json"]
 
 # The letters live on the private worker. The page calls /letters/* on its own
 # origin and this binding forwards the call, so the browser never needs CORS.

@@ -423,7 +423,8 @@ fun FutureMeApp(
                                 onArchiveMessage = viewModel::archiveMessage,
                                 onBack = { viewModel.navigateBack() },
                                 onDeleteMessage = { id -> viewModel.deleteMessage(id, "") },
-                                openVoice = viewModel::openVoice,
+                                openVoice = viewModel::openVoiceDetailed,
+                                onRetryVoiceUpload = { viewModel.retryVoiceUpload() },
                                 onRefreshVault = { viewModel.refreshVaultNow() },
                                 initialFocusId = state.vaultFocusId,
                                 onConsumeInitialFocus = viewModel::consumeVaultFocus

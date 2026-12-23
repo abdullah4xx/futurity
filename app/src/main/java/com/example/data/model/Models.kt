@@ -229,3 +229,9 @@ data class TelegramLinkCode(
     val deepLink: String,
     val expiresAt: Long
 )
+
+
+/** Why a voice capsule could not be handed to the player, so the card can say something true. */
+enum class VoiceOpenState { READY, PENDING, MISSING, FAILED }
+
+data class VoiceOpenResult(val state: VoiceOpenState, val bytes: ByteArray? = null)

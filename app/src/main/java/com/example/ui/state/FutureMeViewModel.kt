@@ -732,6 +732,19 @@ class FutureMeViewModel(application: Application) : AndroidViewModel(application
     suspend fun createInvite(note: String, expiresInDays: Int = 30): Result<com.example.data.model.InviteCodeItem> = dataStore.createInvite(note, expiresInDays)
     suspend fun revokeInvite(inviteId: String): Result<Unit> = dataStore.revokeInvite(inviteId)
 
+    suspend fun openVoiceDetailed(messageId: String): com.example.data.model.VoiceOpenResult {
+        val owner = _uiState.value.activeAccount?.id
+            ?: return com.example.data.model.VoiceOpenResult(com.example.data.model.VoiceOpenState.FAILED)
+        return recoverably { dataStore.openVoiceResult(owner, messageId) }
+            ?: com.example.data.model.VoiceOpenResult(com.example.data.model.VoiceOpenState.FAILED)
+    }
+
+    /** Re-sends anything still waiting, including a voice capsule whose upload failed, then pulls. */
+    suspend fun retryVoiceUpload() {
+        recoverably { dataStore.retryPendingUploads() }
+        recoverably { dataStore.syncVaultNow() }
+    }
+
     suspend fun openVoice(messageId: String): ByteArray? {
         val owner = _uiState.value.activeAccount?.id ?: return null
         return recoverably { dataStore.openVoice(owner, messageId) }

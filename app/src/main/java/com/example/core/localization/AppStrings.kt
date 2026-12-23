@@ -273,6 +273,8 @@ class AppStrings(
     val vaultDeleteTitle: String,
     val vaultDeleteBody: String,
     val vaultVoicePlayError: String,
+    val vaultVoiceStillSending: String,
+    val vaultVoiceUnavailable: String,
     val vaultSealedToast: String,
     // Months & weekdays
     val months: List<String>,
@@ -1196,6 +1198,8 @@ val EnglishStrings = AppStrings(
     vaultDeleteTitle = "Delete sealed capsule?",
     vaultDeleteBody = "This message will be permanently removed from your vault.",
     vaultVoicePlayError = "Audio file is unavailable on this device.",
+    vaultVoiceStillSending = "The recording is still being saved. Give it a moment, then tap play again.",
+    vaultVoiceUnavailable = "The server does not have this recording yet. It will appear once the capsule finishes sending.",
     vaultSealedToast = "Sealed inside your vault",
     months = listOf(
         "January", "February", "March", "April", "May", "June",
@@ -1464,6 +1468,8 @@ val ArabicStrings = AppStrings(
     vaultDeleteTitle = "حذف الرسالة المختومة؟",
     vaultDeleteBody = "سيتم حذف هذه الرسالة نهائياً ولن تتمكن من استعادتها.",
     vaultVoicePlayError = "ملف التسجيل الصوتي غير متاح.",
+    vaultVoiceStillSending = "التسجيل لسه بيتحفظ. استنى لحظة وجرب تشغيله تاني.",
+    vaultVoiceUnavailable = "التسجيل لسه موصلش للسيرفر. هيبقى متاح أول ما الكبسولة تخلص إرسال.",
     vaultSealedToast = "خُتمت رسالتك داخل الخزنة",
     months = listOf(
         "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",

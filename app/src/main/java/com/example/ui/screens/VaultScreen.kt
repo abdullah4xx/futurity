@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.data.model.VoiceOpenState
+import com.example.data.model.VoiceOpenResult
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.LinearGradient
@@ -187,7 +189,8 @@ fun VaultScreen(
     modifier: Modifier = Modifier,
     archivedIds: Set<String> = emptySet(),
     onArchiveMessage: (String) -> Unit = {},
-    openVoice: suspend (String) -> ByteArray? = { null },
+    openVoice: suspend (String) -> VoiceOpenResult = { VoiceOpenResult(VoiceOpenState.FAILED) },
+    onRetryVoiceUpload: suspend () -> Unit = {},
     onRefreshVault: suspend () -> Unit = {},
     initialFocusId: String? = null,
     onConsumeInitialFocus: () -> Unit = {},
@@ -351,9 +354,16 @@ fun VaultScreen(
         releaseVoice()
         if (stop) return
         voiceJob = voiceScope.launch {
-            val bytes = openVoice(msg.id)
+            val opened = openVoice(msg.id)
+            val bytes = opened.bytes
             if (bytes == null) {
-                statusNotice = strings.vaultVoicePlayError
+                statusNotice = when (opened.state) {
+                    VoiceOpenState.PENDING -> strings.vaultVoiceStillSending
+                    VoiceOpenState.MISSING -> strings.vaultVoiceUnavailable
+                    else -> strings.vaultVoicePlayError
+                }
+                // A capsule the server has not confirmed yet is worth another send attempt right away.
+                if (opened.state == VoiceOpenState.PENDING) runCatching { onRetryVoiceUpload() }
                 return@launch
             }
             // Some phone decoders take an in-memory data source, prepare without an error, and then
@@ -393,7 +403,7 @@ fun VaultScreen(
                 }
                 newPlayer.prepareAsync()
                 // A decoder that never prepares must not leave the card silent and unexplained.
-                delay(5_000L)
+                delay(8_000L)
                 if (!prepared && mediaPlayer === newPlayer) {
                     releaseVoice()
                     statusNotice = strings.vaultVoicePlayError

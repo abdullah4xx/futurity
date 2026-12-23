@@ -144,7 +144,7 @@ class FuturityTelegramLinkTest {
         assertTrue("the row should not claim the app is disconnected", rowSaysNotConnected == 0)
 
         log("step 7 the server now knows this account asked for a code")
-        val status = runCatching { vm.getTelegramLink() }.getOrNull()
-        log("link status after asking: ${status?.getOrNull()}")
+        val status = kotlinx.coroutines.runBlocking { vm.getTelegramLink() }
+        log("link status after asking: ${status.getOrNull()}")
     }
 }

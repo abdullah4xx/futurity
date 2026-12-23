@@ -91,16 +91,16 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$TAG" = "latest" ]; then
-            api=$(curl --fail --silent --show-error https://api.github.com/repos/abdullah4xx/futurity/releases/latest)
-            tag=$(printf '%s' "$api" | jq -r '.tag_name')
-            url=$(printf '%s' "$api" | jq -r 'if any(.assets[]; .name == "Futurity-latest.apk") then (.assets[] | select(.name == "Futurity-latest.apk") | .browser_download_url) else .assets[0].browser_download_url end')
+            url="https://github.com/abdullah4xx/futurity/releases/latest/download/Futurity-latest.apk"
           else
-            tag="$TAG"
-            url="https://github.com/abdullah4xx/futurity/releases/download/${tag}/Futurity-latest.apk"
+            url="https://github.com/abdullah4xx/futurity/releases/download/${TAG}/Futurity-latest.apk"
           fi
-          echo "Testing release $tag"
-          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-          curl --fail --silent --show-error --location "$url" -o "$RUNNER_TEMP/futurity-release.apk"
+          # The effective URL carries the tag, so no API call (and no rate limit) is involved.
+          effective=$(curl -s -o /dev/null -w '%{url_effective}' -L "$url" || true)
+          tag=$(printf '%s' "$effective" | sed -n 's#.*/download/\([^/]*\)/.*#\1#p')
+          echo "Testing release ${tag:-$TAG}"
+          echo "RELEASE_TAG=${tag:-$TAG}" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --location --retry 3 "$url" -o "$RUNNER_TEMP/futurity-release.apk"
           ls -l "$RUNNER_TEMP/futurity-release.apk"
           sha256sum "$RUNNER_TEMP/futurity-release.apk" | tee "$RUNNER_TEMP/release-apk.sha256"
       - name: Sign the instrumentation APK with the release key

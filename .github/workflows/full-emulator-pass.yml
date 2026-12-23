@@ -143,7 +143,8 @@ jobs:
             adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
             adb shell settings put global window_animation_scale 0 || true
             adb logcat -c
-            adb shell am instrument -w -r -e class "$TEST_CLASS" -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            timeout 1500 adb shell am instrument -w -r -e class "$TEST_CLASS" -e timeout_msec 1200000 -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/results.txt out/results.txt || true
             adb logcat -d -s FullPass:* > out/fullpass-logcat.txt || true
             adb logcat -d > out/logcat-full.txt || true
             adb shell pm list packages | grep futurity | tee out/packages.txt || true

@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -185,6 +186,8 @@ fun VaultScreen(
     onArchiveMessage: (String) -> Unit = {},
     openVoice: suspend (String) -> ByteArray? = { null },
     onRefreshVault: suspend () -> Unit = {},
+    initialFocusId: String? = null,
+    onConsumeInitialFocus: () -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -413,6 +416,16 @@ fun VaultScreen(
             .sortedByDescending { it.deliveryAtMillis }
     }
     val displayedMessages = if (showingArchived) archivedMessages else vaultMessages
+
+    // A notification for one capsule opens the vault on that capsule. If it is gone by the time the
+    // person taps, the vault still opens, at the top, and nothing fails.
+    val listState = rememberLazyListState()
+    LaunchedEffect(initialFocusId, displayedMessages) {
+        val id = initialFocusId ?: return@LaunchedEffect
+        val index = displayedMessages.indexOfFirst { it.id == id }
+        if (index > 0) listState.animateScrollToItem(index)
+        onConsumeInitialFocus()
+    }
     val lockedCount = remember(vaultMessages) {
         vaultMessages.count { it.status != DeliveryStatus.DELIVERED }
     }
@@ -650,6 +663,7 @@ fun VaultScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)

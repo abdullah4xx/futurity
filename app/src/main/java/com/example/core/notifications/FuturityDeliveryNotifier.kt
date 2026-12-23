@@ -66,7 +66,7 @@ object FuturityDeliveryNotifier {
         val fresh = messages.filter { it.status == DeliveryStatus.DELIVERED && it.id !in seen }
         if (fresh.isEmpty()) return
         markIdsNotified(context, fresh.map { it.id })
-        postDeliveryNotification(context.applicationContext, fresh.size, language)
+        postDeliveryNotification(context.applicationContext, fresh.size, language, fresh.lastOrNull()?.id)
     }
 
     fun scheduleNextDueCheck(context: Context, messages: List<CapsuleMessage>) {
@@ -103,7 +103,16 @@ object FuturityDeliveryNotifier {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(UNIQUE_WORK_NAME)
     }
 
-    internal fun postDeliveryNotification(context: Context, count: Int, language: AppLanguage) {
+    /**
+     * [capsuleId] is the capsule the tap should open. With more than one fresh capsule the newest
+     * is opened and the rest are one scroll away in the vault.
+     */
+    internal fun postDeliveryNotification(
+        context: Context,
+        count: Int,
+        language: AppLanguage,
+        capsuleId: String? = null
+    ) {
         if (!canPostNotifications(context)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureChannel(context, manager, language)
@@ -118,10 +127,12 @@ object FuturityDeliveryNotifier {
             else "You have $count capsules ready in the Vault — tap to reveal."
         }
 
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_OPEN_VAULT, true)
-        }
+        // Tapping it opens the vault on the capsule that arrived, not the vault's front door.
+        val launchIntent = NotificationTarget.intent(
+            context,
+            if (capsuleId.isNullOrBlank()) NotificationTarget.VAULT else NotificationTarget.CAPSULE,
+            capsuleId
+        )
         val pendingIntent = PendingIntent.getActivity(
             context,
             NOTIF_ID,
@@ -208,7 +219,7 @@ class FuturityDeliveryCheckWorker(
             val fresh = newlyDelivered.filter { it.id !in seen }
             if (fresh.isNotEmpty()) {
                 prefsStore.edit().putStringSet("notified_message_ids", (seen + fresh.map { it.id })).apply()
-                FuturityDeliveryNotifier.postDeliveryNotification(applicationContext, fresh.size, lang)
+                FuturityDeliveryNotifier.postDeliveryNotification(applicationContext, fresh.size, lang, fresh.lastOrNull()?.id)
             }
         }
 

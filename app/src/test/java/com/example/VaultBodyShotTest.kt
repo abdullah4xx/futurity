@@ -73,13 +73,13 @@ class VaultBodyShotTest {
         assertTrue("no text layout result on the body node", action != null)
         action!!.action!!.invoke(results)
         val layout = results.first()
-        println(
-            "BODY_LAYOUT lines=${layout.lineCount} size=${layout.size.width}x${layout.size.height} " +
-                "overflowWidth=${layout.didOverflowWidth} overflowHeight=${layout.didOverflowHeight} " +
-                "visualOverflow=${layout.hasVisualOverflow} multiParagraphWidth=${layout.multiParagraph.width}"
-        )
-
-        assertTrue("the body should wrap onto more than one line", layout.lineCount > 1)
-        assertEquals("the body should not overflow its width", false, layout.didOverflowWidth)
+        val cardBounds = composeTestRule.onNodeWithTag("vault_card_msg_shot_1").fetchSemanticsNode().boundsInRoot
+        val facts = "lines=${layout.lineCount} size=${layout.size.width}x${layout.size.height} " +
+            "overflowWidth=${layout.didOverflowWidth} overflowHeight=${layout.didOverflowHeight} " +
+            "visualOverflow=${layout.hasVisualOverflow} multiParagraphWidth=${layout.multiParagraph.width} " +
+            "nodeBounds=${node.boundsInRoot} cardBounds=$cardBounds"
+        println("BODY_LAYOUT $facts")
+        assertTrue("the body should wrap onto more than one line: $facts", layout.lineCount > 1)
+        assertEquals("the body should not overflow its width: $facts", false, layout.didOverflowWidth)
     }
 }

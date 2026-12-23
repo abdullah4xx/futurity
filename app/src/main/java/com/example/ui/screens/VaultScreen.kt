@@ -1065,7 +1065,15 @@ private fun SealedEnvelopeCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 420.dp)
-                                    .verticalScroll(bodyScroll),
+                                    .verticalScroll(bodyScroll)
+                                    .onGloballyPositioned { coords ->
+                                        android.util.Log.i(
+                                            "FuturityBodyNode",
+                                            "id=${message.id} pos=${coords.positionInRoot()}" +
+                                                " size=${coords.size.width}x${coords.size.height}" +
+                                                " cardW=${cardSize.width}"
+                                        )
+                                    },
                                 softWrap = true,
                                 // Reports the drawn paragraph and the card it sits in, in one line,
                                 // so a device frame can be explained instead of argued about.
@@ -1075,7 +1083,9 @@ private fun SealedEnvelopeCard(
                                         "id=${message.id} size=${layout.size.width}x${layout.size.height}" +
                                             " lines=${layout.lineCount} ovW=${layout.didOverflowWidth}" +
                                             " ovH=${layout.didOverflowHeight} cardW=${cardSize.width}" +
-                                            " contentW=${cardSize.width - 2 * with(density) { 15.dp.toPx() }}"
+                                            " contentW=${cardSize.width - 2 * with(density) { 15.dp.toPx() }}" +
+                                            " lineEnd0=${layout.getLineEnd(0)} lineWidth0=${layout.getLineWidth(0)}" +
+                                            " lineRight0=${layout.getLineRight(0)} lineLeft0=${layout.getLineLeft(0)}"
                                     )
                                 },
                                 style = MaterialTheme.typography.bodyLarge.copy(

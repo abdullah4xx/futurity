@@ -578,7 +578,7 @@ fun VaultScreen(
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .widthIn(max = 540.dp)
+                                    .widthIn(max = 430.dp)
                                     .fillMaxWidth()
                             ) {
                                 TelegramDissolveContainer(

@@ -450,8 +450,9 @@ fun HomeScreen(
             }
             }
 
-            // A hairline splits the editorial canvas from the composer on tablets.
-            if (tablet) {
+            // A hairline splits the editorial canvas from the composer, but only where there is
+            // room for it: on a portrait tablet it would cut through the headline.
+            if (tablet && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1000) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)

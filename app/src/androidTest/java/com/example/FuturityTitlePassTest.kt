@@ -7,6 +7,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -81,7 +85,8 @@ class FuturityTitlePassTest {
                 CompositionLocalProvider(
                     LocalAppLanguage provides language,
                     LocalAppStrings provides if (language == AppLanguage.AR) ArabicStrings else EnglishStrings,
-                    LocalReducedMotion provides true
+                    LocalReducedMotion provides true,
+                    LocalLayoutDirection provides if (language == AppLanguage.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
                 ) {
                     HomeScreen()
                 }
@@ -126,7 +131,8 @@ class FuturityTitlePassTest {
                 CompositionLocalProvider(
                     LocalAppLanguage provides AppLanguage.AR,
                     LocalAppStrings provides ArabicStrings,
-                    LocalReducedMotion provides true
+                    LocalReducedMotion provides true,
+                    LocalLayoutDirection provides LayoutDirection.Rtl
                 ) {
                     HomeScreen(
                         onSendMessage = { title, text, _, done ->
@@ -143,7 +149,7 @@ class FuturityTitlePassTest {
         compose.onNodeWithTag("bottom_send_input").performClick()
         compose.onNodeWithTag("bottom_send_input").performTextInput("النهاردة في تاريخ ")
         Espresso.closeSoftKeyboard()
-        compose.onNodeWithTag("bottom_send_pill").performClick()
+        compose.onNodeWithTag("bottom_send_pill").performTouchInput { click() }
         compose.waitForIdle()
         // The composer asks for a delivery date before it seals; a minute ahead is enough.
         compose.onNodeWithText("+1د").performClick()
@@ -194,6 +200,7 @@ class FuturityTitlePassTest {
         compose.waitForIdle()
         compose.onNodeWithTag("vault_title_${opened.id}").assertExists()
         compose.onNodeWithTag("vault_sent_stamp_${opened.id}").assertExists()
+        Thread.sleep(2000)
         shot("title-card-opened")
     }
 
@@ -203,7 +210,8 @@ class FuturityTitlePassTest {
                 CompositionLocalProvider(
                     LocalAppLanguage provides AppLanguage.AR,
                     LocalAppStrings provides ArabicStrings,
-                    LocalReducedMotion provides true
+                    LocalReducedMotion provides true,
+                    LocalLayoutDirection provides LayoutDirection.Rtl
                 ) {
                     VaultScreen(
                         messages = messages,

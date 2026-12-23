@@ -1350,7 +1350,7 @@ private fun SealedEnvelopeCard(
                     }
                     // The date and time the app stamped on the capsule when it was written.
                     Text(
-                        text = "${strings.vaultSentOnLabel(DateUtils.formatDate(message.createdAtMillis, strings))} • ${DateUtils.formatTime(message.createdAtMillis, language)}",
+                        text = "${strings.vaultSentOnLabel(DateUtils.formatDateInSentence(message.createdAtMillis, strings, language))} • ${DateUtils.formatTime(message.createdAtMillis, language)}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = supportingFamily,
                             fontSize = 11.sp

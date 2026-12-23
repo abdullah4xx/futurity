@@ -2177,15 +2177,18 @@ private fun FmTabletSettingsSnake(
                         )
                 )
                 Spacer(Modifier.height(8.dp))
-                val reveal = remember { Animatable(0f) }
-                LaunchedEffect(Unit) {
-                    reveal.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = if (reducedMotion) 0 else 1250,
-                            easing = FmMotion.EaseOutElegant
+                // With reduced motion the thread is simply there: no draw-in to wait on, and the
+                // screen is never a half-drawn frame if it is photographed or rotated at once.
+                val reveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
+                LaunchedEffect(reducedMotion) {
+                    if (reducedMotion) {
+                        reveal.snapTo(1f)
+                    } else {
+                        reveal.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 1250, easing = FmMotion.EaseOutElegant)
                         )
-                    )
+                    }
                 }
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val perRow = if (maxWidth >= 1000.dp) 3 else 2

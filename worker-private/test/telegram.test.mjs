@@ -67,8 +67,10 @@ const SERVICE_TOKEN = "service-token-for-tests";
 
 // Every call the worker makes to Telegram, captured. Nothing leaves the box.
 const calls = [];
+let sentCount = 0;
 function stubTelegram() {
   calls.length = 0;
+  sentCount = 0;
   const reply = (obj) => ({ ok: true, status: 200, json: async () => obj });
   globalThis.fetch = async (url, init) => {
     const method = String(url).split("/").pop();
@@ -78,6 +80,10 @@ function stubTelegram() {
     }
     if (method === "getMyCommands") {
       return reply({ ok: true, result: COMMANDS.map((c) => ({ command: c.command, description: c.en })) });
+    }
+    if (method === "sendMessage") {
+      sentCount += 1;
+      return reply({ ok: true, result: { message_id: 5000 + sentCount } });
     }
     return reply({ ok: true, result: true });
   };
@@ -756,4 +762,177 @@ test("lettersText stays a list, in one language, with no ids", () => {
   const en = lettersText(42, rows, now, "Africa/Cairo", "en");
   assert.match(en, /32 more/);
   assert.ok(!en.includes("كبسولاتك"));
+});
+
+// ---- capsule intake -----------------------------------------------------
+
+const INTAKE_ENV = (sqlite, existing = ["abdullah"]) => ({ ...newEnv(sqlite, existing), BOT_CAPSULE_INTAKE: "on" });
+
+async function linkedChat(worker, sqlite, env) {
+  await onboard(worker, sqlite, env);
+}
+
+test("with intake on, a text note asks when it should open and holds only a draft", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = INTAKE_ENV(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await linkedChat(worker, sqlite, env);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("رسالة لنفسي بعد سنة", CHAT));
+  assert.match(lastSent(), /هحفظ رسالتك كبسولة\. تفتح إمتى؟/);
+  const draft = sqlite.prepare("SELECT * FROM telegram_drafts WHERE chat_id = ?").get(String(CHAT));
+  assert.equal(draft.kind, "text");
+  assert.equal(draft.state, "when");
+  assert.equal(draft.body, "رسالة لنفسي بعد سنة");
+  assert.ok(draft.source_message_id > 0, "his message id is remembered for deletion");
+  assert.ok(draft.prompt_message_id > 0, "the bot's question is remembered too");
+  assert.equal(draft.user_id, "u_9f2c1a77b3e04d58", "the draft knows whose capsule it is");
+});
+
+test("the date answer is read back, and only a yes saves", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = INTAKE_ENV(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  const { handleConfirm } = await import("../src/intake.js");
+  await linkedChat(worker, sqlite, env);
+
+  await post(worker, env, textMessage("ملاحظة", CHAT));
+  calls.length = 0;
+  await post(worker, env, textMessage("مش فاهم", CHAT));
+  assert.match(lastSent(), /مفهمتش التاريخ/);
+  assert.equal(sqlite.prepare("SELECT state FROM telegram_drafts WHERE chat_id = ?").get(String(CHAT)).state, "when");
+
+  calls.length = 0;
+  await post(worker, env, textMessage("بكرة الساعة 6", CHAT));
+  assert.match(lastSent(), /هحفظ رسالتك كبسولة تفتح [\s\S]*تمام؟/);
+  assert.deepEqual(sentMarkups().pop().inline_keyboard[0].map((b) => b.callback_data), ["cap:yes", "cap:no"]);
+  const draft = sqlite.prepare("SELECT * FROM telegram_drafts WHERE chat_id = ?").get(String(CHAT));
+  assert.equal(draft.state, "confirm");
+  assert.ok(draft.open_at > Date.now(), "the open time is in the future");
+
+  // No sealing path yet, so the save refuses and nothing is deleted.
+  calls.length = 0;
+  const saved = await handleConfirm(env, CHAT, true, "ar");
+  assert.equal(saved, undefined);
+  assert.match(lastSent(), /مش قادر أحفظ الكبسولة دلوقتي/);
+  assert.equal(callsTo("deleteMessage").length, 0, "his note is not deleted when nothing was saved");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM telegram_drafts").get().n, 0, "the draft is dropped");
+});
+
+test("a cancel removes the bot's own messages and leaves his note", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = INTAKE_ENV(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await linkedChat(worker, sqlite, env);
+
+  await post(worker, env, textMessage("ملاحظة", CHAT));
+  await post(worker, env, textMessage("الجمعة الجاية", CHAT));
+  const draft = sqlite.prepare("SELECT * FROM telegram_drafts WHERE chat_id = ?").get(String(CHAT));
+  calls.length = 0;
+  await post(worker, env, callback("cap:no", CHAT));
+  assert.match(lastSent(), /مش هحفظها/);
+  const deleted = callsTo("deleteMessage").map((c) => c.body.message_id);
+  assert.ok(deleted.includes(draft.prompt_message_id), "the question is removed");
+  assert.ok(deleted.includes(draft.confirm_message_id), "the read-back is removed");
+  assert.ok(!deleted.includes(draft.source_message_id), "his note stays");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM telegram_drafts").get().n, 0);
+});
+
+test("a successful save deletes his message and leaves one short confirmation", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = INTAKE_ENV(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  const { handleConfirm } = await import("../src/intake.js");
+  await linkedChat(worker, sqlite, env);
+
+  await post(worker, env, textMessage("حاجة مهمة", CHAT));
+  await post(worker, env, textMessage("بعد أسبوع", CHAT));
+  const draft = sqlite.prepare("SELECT * FROM telegram_drafts WHERE chat_id = ?").get(String(CHAT));
+
+  calls.length = 0;
+  const seen = [];
+  const saver = async (e, capsule) => { seen.push(capsule); return { ok: true }; };
+  await handleConfirm(env, CHAT, true, "ar", saver);
+
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].kind, "text");
+  assert.equal(seen[0].text, "حاجة مهمة");
+  assert.ok(seen[0].openAt > Date.now());
+  const deleted = callsTo("deleteMessage").map((c) => c.body.message_id);
+  assert.ok(deleted.includes(draft.source_message_id), "his original is deleted");
+  assert.ok(deleted.includes(draft.prompt_message_id));
+  assert.ok(deleted.includes(draft.confirm_message_id));
+  const texts = sentTexts();
+  assert.equal(texts.length, 1, "one message is left behind");
+  assert.match(texts[0], /تم ✅ الكبسولة اتحفظت وتفتح/);
+});
+
+test("a message Telegram will not delete is reported, not hidden", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = INTAKE_ENV(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  const { handleConfirm } = await import("../src/intake.js");
+  await linkedChat(worker, sqlite, env);
+
+  await post(worker, env, textMessage("قديمة", CHAT));
+  await post(worker, env, textMessage("بكرة", CHAT));
+
+  // deleteMessage fails the way Telegram fails on an old message.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/deleteMessage")) {
+      return { ok: false, status: 400, json: async () => ({ ok: false, description: "Bad Request: message can't be deleted for everyone" }) };
+    }
+    return realFetch(url, init);
+  };
+  calls.length = 0;
+  await handleConfirm(env, CHAT, true, "ar", async () => ({ ok: true }));
+  assert.match(lastSent(), /مقدرتش أمسح رسالتك/);
+  globalThis.fetch = realFetch;
+});
+
+test("a voice note is held as a voice capsule with the file id, never its bytes", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = INTAKE_ENV(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await linkedChat(worker, sqlite, env);
+
+  const update = textMessage(null, CHAT, {
+    voice: { file_id: "AwACAgQAAx0E", file_unique_id: "u1", duration: 7, mime_type: "audio/ogg" },
+  });
+  calls.length = 0;
+  await post(worker, env, update);
+  assert.match(lastSent(), /هحفظ تسجيلك كبسولة/);
+  const draft = sqlite.prepare("SELECT * FROM telegram_drafts WHERE chat_id = ?").get(String(CHAT));
+  assert.equal(draft.kind, "voice");
+  assert.equal(draft.file_id, "AwACAgQAAx0E");
+  assert.equal(draft.body, null);
+  assert.equal(callsTo("getFile").length, 0, "the audio is not downloaded to ask the question");
+});
+
+test("with intake off, a note is answered with the hint as before", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await linkedChat(worker, sqlite, env);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("ملاحظة", CHAT));
+  assert.match(lastSent(), /مش بستقبل رسايل هنا/);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM telegram_drafts").get().n, 0);
 });

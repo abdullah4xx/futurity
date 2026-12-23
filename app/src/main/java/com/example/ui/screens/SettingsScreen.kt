@@ -2197,6 +2197,7 @@ private fun FmSettingsTilesLayout(
                             icon = item.icon,
                             hasBadge = item.hasBadge,
                             isArabic = isArabic,
+                            tileHeight = if (columns >= 3) 196.dp else 132.dp,
                             onClick = { onOpenSection(item.section) },
                             testTag = "settings_tile_${item.section.testKey}"
                         )
@@ -2279,6 +2280,7 @@ private fun FmSettingsTile(
     icon: ImageVector,
     hasBadge: Boolean,
     isArabic: Boolean,
+    tileHeight: Dp,
     onClick: () -> Unit,
     testTag: String
 ) {
@@ -2293,7 +2295,7 @@ private fun FmSettingsTile(
     )
     Column(
         modifier = Modifier
-            .height(132.dp)
+            .height(tileHeight)
             .clip(shape)
             .background(
                 Brush.verticalGradient(

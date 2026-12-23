@@ -94,3 +94,7 @@ jobs:
             --title "Futurity $version" \
             --notes-file "$notes" \
             --target "$GITHUB_SHA"
+          # The landing page links to releases/latest/download/Futurity-latest.apk,
+          # so every release carries the same fixed name as well as the
+          # version-stamped one. The link keeps working without a page change.
+          gh release upload "v$version" "$apk#Futurity-latest.apk" --clobber

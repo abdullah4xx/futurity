@@ -3004,11 +3004,13 @@ private fun VaultCapsuleTile(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Colour, glyph and word all say the same thing: a padlock on dark foil means it is
+            // still sealed until its date; an arrived envelope on gold means it is ready to open.
             Icon(
-                imageVector = if (isLocked) FmIcons.Lock else FmIcons.LockOpen,
+                imageVector = if (isLocked) FmIcons.Lock else FmIcons.Delivered,
                 contentDescription = null,
                 tint = ink,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.weight(1f))
             Text(

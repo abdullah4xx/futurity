@@ -778,9 +778,9 @@ body.is-writing .cpill {
   border: 1px solid transparent;
   border-radius: 50%;
   background:
-    linear-gradient(160deg, #1a1713 0%, #0d0c0a 72%) padding-box,
-    linear-gradient(100deg, rgba(96, 79, 49, 0.85) 0%, rgba(218, 185, 109, 0.98) 68%, rgba(214, 175, 98, 0.85) 100%) border-box;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    radial-gradient(125% 125% at 32% 18%, #241e16 0%, #12100c 46%, #0a0908 100%) padding-box,
+    linear-gradient(100deg, rgba(120, 98, 60, 0.95) 0%, rgba(226, 194, 118, 1) 62%, rgba(214, 175, 98, 0.95) 100%) border-box;
+  box-shadow: inset 0 0 0 0.5px rgba(214, 175, 98, 0.18), 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 .cpill__send {
   position: absolute; inset: 0;
@@ -790,9 +790,9 @@ body.is-writing .cpill {
 }
 .cpill__send:active { transform: scale(0.94); }
 .cpill__plane {
-  width: 23px; height: 23px;
+  width: 26px; height: 26px;
   fill: #c9a45c;
-  transform: translate(-1px, 1px) rotate(-2deg);
+  transform: translate(-1px, 2px) rotate(-2deg);
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
 }
 /* the dust inside the cap is the app's: a few gold motes caught in the
@@ -807,8 +807,8 @@ body.is-writing .cpill {
 /* the small plus, cream, at the cap's top right: one more thing you can
    give this letter before it goes */
 .cpill__plus {
-  position: absolute; top: -2px; right: -2px;
-  width: 26px; height: 26px;
+  position: absolute; top: 3px; right: 3px;
+  width: 24px; height: 24px;
   display: grid; place-items: center;
   border: 0; background: none; padding: 0; cursor: pointer;
   color: #efe9dc;

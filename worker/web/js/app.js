@@ -94,6 +94,9 @@ function show(view) {
     if (on) motion(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], T_SCREEN);
   }
   window.scrollTo(0, 0);
+  // the bar only has a height while it is on screen; measuring it while the
+  // view is hidden would pin it to nothing
+  if (view === "view-vault") requestAnimationFrame(growPill);
 }
 
 // The on-screen keyboard shrinks the visual viewport but not a fixed sheet, so
@@ -952,7 +955,9 @@ const isoDate = (date) => {
 function growPill() {
   const ta = $("pill-input");
   ta.style.height = "auto";
-  ta.style.height = Math.min(ta.scrollHeight, 132) + "px";
+  const h = ta.scrollHeight;
+  if (!h) return;
+  ta.style.height = Math.min(h, 132) + "px";
 }
 
 function openCompose({ focus = "title" } = {}) {

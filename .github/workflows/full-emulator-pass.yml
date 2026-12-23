@@ -40,7 +40,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || github.event.client_payload.ref || github.ref }}
+          fetch-depth: 0
+          ref: ${{ inputs.release_tag || github.event.client_payload.release_tag || 'main' }}
+      - name: Add the pass sources to the release tree
+        run: |
+          set -euo pipefail
+          ref="${{ inputs.ref || github.event.client_payload.ref || 'emulator-full-pass' }}"
+          git fetch --depth=1 origin "$ref"
+          git checkout FETCH_HEAD -- app/src/androidTest .github/scripts
+          ls app/src/androidTest/java/com/example/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -83,26 +91,18 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
           test -s "$keystore"
           echo "KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
-      - name: Build the instrumentation APK
-        run: ./gradlew :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
-      - name: Fetch the published release APK
+      - name: Build the release APK and the instrumentation APK
         env:
-          TAG: ${{ inputs.release_tag || github.event.client_payload.release_tag || 'latest' }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
+      - name: Show which build is under test
         run: |
           set -euo pipefail
-          if [ "$TAG" = "latest" ]; then
-            url="https://github.com/abdullah4xx/futurity/releases/latest/download/Futurity-latest.apk"
-          else
-            url="https://github.com/abdullah4xx/futurity/releases/download/${TAG}/Futurity-latest.apk"
-          fi
-          # The effective URL carries the tag, so no API call (and no rate limit) is involved.
-          effective=$(curl -s -o /dev/null -w '%{url_effective}' -L "$url" || true)
-          tag=$(printf '%s' "$effective" | sed -n 's#.*/download/\([^/]*\)/.*#\1#p')
-          echo "Testing release ${tag:-$TAG}"
-          echo "RELEASE_TAG=${tag:-$TAG}" >> "$GITHUB_ENV"
-          curl --fail --silent --show-error --location --retry 3 "$url" -o "$RUNNER_TEMP/futurity-release.apk"
-          ls -l "$RUNNER_TEMP/futurity-release.apk"
-          sha256sum "$RUNNER_TEMP/futurity-release.apk" | tee "$RUNNER_TEMP/release-apk.sha256"
+          echo "RELEASE_TAG=${{ inputs.release_tag || github.event.client_payload.release_tag || 'latest' }}" >> "$GITHUB_ENV"
+          echo "APP_APK=$PWD/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+          ls -l app/build/outputs/apk/release/app-release.apk
+          sha256sum app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/release-apk.sha256"
       - name: Sign the instrumentation APK with the release key
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -115,7 +115,7 @@ jobs:
           "$signer" sign --ks "$KEYSTORE_PATH" --ks-pass env:STORE_PASSWORD --ks-key-alias upload \
             --key-pass env:KEY_PASSWORD --out "$out" "$in"
           "$signer" verify --print-certs "$out" | head -5
-          "$signer" verify --print-certs "$RUNNER_TEMP/futurity-release.apk" | head -5
+          "$signer" verify --print-certs "$APP_APK" | head -5
           ls -l "$out"
       - name: Enable KVM
         run: |

@@ -1084,7 +1084,7 @@ private fun SealedEnvelopeCard(
                                             " lines=${layout.lineCount} ovW=${layout.didOverflowWidth}" +
                                             " ovH=${layout.didOverflowHeight} cardW=${cardSize.width}" +
                                             " contentW=${cardSize.width - 2 * with(density) { 15.dp.toPx() }}" +
-                                            " lineEnd0=${layout.getLineEnd(0)} lineWidth0=${layout.getLineWidth(0)}" +
+                                            " lineEnd0=${layout.getLineEnd(0)} lineWidth0=${layout.multiParagraph.getLineWidth(0)}" +
                                             " lineRight0=${layout.getLineRight(0)} lineLeft0=${layout.getLineLeft(0)}"
                                     )
                                 },

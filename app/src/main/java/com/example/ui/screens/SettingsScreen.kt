@@ -125,10 +125,7 @@ import com.example.ui.theme.ArefRuqaaFamily
 import com.example.ui.theme.CaveatFamily
 import com.example.ui.state.ConnectionSummary
 import com.example.ui.state.connectionSummary
-import com.example.ui.adaptive.FmTabletDestination
 import com.example.ui.adaptive.FmTabletIndexRow
-import com.example.ui.adaptive.FmTabletRail
-import com.example.ui.adaptive.FmTabletRailWidth
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmSpacing
@@ -2105,22 +2102,9 @@ private fun FmTabletSettingsLayout(
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
         Box(modifier = Modifier.fillMaxSize().testTag("settings_tablet_split")) {
-            FmTabletRail(
-                current = FmTabletDestination.SETTINGS,
-                onSelect = { destination ->
-                    when (destination) {
-                        FmTabletDestination.WRITE -> onNavigateHome()
-                        FmTabletDestination.VAULT -> onNavigateVault()
-                        FmTabletDestination.SETTINGS -> Unit
-                    }
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            )
-
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = FmTabletRailWidth)
             ) {
                 Column(
                     modifier = Modifier

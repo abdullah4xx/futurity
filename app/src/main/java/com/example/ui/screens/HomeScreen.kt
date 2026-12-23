@@ -100,9 +100,6 @@ import com.example.ui.components.FmRecordedWaveformPreview
 import com.example.ui.components.FmShinyGoldStarburstIcon
 import com.example.ui.components.FmShinyGoldVaultIcon
 import com.example.ui.components.GoldenRainCascadeOverlay
-import com.example.ui.adaptive.FmTabletDestination
-import com.example.ui.adaptive.FmTabletRail
-import com.example.ui.adaptive.FmTabletRailWidth
 import com.example.ui.components.HomeFeatureTourOverlay
 import com.example.ui.components.HomeTourPreferences
 import com.example.ui.components.HomeTourTargets
@@ -352,24 +349,9 @@ fun HomeScreen(
             intensity = rainIntensity
         )
 
-        if (tablet) {
-            FmTabletRail(
-                current = FmTabletDestination.WRITE,
-                onSelect = { destination ->
-                    when (destination) {
-                        FmTabletDestination.VAULT -> onVaultClick()
-                        FmTabletDestination.SETTINGS -> onSettingsClick()
-                        FmTabletDestination.WRITE -> focusManager.clearFocus()
-                    }
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            )
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = if (tablet) FmTabletRailWidth else 0.dp)
                 .onGloballyPositioned { coords -> rootCoords = coords }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

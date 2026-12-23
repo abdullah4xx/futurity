@@ -144,9 +144,6 @@ import com.example.data.model.MessageType
 import com.example.ui.components.FmAtmosphericBackdrop
 import com.example.ui.components.FmShinyGoldBackIcon
 import com.example.ui.components.FmShinyGoldVaultIcon
-import com.example.ui.adaptive.FmTabletDestination
-import com.example.ui.adaptive.FmTabletRail
-import com.example.ui.adaptive.FmTabletRailWidth
 import com.example.ui.components.VaultFeatureTourOverlay
 import com.example.ui.components.VaultTourPreferences
 import com.example.ui.components.VaultTourTargets
@@ -433,19 +430,6 @@ fun VaultScreen(
                 .fillMaxSize()
                 .onGloballyPositioned { coords -> rootOffset = coords.positionInRoot() }
         ) {
-        if (tablet) {
-            FmTabletRail(
-                current = FmTabletDestination.VAULT,
-                onSelect = { destination ->
-                    when (destination) {
-                        FmTabletDestination.WRITE -> onNavigateHome()
-                        FmTabletDestination.SETTINGS -> onNavigateSettings()
-                        FmTabletDestination.VAULT -> Unit
-                    }
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            )
-        }
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -460,7 +444,6 @@ fun VaultScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = FmTabletRailWidth)
                         .testTag("vault_tablet_split")
                 ) {
                     Column(

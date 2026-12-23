@@ -23,6 +23,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +43,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.adaptive.FmTabletDestination
+import com.example.ui.adaptive.FmTabletRail
 import com.example.ui.adaptive.rememberFmWindow
 import com.example.core.localization.LocalAppStrings
 import com.example.core.notifications.FuturityDeliveryNotifier
@@ -216,6 +220,24 @@ fun FutureMeApp(
             label = "root_bg_color"
         )
 
+        val openVault: () -> Unit = {
+            if (state.preferences.vaultLockEnabled) {
+                DeleteAuthHelper.authenticateForDelete(
+                    context = context,
+                    title = strings.accountVaultUnlockTitle,
+                    subtitle = strings.accountVaultUnlockSub,
+                    onSuccess = { viewModel.navigateTo(AppRoute.Vault) },
+                    onCancelled = {},
+                    onRequestLegacyCredentialIntent = { intent ->
+                        legacyVaultUnlockLauncher.launch(intent)
+                    },
+                    onUnavailable = { viewModel.navigateTo(AppRoute.Vault) }
+                )
+            } else {
+                viewModel.navigateTo(AppRoute.Vault)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -233,6 +255,25 @@ fun FutureMeApp(
                         translationY = -(1f - p) * 12f * density
                     }
             ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (tablet && (visibleRoute is AppRoute.Home || visibleRoute is AppRoute.Vault || visibleRoute is AppRoute.Settings)) {
+                        FmTabletRail(
+                            current = when (visibleRoute) {
+                                is AppRoute.Vault -> FmTabletDestination.VAULT
+                                is AppRoute.Settings -> FmTabletDestination.SETTINGS
+                                else -> FmTabletDestination.WRITE
+                            },
+                            onSelect = { destination ->
+                                when (destination) {
+                                    FmTabletDestination.WRITE -> viewModel.navigateTo(AppRoute.Home)
+                                    FmTabletDestination.VAULT -> openVault()
+                                    FmTabletDestination.SETTINGS -> viewModel.navigateTo(AppRoute.Settings)
+                                }
+                            },
+                            modifier = Modifier.fillMaxHeight()
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                 AnimatedContent(
                     targetState = visibleRoute,
                     transitionSpec = {
@@ -310,23 +351,7 @@ fun FutureMeApp(
                         is AppRoute.Home -> {
                             HomeScreen(
                                 onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
-                                onVaultClick = {
-                                    if (state.preferences.vaultLockEnabled) {
-                                        DeleteAuthHelper.authenticateForDelete(
-                                            context = context,
-                                            title = strings.accountVaultUnlockTitle,
-                                            subtitle = strings.accountVaultUnlockSub,
-                                            onSuccess = { viewModel.navigateTo(AppRoute.Vault) },
-                                            onCancelled = {},
-                                            onRequestLegacyCredentialIntent = { intent ->
-                                                legacyVaultUnlockLauncher.launch(intent)
-                                            },
-                                            onUnavailable = { viewModel.navigateTo(AppRoute.Vault) }
-                                        )
-                                    } else {
-                                        viewModel.navigateTo(AppRoute.Vault)
-                                    }
-                                },
+                                onVaultClick = openVault,
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT && it.id !in state.archivedMessageIds },
                                 deliveredReadyCount = state.messages.count { it.status == DeliveryStatus.DELIVERED && it.id !in state.archivedMessageIds },
                                 onSendMessage = { text, deliveryAt, done ->
@@ -437,11 +462,11 @@ fun FutureMeApp(
                                 onVoiceRecorded = { _, _, _ -> },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
                                 rainIntensity = state.preferences.rainIntensity,
-                                tablet = tablet,
-                                onNavigateVault = { viewModel.navigateTo(AppRoute.Vault) },
-                                onNavigateSettings = { viewModel.navigateTo(AppRoute.Settings) }
+                                tablet = tablet
                             )
                         }
+                    }
+                }
                     }
                 }
             }

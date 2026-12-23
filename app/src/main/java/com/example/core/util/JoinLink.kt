@@ -78,7 +78,8 @@ object JoinLink {
         } catch (e: Exception) {
             segment
         }
-        return normalized(decoded)
+        // "/join/FM-7K3Q-9WXD/" is the same link as the one without the slash.
+        return normalized(decoded.trimEnd('/'))
     }
 
     /** The link to send: the code travels inside it. */

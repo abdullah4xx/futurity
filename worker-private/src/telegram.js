@@ -353,26 +353,42 @@ export function normalizeUsername(raw) {
 // Asks the public worker, through the service binding, whether the name exists.
 // A failure to ask is reported as such and never guessed either way.
 export async function usernameExists(env, name) {
-  if (!env.SERVICE_TOKEN || !env.IDENTITY) return { ok: false };
-  let res;
-  try {
-    res = await env.IDENTITY.fetch("https://identity/internal/user-lookup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Service-Token": env.SERVICE_TOKEN },
-      body: JSON.stringify({ username: name }),
-    });
-  } catch (e) {
+  if (!env.SERVICE_TOKEN || !env.IDENTITY) {
+    console.error("lookup unavailable: no service token or binding");
     return { ok: false };
   }
-  if (res.status !== 200) return { ok: false };
-  let body;
-  try {
-    body = await res.json();
-  } catch (e) {
-    return { ok: false };
+  // One retry: a cold service binding or a blip must not turn into "I can't
+  // check that name right now" for someone in the middle of the first run.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let res;
+    try {
+      res = await env.IDENTITY.fetch("https://identity/internal/user-lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Service-Token": env.SERVICE_TOKEN },
+        body: JSON.stringify({ username: name }),
+      });
+    } catch (e) {
+      console.error("lookup failed", e && e.message ? e.message : "error");
+      continue;
+    }
+    if (res.status !== 200) {
+      console.error("lookup status", res.status);
+      continue;
+    }
+    let body;
+    try {
+      body = await res.json();
+    } catch (e) {
+      console.error("lookup body unreadable");
+      continue;
+    }
+    if (!body || typeof body.exists !== "boolean") {
+      console.error("lookup shape");
+      continue;
+    }
+    return { ok: true, exists: body.exists };
   }
-  if (!body || typeof body.exists !== "boolean") return { ok: false };
-  return { ok: true, exists: body.exists };
+  return { ok: false };
 }
 
 // ---- the link endpoints -------------------------------------------------

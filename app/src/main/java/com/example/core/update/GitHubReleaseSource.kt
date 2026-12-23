@@ -62,10 +62,14 @@ object GitHubReleaseSource {
                 if (name.equals(FIXED_ASSET_NAME, ignoreCase = true)) fixed = item
                 if (firstApk == null && name.endsWith(".apk", ignoreCase = true)) firstApk = item
             }
-            val chosen = fixed ?: firstApk
-            if (chosen != null) {
-                download = chosen.optString("browser_download_url", "")
-                size = chosen.optLong("size", 0L)
+            // The fixed name is the whole point: it is the same URL on every release, so it is
+            // what the app asks for whenever the release carries it.
+            if (fixed != null) {
+                download = FIXED_ASSET_URL
+                size = fixed.optLong("size", 0L)
+            } else if (firstApk != null) {
+                download = firstApk.optString("browser_download_url", "")
+                size = firstApk.optLong("size", 0L)
             }
         }
         if (download.isBlank()) download = FIXED_ASSET_URL

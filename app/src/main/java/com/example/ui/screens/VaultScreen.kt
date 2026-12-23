@@ -622,7 +622,7 @@ fun VaultScreen(
                             else "$archivedCount opened messages"
                         }
                     } else {
-                        strings.vaultSubtitleCount(lockedCount)
+                        strings.vaultSubtitleCount(lockedCount, vaultMessages.size - lockedCount)
                     },
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = supportingFamily,

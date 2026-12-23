@@ -261,7 +261,8 @@ class AppStrings(
     val signOutBody: String,
     // Vault (Hidden Sealed Envelopes)
     val vaultTitle: String,
-    val vaultSubtitleCount: (Int) -> String,
+    /** Sealed capsules still counting down, and delivered ones waiting to be opened. */
+    val vaultSubtitleCount: (sealed: Int, ready: Int) -> String,
     val vaultEmptyTitle: String,
     val vaultEmptyBody: String,
     val vaultSealedNoteLabel: String,
@@ -1180,11 +1181,13 @@ val EnglishStrings = AppStrings(
     signOutTitle = "Sign out?",
     signOutBody = "Your current session will close.",
     vaultTitle = "The Vault",
-    vaultSubtitleCount = { count ->
-        when (count) {
-            0 -> "No sealed capsules yet"
-            1 -> "1 capsule awaiting its moment"
-            else -> "$count capsules awaiting their moment"
+    vaultSubtitleCount = { sealed, ready ->
+        when {
+            sealed == 0 && ready == 0 -> "No sealed capsules yet"
+            sealed == 0 && ready == 1 -> "1 capsule ready to open"
+            sealed == 0 -> "$ready capsules ready to open"
+            sealed == 1 -> "1 capsule awaiting its moment"
+            else -> "$sealed capsules awaiting their moment"
         }
     },
     vaultEmptyTitle = "Your vault is quiet",
@@ -1448,13 +1451,17 @@ val ArabicStrings = AppStrings(
     signOutTitle = "تسجيل الخروج؟",
     signOutBody = "ستُغلق جلستك الحالية.",
     vaultTitle = "الخزنة",
-    vaultSubtitleCount = { count ->
+    vaultSubtitleCount = { sealed, ready ->
         when {
-            count <= 0 -> "لا توجد رسائل مختومة بعد"
-            count == 1 -> "رسالة واحدة بانتظار موعدها"
-            count == 2 -> "رسالتان بانتظار موعدهما"
-            count in 3..10 -> "$count رسائل بانتظار موعدها"
-            else -> "$count رسالة بانتظار موعدها"
+            sealed == 0 && ready == 0 -> "لا توجد رسائل مختومة بعد"
+            sealed == 0 && ready == 1 -> "رسالة واحدة جاهزة للفتح"
+            sealed == 0 && ready == 2 -> "رسالتان جاهزتان للفتح"
+            sealed == 0 && ready in 3..10 -> "$ready رسائل جاهزة للفتح"
+            sealed == 0 -> "$ready رسالة جاهزة للفتح"
+            sealed == 1 -> "رسالة واحدة بانتظار موعدها"
+            sealed == 2 -> "رسالتان بانتظار موعدهما"
+            sealed in 3..10 -> "$sealed رسائل بانتظار موعدها"
+            else -> "$sealed رسالة بانتظار موعدها"
         }
     },
     vaultEmptyTitle = "خزنتك هادئة الآن",

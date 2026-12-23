@@ -96,11 +96,14 @@ jobs:
           script: |
             mkdir -p out/shots
             # The app ships one APK per CPU, so the emulator gets the x86_64 build.
-            main_apk=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | grep -E 'x86_64|universal' | head -1)
-            [ -z "$main_apk" ] && main_apk=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
-            test_apk=$(ls app/build/outputs/apk/androidTest/debug/*.apk 2>/dev/null | grep -E 'x86_64|universal' | head -1)
-            [ -z "$test_apk" ] && test_apk=$(ls app/build/outputs/apk/androidTest/debug/*.apk 2>/dev/null | head -1)
+            echo "apks on disk:"; find app/build/outputs/apk -name '*.apk' || true
+            main_apk=$(find app/build/outputs/apk/debug -name '*.apk' | grep -E 'x86_64|universal' | head -1)
+            [ -z "$main_apk" ] && main_apk=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+            test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' | grep -E 'x86_64|universal' | head -1)
+            [ -z "$test_apk" ] && test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1)
             echo "installing $main_apk and $test_apk"
+            test -f "$main_apk" || { echo "no app apk built"; exit 1; }
+            test -f "$test_apk" || { echo "no test apk built"; exit 1; }
             adb install -r "$main_apk"
             adb install -r "$test_apk"
             adb shell pm grant com.futurity.app android.permission.RECORD_AUDIO || true

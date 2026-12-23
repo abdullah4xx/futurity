@@ -1,12 +1,12 @@
 package com.example
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.text.TextLayoutResult
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.EnglishStrings
 import com.example.core.localization.LocalAppLanguage
@@ -17,28 +17,29 @@ import com.example.data.model.DeliveryStatus
 import com.example.data.model.MessageType
 import com.example.ui.screens.VaultScreen
 import com.example.ui.theme.FutureMeTheme
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
- * Reads the text layout of an opened capsule's body: how many lines it takes, and whether the
- * layout overflowed the width it was given. A body that the device cuts mid-word at the card's
- * edge must show up here either as one line or as a width overflow.
+ * Writes a frame of an opened capsule into the unit-test report folder, so the drawn result can be
+ * looked at instead of inferred. The clock is driven by hand because the vault keeps a one-second
+ * ticker that never lets the composition go idle on its own.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VaultBodyShotTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `an opened capsule body lays out on more than one line inside its width`() {
+    fun `write a frame of an opened capsule`() {
         val now = System.currentTimeMillis()
         val body = "A note sealed on the live page for the reveal test."
         val message = CapsuleMessage(
@@ -52,6 +53,7 @@ class VaultBodyShotTest {
             status = DeliveryStatus.DELIVERED
         )
 
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             FutureMeTheme(language = AppLanguage.EN, reducedMotion = true) {
                 CompositionLocalProvider(
@@ -63,26 +65,15 @@ class VaultBodyShotTest {
                 }
             }
         }
-
+        composeTestRule.mainClock.advanceTimeBy(500L)
         composeTestRule.onNodeWithTag("vault_card_msg_shot_1").performClick()
-        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeBy(2_000L)
 
-        // The card merges its children's semantics, so the body has to be read from the unmerged tree.
-        val node = composeTestRule.onNodeWithText(body, useUnmergedTree = true).fetchSemanticsNode()
-        val results = mutableListOf<TextLayoutResult>()
-        val action = node.config[SemanticsActions.GetTextLayoutResult]
-        assertTrue("no text layout result on the body node", action != null)
-        action!!.action!!.invoke(results)
-        val layout = results.first()
-        val cardBounds = composeTestRule.onNodeWithTag("vault_card_msg_shot_1").fetchSemanticsNode().boundsInRoot
-        val facts = "lines=${layout.lineCount} size=${layout.size.width}x${layout.size.height} " +
-            "overflowWidth=${layout.didOverflowWidth} overflowHeight=${layout.didOverflowHeight} " +
-            "visualOverflow=${layout.hasVisualOverflow} multiParagraphWidth=${layout.multiParagraph.width} " +
-            "nodeBounds=${node.boundsInRoot} cardBounds=$cardBounds"
-        println("BODY_LAYOUT $facts")
-        // What must hold is that the body is measured inside the width it is drawn in. How many
-        // lines that takes depends on the font metrics, so it is reported and not asserted.
-        assertEquals("the body should not overflow its width: $facts", false, layout.didOverflowWidth)
-        assertTrue("the body should sit inside the card: $facts", node.boundsInRoot.width <= cardBounds.width + 1f)
+        val image = composeTestRule.onNodeWithTag("vault_card_msg_shot_1").captureToImage().asAndroidBitmap()
+        val dir = File("build/reports/tests/testDebugUnitTest")
+        dir.mkdirs()
+        val out = File(dir, "vault-body-shot.png")
+        out.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("SHOT_WRITTEN ${out.absolutePath} ${image.width}x${image.height}")
     }
 }

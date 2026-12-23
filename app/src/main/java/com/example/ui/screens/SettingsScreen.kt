@@ -222,6 +222,8 @@ fun SettingsScreen(
     onRevokeInvite: (suspend (inviteId: String) -> Result<Unit>) = { Result.failure(IllegalStateException("OFFLINE")) },
     currentVersionName: String = BuildConfig.VERSION_NAME,
     currentVersionCode: Int = BuildConfig.VERSION_CODE,
+    initialSectionKey: String? = null,
+    onConsumeInitialSection: () -> Unit = {},
     updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
@@ -254,6 +256,17 @@ fun SettingsScreen(
     var speedDialExpanded by rememberSaveable { mutableStateOf(true) }
     var selectedSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     var openTileSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+
+    // A notification for updates opens this screen with that section already open.
+    LaunchedEffect(initialSectionKey) {
+        val key = initialSectionKey ?: return@LaunchedEffect
+        SettingsSection.entries.firstOrNull { it.testKey == key }?.let { section ->
+            selectedSection = section
+            openTileSection = section
+            speedDialExpanded = false
+        }
+        onConsumeInitialSection()
+    }
 
     BackHandler {
         if (selectedSection != null && !speedDialExpanded) {

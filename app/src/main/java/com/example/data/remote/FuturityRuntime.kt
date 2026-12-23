@@ -24,8 +24,9 @@ internal class FuturityRuntime(private val context: Context) {
         db.withTransaction { dao.dropMessages(owner); dao.dropOperations(owner) }
         local.clear(owner)
         withContext(Dispatchers.IO) {
-            queued.filter { it.kind == "upload_voice" }.forEach { op ->
-                File(voiceDirectory, "${op.messageId}.enc").delete()
+            // Signing out drops this account's capsules, so their encrypted recordings go too.
+            voiceDirectory.listFiles()?.forEach { it.delete() }
+            queued.forEach { op ->
                 op.payloadJson?.let { payload -> safeRecording(JSONObject(payload).optString("recording"))?.delete() }
             }
         }

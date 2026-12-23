@@ -109,14 +109,22 @@ class FuturityOutboxWorker(context: Context, parameters: WorkerParameters) : Cor
     }
 
     private suspend fun finish(op: OutboxRow, response: JSONObject?) {
+        var droppedVoicePath: String? = null
         dbFinish(op) { local ->
             when {
                 local == null -> Unit
-                op.kind == "delete" -> dao.dropMessage(op.ownerId, op.messageId)
+                op.kind == "delete" -> {
+                    // The person asked for this capsule to go, so its recording goes with it.
+                    droppedVoicePath = local.voiceEncPath
+                    dao.dropMessage(op.ownerId, op.messageId)
+                }
                 local.localState != "delete_pending" && response != null -> {
                     dao.put(with(runtime) { response.serverRow(op.ownerId, local) })
                 }
             }
+        }
+        if (op.kind == "delete") {
+            droppedVoicePath?.let { path -> withContext(Dispatchers.IO) { File(path).delete() } }
         }
         if (op.kind == "upload_voice") clearVoiceFiles(op)
     }
@@ -139,8 +147,12 @@ class FuturityOutboxWorker(context: Context, parameters: WorkerParameters) : Cor
         }
     }
 
+    /**
+     * Drops the raw, unencrypted recording once the service has the capsule. The encrypted copy
+     * stays on the phone on purpose: it is what plays the capsule offline, and it is the only copy
+     * left if the service ever stops serving the audio. The words are never the thing we delete.
+     */
     private suspend fun clearVoiceFiles(op: OutboxRow) = withContext(Dispatchers.IO) {
-        File(runtime.voiceDirectory, "${op.messageId}.enc").delete()
         op.payloadJson?.let { runtime.safeRecording(JSONObject(it).optString("recording"))?.delete() }
     }
 

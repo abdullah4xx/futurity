@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("motion");</script>
   <link rel="stylesheet" href="styles.css">
   <script defer src="app.js"></script>
 </head>
@@ -42,7 +43,7 @@
   <main id="top" class="wrap">
     <!-- Hero -->
     <section class="hero">
-      <div class="reveal is-in">
+      <div class="reveal hero__copy">
         <span class="eyebrow">Private Time Capsule · Android &amp; Web</span>
         <h1>Seal a moment today. Open it <span>when it arrives.</span></h1>
         <p class="hero__lead">
@@ -101,7 +102,7 @@
         </div>
       </div>
 
-      <div class="hero__stage reveal is-in">
+      <div class="hero__stage reveal">
         <div class="phone-stack">
           <div class="phone phone--back">
             <img src="screenshots/en-vault.png" alt="Futurity Vault showing sealed capsules">

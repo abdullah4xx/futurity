@@ -686,13 +686,93 @@ html[dir="rtl"] .cta h2 { font-family: var(--display-ar); font-weight: 700; }
   font-size: 20px;
 }
 
-/* Scroll reveal */
-.reveal {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.65s var(--ease), transform 0.65s var(--ease);
+/* ── Motion ────────────────────────────────────────────────────────
+   One idea: what is sealed now opens later. A seal line is drawn, then
+   what is inside it arrives. One curve, one step, everywhere.
+   Only transform, opacity and clip-path move; every rule is gated on
+   html.motion, which the head script sets only when JS runs and the
+   visitor has not asked for reduced motion. */
+:root {
+  --m-seal: 620ms;
+  --m-open: 560ms;
+  --m-step: 90ms;
 }
-.reveal.is-in { opacity: 1; transform: none; }
+
+html.motion .reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity var(--m-open) var(--ease) var(--m-delay, 0ms),
+    transform var(--m-open) var(--ease) var(--m-delay, 0ms);
+}
+html.motion .reveal.is-in { opacity: 1; transform: none; }
+
+/* The hero is not revealed, it is sealed and then opened: the lines arrive
+   in order, the phones settle underneath them. */
+html.motion .hero__copy { opacity: 1; transform: none; transition: none; }
+html.motion .hero__copy > * {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity var(--m-open) var(--ease),
+    transform var(--m-open) var(--ease);
+}
+html.motion .hero__copy.is-in > * { opacity: 1; transform: none; }
+html.motion .hero__copy.is-in > *:nth-child(2) { transition-delay: 70ms; }
+html.motion .hero__copy.is-in > *:nth-child(3) { transition-delay: 150ms; }
+html.motion .hero__copy.is-in > *:nth-child(4) { transition-delay: 230ms; }
+html.motion .hero__copy.is-in > *:nth-child(5) { transition-delay: 310ms; }
+
+html.motion .hero__stage { opacity: 1; transform: none; transition: none; }
+html.motion .phone--front,
+html.motion .phone--back {
+  opacity: 0;
+  transition:
+    opacity 700ms var(--ease),
+    transform 1150ms var(--ease);
+}
+html.motion .phone--front { transform: translateY(38px) rotate(-5deg) scale(0.955); }
+html.motion .phone--back { transform: translateY(30px) rotate(4deg) scale(0.90); }
+html[dir="rtl"].motion .phone--front { transform: translateY(38px) rotate(5deg) scale(0.955); }
+html[dir="rtl"].motion .phone--back { transform: translateY(30px) rotate(-4deg) scale(0.90); }
+
+html.motion .hero__stage.is-in .phone--front {
+  opacity: 1;
+  transform: rotate(-2deg);
+  transition-delay: 90ms;
+}
+html.motion .hero__stage.is-in .phone--back {
+  opacity: 0.72;
+  transform: rotate(7deg) scale(0.92);
+  transition-delay: 30ms;
+}
+html[dir="rtl"].motion .hero__stage.is-in .phone--front { transform: rotate(2deg); }
+html[dir="rtl"].motion .hero__stage.is-in .phone--back { transform: rotate(-7deg) scale(0.92); }
+
+/* Each capsule is opened, not faded in: the frame lifts, a seal line draws
+   across its top edge, and the image rises into the frame. */
+html.motion .shot { position: relative; }
+html.motion .shot img {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 760ms var(--ease) var(--m-delay, 0ms);
+}
+html.motion .shot.is-in img { clip-path: inset(0 0 0 0); }
+html.motion .shot::after {
+  content: "";
+  position: absolute;
+  inset-inline: 22%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.8;
+  transform: scaleX(0);
+  transition: transform var(--m-seal) var(--ease) var(--m-delay, 0ms);
+}
+html.motion .shot.is-in::after { transform: scaleX(1); }
+
+/* The dust arrives with the page rather than being on already. */
+html.motion #ambient { opacity: 0; transition: opacity 1200ms linear; }
+html.motion.is-live #ambient { opacity: 1; }
 
 @media (max-width: 960px) {
   .hero { grid-template-columns: 1fr; padding-top: 40px; text-align: start; }
@@ -718,6 +798,13 @@ html[dir="rtl"] .cta h2 { font-family: var(--display-ar); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .reveal { opacity: 1; transform: none; transition: none; }
+  .reveal, .hero__copy > *, .phone--front, .phone--back {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .phone--back { opacity: 0.72; }
+  .shot img { clip-path: none; }
+  .shot::after { transform: scaleX(1); }
   .btn, .card, .shot, .theme-card__preview { transition: none; }
 }

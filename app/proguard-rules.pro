@@ -19,3 +19,15 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- Futurity ------------------------------------------------------------------------------
+# Readable names: the app speaks JSON to its own workers, and a release stack trace should still
+# say which class it came from.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+
+# Bouncy Castle's lightweight API is called directly from FuturityCipher, so R8 keeps exactly the
+# generators, digests and parameters it reaches and drops the rest, which is most of the library
+# (the post-quantum tables alone are megabytes). The optional JCE providers are not used.
+-dontwarn org.bouncycastle.**
+-dontwarn javax.naming.**

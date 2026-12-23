@@ -15,9 +15,18 @@ object GitHubReleaseSource {
     const val OWNER = "abdullah4xx"
     const val REPO = "futurity"
     const val LATEST_API = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
+    /** The website's download: the universal APK, the same name on every release. */
     const val FIXED_ASSET_NAME = "Futurity-latest.apk"
     const val FIXED_ASSET_URL =
         "https://github.com/$OWNER/$REPO/releases/latest/download/$FIXED_ASSET_NAME"
+
+    /**
+     * What the app updates itself with: the arm64 build, which is the phone's own CPU and a much
+     * smaller file than the universal one. A release that lacks it falls back to the universal APK.
+     */
+    const val UPDATE_ASSET_NAME = "Futurity-update.apk"
+    const val UPDATE_ASSET_URL =
+        "https://github.com/$OWNER/$REPO/releases/latest/download/$UPDATE_ASSET_NAME"
 
     /** Reads releases/latest. Returns null when the repo has no release yet. */
     fun fetch(userAgent: String): AppReleaseInfo? {
@@ -54,22 +63,32 @@ object GitHubReleaseSource {
         var size = 0L
         val assets = obj.optJSONArray("assets")
         if (assets != null && assets.length() > 0) {
+            var update: JSONObject? = null
             var fixed: JSONObject? = null
             var firstApk: JSONObject? = null
             for (i in 0 until assets.length()) {
                 val item = assets.getJSONObject(i)
                 val name = item.optString("name", "")
+                if (name.equals(UPDATE_ASSET_NAME, ignoreCase = true)) update = item
                 if (name.equals(FIXED_ASSET_NAME, ignoreCase = true)) fixed = item
                 if (firstApk == null && name.endsWith(".apk", ignoreCase = true)) firstApk = item
             }
-            // The fixed name is the whole point: it is the same URL on every release, so it is
-            // what the app asks for whenever the release carries it.
-            if (fixed != null) {
-                download = FIXED_ASSET_URL
-                size = fixed.optLong("size", 0L)
-            } else if (firstApk != null) {
-                download = firstApk.optString("browser_download_url", "")
-                size = firstApk.optLong("size", 0L)
+            // The fixed names are the whole point: the same URL on every release. The update asset
+            // is the arm64 build and wins, because it is the smaller download on his phone; a
+            // release without it still updates from the universal APK.
+            when {
+                update != null -> {
+                    download = UPDATE_ASSET_URL
+                    size = update.optLong("size", 0L)
+                }
+                fixed != null -> {
+                    download = FIXED_ASSET_URL
+                    size = fixed.optLong("size", 0L)
+                }
+                firstApk != null -> {
+                    download = firstApk.optString("browser_download_url", "")
+                    size = firstApk.optLong("size", 0L)
+                }
             }
         }
         if (download.isBlank()) download = FIXED_ASSET_URL

@@ -109,6 +109,19 @@ class AppUpdateManagerTest {
         assertTrue(release.localizedNotes(AppLanguage.AR).contains("التحديثات"))
         assertTrue(AppUpdateManager.compareSemVer("9.9.0", "1.3.0") > 0)
 
+        // A release that carries the small arm64 build updates from that, not the universal APK.
+        val withUpdate = releaseJson.replace(
+            "\"name\": \"Futurity-9.9.0.apk\"",
+            "\"name\": \"Futurity-9.9.0.apk\""
+        ).replace(
+            "\"name\": \"Futurity-latest.apk\", \"browser_download_url\": \"https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-latest.apk\", \"size\": 5242880",
+            "\"name\": \"Futurity-latest.apk\", \"browser_download_url\": \"https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-latest.apk\", \"size\": 5242880 },\n                { \"name\": \"Futurity-update.apk\", \"browser_download_url\": \"https://github.com/abdullah4xx/futurity/releases/download/v9.9.0/Futurity-update.apk\", \"size\": 3145728"
+        )
+        val small = GitHubReleaseSource.parse(withUpdate)
+        assertNotNull(small)
+        assertEquals(GitHubReleaseSource.UPDATE_ASSET_URL, small!!.downloadUrl)
+        assertEquals(3145728L, small.fileSizeBytes)
+
         // Whatever comes back, an APK that is not signed with this app's key is never offered.
         val payload = ByteArray(16 * 1024) { (it % 127).toByte() }
         val server = ServerSocket(0)

@@ -40,10 +40,25 @@ android {
     }
   }
 
+  // One APK per CPU, plus the universal one the website hands out. His phone is arm64, so the
+  // in-app update only carries that: the rest of the architectures are not downloaded to it.
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86_64")
+      isUniversalApk = true
+    }
+  }
+
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // Shrinking is what makes an update small: the app carries libraries it only partly uses,
+      // and R8 drops the parts nothing reaches. Obfuscation stays off so a stack trace still
+      // names its class.
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

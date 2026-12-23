@@ -21,7 +21,8 @@
 
 /* ── Themes ───────────────────────────────────────────────────────── */
 :root,
-:root[data-theme="black_gold"] {
+:root[data-theme="black_gold"],
+[data-theme="black_gold"] {
   --bg: #000000;
   --bg-top: #0a0a09;
   --bg-mid: #050505;
@@ -60,7 +61,8 @@
   --input-scheme: dark;
 }
 
-:root[data-theme="white_gold"] {
+:root[data-theme="white_gold"],
+[data-theme="white_gold"] {
   --bg: #faf7f0;
   --bg-top: #fdfbf7;
   --bg-mid: #f7f2e7;
@@ -99,7 +101,8 @@
   --input-scheme: light;
 }
 
-:root[data-theme="silver_black"] {
+:root[data-theme="silver_black"],
+[data-theme="silver_black"] {
   --bg: #000000;
   --bg-top: #0a0b0d;
   --bg-mid: #050507;
@@ -138,7 +141,8 @@
   --input-scheme: dark;
 }
 
-:root[data-theme="white_silver"] {
+:root[data-theme="white_silver"],
+[data-theme="white_silver"] {
   --bg: #f7f8fa;
   --bg-top: #fcfdff;
   --bg-mid: #f4f6f9;
@@ -327,7 +331,7 @@ html[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
 
 /* ── Focus rings ──────────────────────────────────────────────────── */
 .btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible, .nav-item:focus-visible,
-.lang-pill:focus-visible, .theme-swatch:focus-visible, .switch:focus-visible, .fab:focus-visible,
+.lang-pill:focus-visible, .theme-card:focus-visible, .switch:focus-visible, .write-bar__send:focus-visible,
 .sort-pill:focus-visible, .bottom-nav__btn:focus-visible, .segmented__btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -660,23 +664,34 @@ html[dir="rtl"] .settings__label { letter-spacing: 0; text-transform: none; font
 .reader-audio { width: 100%; margin: 12px 0; border-radius: 10px; }
 
 .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s3); }
-.theme-swatch {
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px 12px; border-radius: var(--r-in);
-  border: 1px solid var(--divider); background: var(--field-bg);
-  color: var(--text); font-family: var(--ui); font-size: 13px;
-  cursor: pointer; text-align: start;
-  transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
+/* A theme is shown as itself: a small card painted in that theme's own
+   background, carrying a line of its text and a bar of its accent, with the
+   name under it. The card for the theme you are in is ringed in its accent. */
+.theme-card {
+  display: grid; gap: 8px; justify-items: stretch;
+  padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--text-3); font-family: var(--ui); font-size: 12.5px; text-align: center;
+  transition: color var(--t-fast) var(--ease-out);
 }
-.theme-swatch.is-active { border-color: var(--accent-border); background: var(--accent-container); }
-.theme-swatch__chip {
-  width: 24px; height: 24px; border-radius: 50%; flex: none;
-  border: 1px solid rgba(128, 128, 128, 0.35);
+.theme-card__preview {
+  display: grid; align-content: center; gap: 5px;
+  min-height: 76px; padding: 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--field-border);
+  transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
 }
-.theme-swatch__chip--black-gold { background: linear-gradient(135deg, #090909 50%, #d6af62 50%); }
-.theme-swatch__chip--white-gold { background: linear-gradient(135deg, #faf7f0 50%, #b58833 50%); }
-.theme-swatch__chip--silver-black { background: linear-gradient(135deg, #0a0b0d 50%, #c8cfd8 50%); }
-.theme-swatch__chip--white-silver { background: linear-gradient(135deg, #f7f8fa 50%, #6e7785 50%); }
+.theme-card__line { display: block; height: 5px; width: 68%; border-radius: 3px; background: var(--text); opacity: 0.78; }
+.theme-card__line--short { width: 44%; opacity: 0.34; }
+.theme-card__chip { display: block; margin-top: 5px; width: 30px; height: 10px; border-radius: 6px; background: var(--accent-grad); }
+.theme-card__name { color: var(--text-3); }
+.theme-card:hover .theme-card__name { color: var(--text-2); }
+.theme-card[aria-checked="true"] .theme-card__preview {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow);
+}
+.theme-card[aria-checked="true"] .theme-card__name { color: var(--text); }
+.theme-card:active .theme-card__preview { transform: scale(0.99); }
 
 .server-status { display: flex; align-items: center; gap: 10px; }
 .status-dot {
@@ -1005,22 +1020,107 @@ html[dir="rtl"] .tl-group__label { letter-spacing: 0; text-transform: none; font
 .bottom-nav__btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .bottom-nav__btn.is-active { color: var(--accent-light); }
 
-.fab {
-  position: fixed; inset-inline: var(--gutter); bottom: calc(74px + env(safe-area-inset-bottom));
-  z-index: 30; height: 52px;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  font-family: var(--ui); font-size: 14.5px; font-weight: 500; color: var(--text);
-  background: var(--accent-container); border: 1px solid var(--accent-border);
-  border-radius: var(--r-pill); backdrop-filter: blur(14px);
-  cursor: pointer; box-shadow: var(--shadow);
-  transition: transform var(--t-tap) var(--ease-out), opacity var(--t-fast) var(--ease-out);
+/* The app's own input bar (FmPillInputBar), carried onto the page: a 46px
+   track with a 23px radius over the page's surface, a hairline in the theme's
+   accent that is dim at the start and bright at the end, and a 52px cap three
+   pixels proud of it top and bottom, so the track's rounded end hides behind
+   the cap and the two read as one object. It grows upward only: the bar's
+   bottom is pinned, so a second line raises the top and nothing else moves. */
+.write-bar {
+  position: fixed; inset-inline: var(--gutter);
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  z-index: 30; min-height: 52px;
+  --hair: 100deg;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.4));
+  transition: transform var(--t-fast) var(--ease-out), opacity var(--t-fast) var(--ease-out);
 }
-.fab:active { transform: scale(0.985); }
-.fab__cap {
-  width: 28px; height: 28px; padding: 6px; border-radius: var(--r-pill);
-  background: var(--accent-grad); fill: var(--on-accent);
+html[dir="rtl"] .write-bar { --hair: 260deg; }
+/* the drawer is open: the bar that opened it leaves the screen, so there is
+   never a second door next to the one already open */
+body.is-writing .write-bar { opacity: 0; pointer-events: none; transform: translateY(10px); }
+.write-bar__track {
+  position: relative;
+  margin-inline-end: 26px; margin-block-end: 3px;
+  min-height: 46px;
+  padding-block: 8px; padding-inline: 22px 60px;
+  display: flex; align-items: center;
+  border: 1px solid transparent; border-radius: 23px;
+  background:
+    linear-gradient(180deg, var(--surface), var(--surface)) padding-box,
+    linear-gradient(var(--hair), var(--accent-border-soft) 0%, var(--accent-border) 46%, var(--accent) 82%, var(--accent-border) 100%) border-box;
+  backdrop-filter: blur(10px);
 }
-body.is-writing .fab { opacity: 0; pointer-events: none; transform: translateY(10px); }
+/* focus brightens the hairline, it does not move it */
+.write-bar__track::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit;
+  border: 1px solid transparent;
+  background: linear-gradient(var(--hair), var(--accent-border) 0%, var(--accent) 60%, var(--accent-spec) 100%) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0; transition: opacity var(--t-fast) var(--ease-out);
+  pointer-events: none;
+}
+.write-bar:focus-within .write-bar__track::after { opacity: 1; }
+/* the app's script face, at the app's size */
+.write-bar__input {
+  flex: 1 1 auto; min-width: 0; width: 100%;
+  display: block;
+  border: 0; outline: 0; background: none; resize: none;
+  padding: 0;
+  font-family: var(--display);
+  font-size: 18px; line-height: 1.32;
+  color: var(--text);
+  caret-color: var(--accent);
+  max-height: 132px;
+  overflow-y: auto;
+}
+.write-bar__input::placeholder { color: var(--text-3); opacity: 1; font-size: 17px; }
+html[dir="rtl"] .write-bar__input { font-size: 16px; line-height: 1.75; }
+html[dir="rtl"] .write-bar__input::placeholder { font-size: 15px; }
+.write-bar__cap {
+  position: absolute; inset-inline-end: 0; bottom: 0;
+  width: 52px; height: 52px;
+  border: 1px solid transparent; border-radius: 50%;
+  background:
+    radial-gradient(125% 125% at 32% 18%, var(--accent-container) 0%, var(--surface-solid) 62%, var(--bg-mid) 100%) padding-box,
+    linear-gradient(var(--hair), var(--accent-border) 0%, var(--accent) 62%, var(--accent-border) 100%) border-box;
+  box-shadow: inset 0 0 0 0.5px var(--accent-border-soft), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.write-bar__send {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; cursor: pointer;
+  transition: transform var(--t-tap) var(--ease-out);
+}
+.write-bar__send:active { transform: scale(0.94); }
+.write-bar__plane {
+  width: 26px; height: 26px;
+  fill: var(--accent);
+  transform: translate(-1px, 2px) rotate(-2deg);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+}
+html[dir="rtl"] .write-bar__plane { transform: translate(1px, 2px) scaleX(-1) rotate(-2deg); }
+/* the motes the app keeps in the cap: fixed, never animated */
+.write-bar__dust { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.write-bar__dust i { position: absolute; width: 2.5px; height: 2.5px; border-radius: 50%; background: var(--accent); opacity: 0.4; }
+.write-bar__dust i:nth-child(1) { inset-inline-start: 12px; top: 13px; opacity: 0.3; }
+.write-bar__dust i:nth-child(2) { inset-inline-start: 33px; top: 26px; opacity: 0.5; }
+.write-bar__dust i:nth-child(3) { inset-inline-start: 16px; top: 31px; opacity: 0.28; }
+.write-bar__dust i:nth-child(4) { inset-inline-start: 31px; top: 12px; opacity: 0.34; }
+.write-bar__dust i:nth-child(5) { inset-inline-start: 21px; top: 39px; opacity: 0.3; }
+/* the small plus at the cap's top: one more thing you can give the letter
+   before it goes */
+.write-bar__plus {
+  position: absolute; top: 3px; inset-inline-end: 3px;
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  border: 0; background: none; padding: 0; cursor: pointer;
+  color: var(--text);
+}
+.write-bar__plus svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; opacity: 0.9; }
+.write-bar__plus:hover svg { opacity: 1; }
 
 /* ── Dialog & Toast ───────────────────────────────────────────────── */
 .scrim {
@@ -1081,11 +1181,12 @@ body.is-writing .fab { opacity: 0; pointer-events: none; transform: translateY(1
   .vault { padding: var(--s7) var(--s7) 140px; max-width: 960px; width: 100%; overflow-y: auto; height: 100dvh; }
   .letters { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 
-  .fab {
+  .write-bar {
     inset-inline-start: 276px; inset-inline-end: 0;
-    width: min(380px, calc(100% - 340px)); margin-inline: auto;
+    width: min(420px, calc(100% - 340px)); margin-inline: auto;
     bottom: 24px;
   }
+  .theme-grid { grid-template-columns: repeat(4, 1fr); }
 
   .panel {
     inset-block: 0; inset-inline-start: auto; inset-inline-end: 0;
@@ -1118,7 +1219,7 @@ body.is-writing .fab { opacity: 0; pointer-events: none; transform: translateY(1
 /* ── Print Stationery ─────────────────────────────────────────────── */
 @media print {
   body { background: #fff !important; color: #111 !important; }
-  #grain, #rain, .rail, .vault, .fab, .bottom-nav, .panel__head, .reader-toolbar, .scrim, .toast { display: none !important; }
+  #grain, #rain, .rail, .vault, .write-bar, .bottom-nav, .panel__head, .reader-toolbar, .scrim, .toast { display: none !important; }
   .panel { position: static !important; transform: none !important; width: 100% !important; height: auto !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
   .panel__pane { overflow: visible !important; padding: 32px !important; }
   #panel-compose { display: none !important; }

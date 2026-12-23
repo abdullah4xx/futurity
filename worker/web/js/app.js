@@ -151,12 +151,19 @@ function applyLanguage(lang) {
     const key = el.dataset.i18nPlaceholder;
     if (typeof s[key] === "string") el.setAttribute("placeholder", s[key]);
   });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
+    const key = el.dataset.i18nAriaLabel;
+    if (typeof s[key] === "string") el.setAttribute("aria-label", s[key]);
+  });
   document.querySelectorAll("[data-action='toggle-lang']").forEach((btn) => {
     btn.setAttribute("aria-label", s.langSwitchLabel);
   });
 
   $("vault-sort-label").textContent = state.sort === "soonest" ? s.sortSoonest : s.sortLatest;
   updateComposeCounters();
+  // Arabic sets in a larger face, so the bar is measured again rather than
+  // keeping the height the Latin line needed
+  requestAnimationFrame(growWriteBar);
   applyDisplayPrefs();
   if (state.user) {
     $("unlock-hello").textContent = s.welcomeBackName(profileDisplayName(state.user));
@@ -185,6 +192,9 @@ function show(viewId) {
     if (on) motion(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], T_SCREEN);
   }
   window.scrollTo(0, 0);
+  // the bar only has a height while it is on screen; measuring it while the
+  // view is hidden would pin it to nothing
+  if (viewId === "view-vault") requestAnimationFrame(growWriteBar);
 }
 
 function switchTab(tab) {
@@ -816,7 +826,19 @@ function enterVault() {
 /* ── Vault Controls ───────────────────────────────────────────────── */
 
 function bindVault() {
-  $("fab").addEventListener("click", openCompose);
+  // The bar is the page's one write surface: you type in it, and the cap
+  // carries what you wrote into the drawer, where the only thing left to
+  // decide is when it arrives.
+  const barInput = $("write-bar-input");
+  barInput.addEventListener("input", growWriteBar);
+  barInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      openCompose({ focus: "when" });
+    }
+  });
+  $("write-bar-send").addEventListener("click", () => openCompose({ focus: "when" }));
+  $("write-bar-title").addEventListener("click", () => openCompose({ focus: "title" }));
   $("rail-settings").addEventListener("click", openSettings);
   $("rail-refresh").addEventListener("click", async () => {
     const btn = $("rail-refresh");
@@ -1520,12 +1542,28 @@ function resetDelivery() {
   document.querySelectorAll("#compose-chips .chip").forEach((c) => c.classList.remove("is-active"));
 }
 
-function openCompose() {
+// The bar grows upward: its bottom is pinned, so a line of text raises the
+// top and nothing else on the screen moves. It only has a height while it is
+// on screen, so a measurement taken while the vault is hidden is ignored.
+function growWriteBar() {
+  const ta = $("write-bar-input");
+  if (!ta) return;
+  ta.style.height = "auto";
+  const h = ta.scrollHeight;
+  if (!h) return;
+  ta.style.height = Math.min(h, 132) + "px";
+}
+
+function openCompose({ focus = "title" } = {}) {
+  // what was typed in the bar comes with it, rather than being typed twice
+  const typed = $("write-bar-input").value;
+  if (typed.trim() && !$("compose-body").value.trim()) $("compose-body").value = typed;
   showPane("compose");
   setPanel(true);
   setNote($("compose-note"), "");
   updateComposeCounters();
-  if (WIDE_MQ.matches) $("compose-title").focus();
+  if (focus === "when") $("compose-date").focus();
+  else if (WIDE_MQ.matches) $("compose-title").focus();
   else $("compose-body").focus();
 }
 
@@ -1536,6 +1574,12 @@ function showPane(which) {
 
 function closePanel() {
   revokeReaderAudio();
+  // whatever is in the drawer stays in the bar, so closing a letter you did
+  // not seal does not throw away what you wrote
+  if (!$("panel-compose").hidden && $("write-bar-input")) {
+    $("write-bar-input").value = $("compose-body").value;
+    growWriteBar();
+  }
   setPanel(false);
 }
 
@@ -1588,7 +1632,9 @@ async function onSeal(event) {
     $("compose-clear-draft").hidden = true;
     resetDelivery();
     updateComposeCounters();
-    rainBurst(50, $("fab"));
+    $("write-bar-input").value = "";
+    growWriteBar();
+    rainBurst(50, $("write-bar"));
     toast(S().sealedToast);
     setPanel(false);
     await loadLetters({ quiet: true });

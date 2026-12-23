@@ -280,22 +280,38 @@
           <strong data-i18n="themeLabel">Theme</strong>
           <span data-i18n="themeSub">Synced across Web &amp; Android</span>
         </div>
-        <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="Theme">
-          <button class="theme-swatch" type="button" data-theme-choice="black_gold" role="radio" aria-checked="true">
-            <span class="theme-swatch__chip theme-swatch__chip--black-gold"></span>
-            <span data-i18n="themeBlackGold">Black &amp; Gold</span>
+        <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="Theme" data-i18n-aria-label="themeLabel">
+          <button class="theme-card is-active" type="button" data-theme-choice="black_gold" role="radio" aria-checked="true">
+            <span class="theme-card__preview" data-theme="black_gold" aria-hidden="true">
+              <span class="theme-card__line"></span>
+              <span class="theme-card__line theme-card__line--short"></span>
+              <span class="theme-card__chip"></span>
+            </span>
+            <span class="theme-card__name" data-i18n="themeBlackGold">Black &amp; Gold</span>
           </button>
-          <button class="theme-swatch" type="button" data-theme-choice="white_gold" role="radio" aria-checked="false">
-            <span class="theme-swatch__chip theme-swatch__chip--white-gold"></span>
-            <span data-i18n="themeWhiteGold">Ivory &amp; Gold</span>
+          <button class="theme-card" type="button" data-theme-choice="white_gold" role="radio" aria-checked="false">
+            <span class="theme-card__preview" data-theme="white_gold" aria-hidden="true">
+              <span class="theme-card__line"></span>
+              <span class="theme-card__line theme-card__line--short"></span>
+              <span class="theme-card__chip"></span>
+            </span>
+            <span class="theme-card__name" data-i18n="themeWhiteGold">Ivory &amp; Gold</span>
           </button>
-          <button class="theme-swatch" type="button" data-theme-choice="silver_black" role="radio" aria-checked="false">
-            <span class="theme-swatch__chip theme-swatch__chip--silver-black"></span>
-            <span data-i18n="themeSilverBlack">Obsidian Silver</span>
+          <button class="theme-card" type="button" data-theme-choice="silver_black" role="radio" aria-checked="false">
+            <span class="theme-card__preview" data-theme="silver_black" aria-hidden="true">
+              <span class="theme-card__line"></span>
+              <span class="theme-card__line theme-card__line--short"></span>
+              <span class="theme-card__chip"></span>
+            </span>
+            <span class="theme-card__name" data-i18n="themeSilverBlack">Obsidian Silver</span>
           </button>
-          <button class="theme-swatch" type="button" data-theme-choice="white_silver" role="radio" aria-checked="false">
-            <span class="theme-swatch__chip theme-swatch__chip--white-silver"></span>
-            <span data-i18n="themeWhiteSilver">Frost Silver</span>
+          <button class="theme-card" type="button" data-theme-choice="white_silver" role="radio" aria-checked="false">
+            <span class="theme-card__preview" data-theme="white_silver" aria-hidden="true">
+              <span class="theme-card__line"></span>
+              <span class="theme-card__line theme-card__line--short"></span>
+              <span class="theme-card__chip"></span>
+            </span>
+            <span class="theme-card__name" data-i18n="themeWhiteSilver">Frost Silver</span>
           </button>
         </div>
 
@@ -718,10 +734,24 @@
       </button>
     </nav>
 
-    <button class="fab" id="fab" type="button">
-      <svg class="fab__cap" aria-hidden="true"><use href="#plane"/></svg>
-      <span data-i18n="writeLetter">Write a letter</span>
-    </button>
+    <div class="write-bar" id="write-bar">
+      <div class="write-bar__track">
+        <textarea id="write-bar-input" class="write-bar__input" rows="1" dir="auto" maxlength="4000"
+          data-i18n-placeholder="writeBarPlaceholder" data-i18n-aria-label="writeBarPlaceholder"
+          placeholder="Write to your future" aria-label="Write to your future"></textarea>
+      </div>
+      <div class="write-bar__cap">
+        <button class="write-bar__send" id="write-bar-send" type="button"
+          data-i18n-aria-label="writeBarSendLabel" aria-label="Seal this letter">
+          <span class="write-bar__dust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <svg class="write-bar__plane" aria-hidden="true"><use href="#plane"/></svg>
+        </button>
+        <button class="write-bar__plus" id="write-bar-title" type="button"
+          data-i18n-aria-label="writeBarTitleLabel" aria-label="Add a title">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.4v9.2M1.4 6h9.2"/></svg>
+        </button>
+      </div>
+    </div>
   </section>
 </main>
 

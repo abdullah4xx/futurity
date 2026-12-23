@@ -57,6 +57,9 @@ export const STRINGS = {
     refreshing: "Syncing…",
     syncedToast: "Vault synced.",
     writeLetter: "Write a letter",
+    writeBarPlaceholder: "Write to your future",
+    writeBarSendLabel: "Seal this letter",
+    writeBarTitleLabel: "Add a title",
     close: "Close",
 
     // Vault header & search
@@ -351,6 +354,9 @@ export const STRINGS = {
     refreshing: "جاري المزامنة…",
     syncedToast: "تمت مزامنة الخزنة.",
     writeLetter: "اكتب رسالة",
+    writeBarPlaceholder: "اكتب إلى مستقبلك",
+    writeBarSendLabel: "اختم هذه الرسالة",
+    writeBarTitleLabel: "أضف عنواناً",
     close: "إغلاق",
 
     // Vault header & search

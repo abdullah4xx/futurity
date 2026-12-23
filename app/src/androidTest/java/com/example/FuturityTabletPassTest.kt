@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.content.Intent
@@ -128,8 +129,13 @@ class FuturityTabletPassTest {
 
     private fun shot(name: String) {
         idle(500L)
+        // Name each frame by the orientation it actually has: a tablet's natural orientation is
+        // landscape and a phone's is portrait, so the requested rotation is not the answer.
+        val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val base = name.removeSuffix("-landscape").removeSuffix("-portrait")
+        val suffix = if (isLandscape) "landscape" else "portrait"
         val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        val file = File(shotDir, "${label()}-$name.png")
+        val file = File(shotDir, "${label()}-$base-$suffix.png")
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }

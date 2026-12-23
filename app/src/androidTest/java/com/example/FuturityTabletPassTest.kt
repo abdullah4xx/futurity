@@ -6,11 +6,15 @@ import android.os.SystemClock
 import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.example.data.model.DeliveryStatus
 import com.example.ui.components.HomeTourPreferences
 import com.example.ui.components.SettingsTourPreferences
@@ -74,14 +78,43 @@ class FuturityTabletPassTest {
         SystemClock.sleep(millis)
     }
 
+    private fun device(): UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    /** Large screens ignore an activity's orientation request, so turn the device instead. */
     private fun setLandscape() {
-        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-        idle(2200L)
+        device().setOrientationNatural()
+        idle(2600L)
+        dismissSystemDialog()
     }
 
     private fun setPortrait() {
-        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-        idle(2200L)
+        device().setOrientationLeft()
+        idle(2600L)
+        dismissSystemDialog()
+    }
+
+    /** The tablet launcher shows a one-time split-screen tip over the app; it would sit in every still. */
+    private fun dismissSystemDialog() {
+        val device = device()
+        listOf("Got it", "Got it!", "OK", "تم").forEach { label ->
+            val target = device.wait(Until.findObject(By.text(label)), 1200L)
+            if (target != null) {
+                target.click()
+                idle(1200L)
+            }
+        }
+    }
+
+    private fun waitForTag(tag: String, timeoutMs: Long = 20000L): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            val found = runCatching {
+                compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+            if (found) return true
+            SystemClock.sleep(300L)
+        }
+        return false
     }
 
     private fun awaitUntil(timeoutMs: Long, predicate: () -> Boolean): Boolean {
@@ -153,7 +186,9 @@ class FuturityTabletPassTest {
 
         // 1. Composer
         scenario.onActivity { model.navigateTo(AppRoute.Home) }
-        idle(2000L)
+        waitForTag("home_hero_prompt")
+        dismissSystemDialog()
+        idle(2500L)
         shot("home-landscape")
         setPortrait()
         shot("home-portrait")
@@ -161,6 +196,7 @@ class FuturityTabletPassTest {
 
         // 2. Vault list
         scenario.onActivity { model.navigateTo(AppRoute.Vault) }
+        waitForTag("vault_tablet_split")
         idle(2600L)
         shot("vault-landscape")
         setPortrait()
@@ -191,6 +227,7 @@ class FuturityTabletPassTest {
 
         // 4. Settings
         scenario.onActivity { model.navigateTo(AppRoute.Settings) }
+        waitForTag("settings_tablet_split")
         idle(2600L)
         shot("settings-landscape")
         setPortrait()
@@ -199,6 +236,7 @@ class FuturityTabletPassTest {
 
         // 5. Sign in
         scenario.onActivity { model.signOut() }
+        waitForTag("auth_screen")
         idle(2600L)
         shot("signin-landscape")
         setPortrait()

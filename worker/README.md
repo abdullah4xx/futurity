@@ -30,7 +30,8 @@ worker/                      public worker
   src/auth.js                signup, login, logout, me, password, the guard
   src/keys.js                envelope validation, GET/PUT keys
   src/settings.js            GET/PUT settings
-  src/admin.js               invites and the user list behind X-Admin-Token
+  src/admin.js               invites and the user list behind the owner gate
+  src/owner.js               the one rule for who the owner is, shared with the app
   test/helpers.test.mjs      pure functions
   test/crypto-vectors.test.mjs  the worked examples from the spec, byte for byte
   test/smoke.mjs             end to end against a running pair of workers
@@ -146,10 +147,10 @@ message. Failure bodies are exactly `{"error":"<code>"}`.
 | PUT | `/auth/keys` | session + password | Replace the envelope, `key_version` increments |
 | GET | `/settings` | session | `{"settings":{},"version":0,"updatedAt":null}` for a new account |
 | PUT | `/settings` | session | Opaque JSON object, at most 8192 bytes, `ifVersion` makes it conditional |
-| POST | `/admin/invites` | `X-Admin-Token` | Create 1 to 20 codes, printed once |
-| GET | `/admin/invites` | `X-Admin-Token` | List codes, `state=unused\|used\|all` |
-| POST | `/admin/invites/{id}/revoke` | `X-Admin-Token` | Kill a code without erasing its history |
-| GET | `/admin/users` | `X-Admin-Token` | The user list with `hasKeys` and live `sessions` |
+| POST | `/admin/invites` | owner session or `X-Admin-Token` | Create 1 to 20 codes, printed once |
+| GET | `/admin/invites` | owner session or `X-Admin-Token` | List codes, `state=unused\|used\|all` |
+| POST | `/admin/invites/{id}/revoke` | owner session or `X-Admin-Token` | Kill a code without erasing its history |
+| GET | `/admin/users` | owner session or `X-Admin-Token` | The user list with `hasKeys` and live `sessions` |
 
 ## 5. The private worker's endpoints
 
@@ -751,9 +752,25 @@ content is a bug, not a feature.
 1. **Password recovery.** Built as: no recovery at all. No reset endpoint, no
    recovery phrase, no `recovery` field in the envelope. The envelope is one
    JSON document, so adding a recovery wrapper later needs no migration.
-2. **An admin page for invite codes.** Built as: no page. The four admin
-   endpoints exist and the curl above is enough. A page on top of them needs no
-   API change.
+2. **An admin page for invite codes.** Built as: a panel inside the app's
+   Settings screen, owner only, no web page. The owner opens Settings, taps
+   Invite Codes (the last row), and gets one button, the code it just made, and
+   the list of codes with their status. It calls the same four endpoints the
+   curl above uses, with the owner's session token instead of the header.
+
+### 10.1 Who counts as the owner
+
+One rule, `isOwnerUsername()` in `src/owner.js`: the lowercased username starts
+with `abdullah`. The owner's own account is `abdullahf1f5bb`, so a list of exact
+names would answer 401 to him and the panel would sit on screen doing nothing.
+The app carries the same rule in `OwnerRule.kt` with the same constant and the
+same case table in its tests, so the panel and this gate cannot drift apart.
+Renaming the account to something that does not start with `abdullah` stops both
+at once; the fix is the constant in each of those two files.
+
+The throttle counts failed authorisations only, twenty an hour per address: a
+successful owner call must not spend the budget, or a few refreshes would lock
+the panel.
 
 ## 11. Deviations from the build spec, and why
 

@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.LocalAppLanguage
+import com.example.core.util.OwnerRule
 import com.example.core.localization.LocalAppStrings
 import com.example.core.localization.LocalReducedMotion
 import com.example.core.update.AppUpdateStatus
@@ -310,11 +311,9 @@ fun SettingsScreen(
     val hasUpdateBadge = updateStatus is AppUpdateStatus.UpdateAvailable ||
         updateStatus is AppUpdateStatus.Downloaded
 
-    // Balanced 8-node crescent arc sweeping inward from the starburst
-    val isOwner = remember(activeAccount) {
-        val u = activeAccount?.username?.trim()?.lowercase() ?: ""
-        u == "abdullah" || u == "abdullah4xx" || u.contains("abdullah")
-    }
+    // Balanced 9-node crescent arc sweeping inward from the starburst.
+    // The owner rule is the one the worker applies (see OwnerRule and worker/src/owner.js).
+    val isOwner = remember(activeAccount) { OwnerRule.isOwner(activeAccount?.username) }
 
     val sections = remember(
         strings,
@@ -337,17 +336,6 @@ fun SettingsScreen(
                     arcInset = 10.dp
                 )
             )
-            if (isOwner) {
-                add(
-                    SpeedDialSectionItem(
-                        section = SettingsSection.INVITES,
-                        label = strings.sectionInvites,
-                        summary = strings.inviteSectionSummary,
-                        icon = FmIcons.Key,
-                        arcInset = 18.dp
-                    )
-                )
-            }
             add(
                 SpeedDialSectionItem(
                     section = SettingsSection.DELIVERY,
@@ -412,6 +400,17 @@ fun SettingsScreen(
                     hasBadge = hasUpdateBadge
                 )
             )
+            if (isOwner) {
+                add(
+                    SpeedDialSectionItem(
+                        section = SettingsSection.INVITES,
+                        label = strings.sectionInvites,
+                        summary = strings.inviteSectionSummary,
+                        icon = FmIcons.Key,
+                        arcInset = 0.dp
+                    )
+                )
+            }
         }
     }
     // Orchestrated constellation ribbon + staggered orbital bloom physics
@@ -560,29 +559,6 @@ fun SettingsScreen(
                         paddingDp = 10.dp
                     )
                 )
-            }
-            if (isOwner) {
-                sectionRects[SettingsSection.INVITES]?.let { rect ->
-                    add(
-                        SpotlightTourStep(
-                            key = "settings_invites",
-                            eyebrow = if (isArabic) "خاص بالمالك" else "OWNER EXCLUSIVE",
-                            title = if (isArabic) "كود الدعوة" else "Invite Codes",
-                            body = if (isArabic) {
-                                "بصفتك المالك (abdullah)، يمكنك إنشاء وتوزيع أكواد الدعوة لتسجيل المستخدمين الجدد في التطبيق."
-                            } else {
-                                "As the owner (abdullah), you can generate and share invite codes to welcome new users."
-                            },
-                            chips = if (isArabic) listOf("كود الدعوة", "صلاحية 30 يوماً", "مشاركة فورية")
-                            else listOf("Invite Code", "30-Day Expiry", "Instant Share"),
-                            icon = FmIcons.Key,
-                            targetRect = rect,
-                            isCircle = false,
-                            cornerRadiusDp = 24.dp,
-                            paddingDp = 10.dp
-                        )
-                    )
-                }
             }
             sectionRects[SettingsSection.DELIVERY]?.let { rect ->
                 add(

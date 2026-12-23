@@ -208,7 +208,8 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
             list.add(
                 InviteCodeItem(
                     id = obj.optString("id"),
-                    code = obj.optString("code").takeIf { it.isNotBlank() } ?: obj.optString("hint", ""),
+                    // The list never carries a plaintext code, only the masked hint.
+                    hint = obj.optString("hint", ""),
                     note = obj.optString("note", ""),
                     maxUses = obj.optInt("maxUses", 1),
                     uses = obj.optInt("uses", 0),

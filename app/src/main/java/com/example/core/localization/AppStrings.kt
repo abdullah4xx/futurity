@@ -818,67 +818,71 @@ class AppStrings(
         get() = if (language == AppLanguage.AR) "كود الدعوة" else "Invite Codes"
     val inviteSectionSummary: String
         get() = if (language == AppLanguage.AR) "إنشاء وإدارة أكواد التسجيل" else "Generate & manage signup codes"
-    val inviteOwnerExclusiveBadge: String
-        get() = if (language == AppLanguage.AR) "خاص بالمالك" else "Owner Exclusive"
     val inviteOwnerNotice: String
         get() = if (language == AppLanguage.AR) {
-            "بصفتك المالك (abdullah)، يمكنك إنشاء وتوزيع أكواد الدعوة لتسجيل المستخدمين الجدد في التطبيق."
+            "الكود بيسمح لشخص واحد يعمل حساب. مفيش حد غيرك شايف الشاشة دي."
         } else {
-            "As the owner (abdullah), you can generate and share invite codes to welcome new users."
+            "A code lets one person create an account. Only you can see this."
         }
-    val inviteGenerateButton: String
-        get() = if (language == AppLanguage.AR) "توليد كود دعوة جديد" else "Generate New Invite Code"
-    val inviteGeneratingLabel: String
-        get() = if (language == AppLanguage.AR) "جارٍ إنشاء الكود…" else "Generating code…"
-    val inviteNoteLabel: String
-        get() = if (language == AppLanguage.AR) "ملاحظة (اختياري)" else "Note (optional)"
-    val inviteNotePlaceholder: String
-        get() = if (language == AppLanguage.AR) "مثال: لصديقي أحمد" else "e.g. for a friend"
-    val inviteNewCodeTitle: String
-        get() = if (language == AppLanguage.AR) "كود الدعوة الجديد جاهز!" else "New Invite Code Ready!"
+    val inviteCreateButton: String
+        get() = if (language == AppLanguage.AR) "كود جديد" else "Create code"
+    val inviteCreatingLabel: String
+        get() = if (language == AppLanguage.AR) "بيتعمل…" else "Creating…"
+    val inviteCreatedHint: String
+        get() = if (language == AppLanguage.AR) "الكود بيظهر مرة واحدة. انسخه دلوقتي." else "Shown once. Copy it now."
     val inviteCopyButton: String
-        get() = if (language == AppLanguage.AR) "نسخ الكود" else "Copy Code"
+        get() = if (language == AppLanguage.AR) "نسخ" else "Copy"
     val inviteShareButton: String
-        get() = if (language == AppLanguage.AR) "مشاركة الكود" else "Share Code"
+        get() = if (language == AppLanguage.AR) "مشاركة" else "Share"
     val inviteShareSubject: String
         get() = if (language == AppLanguage.AR) "دعوة للانضمام إلى Futurity" else "Invitation to join Futurity"
     val inviteShareBody: (String) -> String
         get() = { code ->
             if (language == AppLanguage.AR) {
-                "دعوتك الخاصة للانضمام إلى Futurity: $code\nسجّل حسابك الآن عبر: https://futurity.abdullah684u.workers.dev"
+                "دعوتك الخاصة للانضمام إلى Futurity: $code\nسجّل حسابك من هنا: https://futurity.abdullah684u.workers.dev"
             } else {
                 "Your private invite code for Futurity: $code\nSign up at: https://futurity.abdullah684u.workers.dev"
             }
         }
-    val inviteCodeCopied: String
-        get() = if (language == AppLanguage.AR) "تم نسخ كود الدعوة إلى الحافظة" else "Invite code copied to clipboard"
     val inviteListTitle: String
-        get() = if (language == AppLanguage.AR) "سجل أكواد الدعوة" else "Invite Codes History"
+        get() = if (language == AppLanguage.AR) "الأكواد" else "Codes"
     val inviteNoCodesYet: String
-        get() = if (language == AppLanguage.AR) "لم يتم إنشاء أكواد بعد. اضغط زر التوليد بالأعلى." else "No invite codes created yet. Tap generate above."
+        get() = if (language == AppLanguage.AR) "مفيش أكواد لسه." else "No codes yet."
+    val inviteExpiresInDaysLabel: String
+        get() = if (language == AppLanguage.AR) "الكود الجديد صالح ٣٠ يوم" else "New codes last 30 days"
+    val inviteRefreshTooltip: String
+        get() = if (language == AppLanguage.AR) "تحديث" else "Refresh"
     val inviteStatusAvailable: String
-        get() = if (language == AppLanguage.AR) "متاح للاستخدام" else "Available"
+        get() = if (language == AppLanguage.AR) "متاح" else "Available"
     val inviteStatusUsed: String
-        get() = if (language == AppLanguage.AR) "تم استخدامه" else "Used"
+        get() = if (language == AppLanguage.AR) "مستخدم" else "Used"
     val inviteStatusRevoked: String
         get() = if (language == AppLanguage.AR) "ملغي" else "Revoked"
     val inviteStatusExpired: String
         get() = if (language == AppLanguage.AR) "منتهي" else "Expired"
     val inviteRevokeAction: String
-        get() = if (language == AppLanguage.AR) "إلغاء الكود" else "Revoke"
+        get() = if (language == AppLanguage.AR) "إلغاء" else "Revoke"
     val inviteRevokeConfirmTitle: String
-        get() = if (language == AppLanguage.AR) "تأكيد إلغاء كود الدعوة" else "Confirm Revoke Invite Code"
+        get() = if (language == AppLanguage.AR) "تلغي الكود ده؟" else "Revoke this code?"
     val inviteRevokeConfirmBody: (String) -> String
         get() = { code ->
-            if (language == AppLanguage.AR) "هل أنت متأكد من إلغاء كود الدعوة $code؟ لن يتمكن أحد من استخدامه للتسجيل."
-            else "Are you sure you want to revoke invite code $code? It can no longer be used for signup."
+            if (language == AppLanguage.AR) "الكود $code مش هينفع يتسجل بيه بعد كده."
+            else "$code can no longer be used to sign up."
         }
-    val inviteRevokedNotice: String
-        get() = if (language == AppLanguage.AR) "تم إلغاء كود الدعوة بنجاح" else "Invite code revoked"
-    val inviteRefreshTooltip: String
-        get() = if (language == AppLanguage.AR) "تحديث القائمة" else "Refresh list"
-    val inviteExpiresInDaysLabel: String
-        get() = if (language == AppLanguage.AR) "صلاحية 30 يوماً" else "30-day validity"
+    val inviteRetry: String
+        get() = if (language == AppLanguage.AR) "حاول تاني" else "Retry"
+    val inviteErrorNotOwner: String
+        get() = if (language == AppLanguage.AR) "الحساب ده مش حساب المالك." else "This account is not the owner."
+    val inviteErrorTooMany: String
+        get() = if (language == AppLanguage.AR) "محاولات كتير في وقت قصير. جرّب بعد شوية." else "Too many attempts. Try again later."
+    val inviteErrorNotFound: String
+        get() = if (language == AppLanguage.AR) "الكود ده مش موجود على السيرفر." else "That code is not on the server."
+    val inviteErrorOffline: String
+        get() = if (language == AppLanguage.AR) "مش قادر أوصل للسيرفر." else "Could not reach the server."
+    val inviteErrorServer: (String) -> String
+        get() = { code ->
+            if (language == AppLanguage.AR) "السيرفر رفض الطلب ($code)." else "The server refused the request ($code)."
+        }
 
     // Appearance Font Toggle
     val useSystemFontLabel: String

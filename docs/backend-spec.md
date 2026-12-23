@@ -38,7 +38,9 @@ Specifically:
 
 **If a screen cannot work without changing, you stop.** You write in your report: which screen, what it needs, and the smallest possible change, and you wait. You do not redesign it, you do not add a field to it, you do not "improve" it while you are in there. A visual change is a rejection of the whole delivery, and it is expensive to find late.
 
-One consequence you must respect and must not work around: the app's login screen has a username field and a password field and no invite-code field, because signing up happens on the web page, not in the app. So the app signs in only. Do not add a signup screen, do not add an invite field, do not change the login button. Account creation belongs to the web page, which is built against the same endpoints and is not your job.
+One consequence you must respect and must not work around: the app's login screen has a username field and a password field and no invite-code field, because signing up happens on the web page, not in the app. So the app signs in only. Do not add a signup screen, do not add an invite field to the login screen, do not change the login button. Account creation belongs to the web page, which is built against the same endpoints.
+
+The owner has since decided that the app carries the other half of invites: an **owner-only Invite Codes panel** in Settings, the last row of the Settings list. It creates a code, shows that one code in plaintext with copy and share, and lists the existing codes with their status and a revoke action. The list carries only the masked hint (`FM-XXXX-****`), because the server prints a code once, so only the just-created code is copyable. It calls `POST /admin/invites`, `GET /admin/invites?state=all` and `POST /admin/invites/{id}/revoke` with the owner's session token, and it never invents a code when a call fails. The admin gate accepts that session only for the account the owner rule names (`isOwnerUsername()` in `worker/src/owner.js`, mirrored by `OwnerRule.kt` in the app), and it still accepts `X-Admin-Token` for curl.
 
 ---
 

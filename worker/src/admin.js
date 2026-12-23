@@ -1,10 +1,18 @@
-// Invite codes and the user list, behind X-Admin-Token.
-// Fails closed when ADMIN_TOKEN is not set.
+// Invite codes and the user list. Two ways in, both checked here:
+//   1. the X-Admin-Token header, for curl and the owner's scripts;
+//   2. a session token belonging to the owner's own account, for the app.
+// The owner is decided by one rule, isOwnerUsername() in owner.js, which the
+// app mirrors so the Settings panel and this gate always agree.
+// Fails closed when ADMIN_TOKEN is not set and no session is sent.
+//
+// The throttle counts failed authorisations only: a successful owner call must
+// not spend the budget (twenty calls an hour is small when a refresh spends one).
 
 import { json, err, readJson, clientIp } from "./http.js";
 import { timingSafeEqualStr, sha256Hex, newInviteCode, normalizeInvite, inviteShapeOk, codeHint } from "./crypto.js";
 import { newInviteId, activity, throttleCheck, throttleFail } from "./db.js";
 import { requireAuth } from "./auth.js";
+import { isOwnerUsername } from "./owner.js";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -19,10 +27,7 @@ export async function adminAuthorized(request, env, ctx) {
         const row = await env.DB.prepare(
           "SELECT username_lower FROM users WHERE id = ?"
         ).bind(auth.userId).first();
-        const u = (row && row.username_lower) || "";
-        if (u === "abdullah" || u === "abdullah4xx") {
-          return true;
-        }
+        if (isOwnerUsername(row && row.username_lower)) return true;
       }
     } catch (e) {
       // ignore
@@ -36,9 +41,11 @@ async function adminGate(request, env, ctx) {
   const key = `admin:${ip}`;
   const state = await throttleCheck(env, key);
   if (state.blocked) return { blocked: state };
-  await throttleFail(env, key, 20, HOUR);
   const ok = await adminAuthorized(request, env, ctx);
-  if (!ok) return { unauthorized: true };
+  if (!ok) {
+    await throttleFail(env, key, 20, HOUR);
+    return { unauthorized: true };
+  }
   return {};
 }
 

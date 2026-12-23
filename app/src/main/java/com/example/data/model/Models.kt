@@ -62,7 +62,10 @@ data class UserAccount(
 
 data class InviteCodeItem(
     val id: String,
-    val code: String,
+    /** The plaintext code. Only a code that was just created carries it: the server prints a code once. */
+    val code: String = "",
+    /** What the server keeps for the list, e.g. FM-7K3Q-****. It cannot be redeemed and cannot be copied. */
+    val hint: String = "",
     val note: String = "",
     val maxUses: Int = 1,
     val uses: Int = 0,
@@ -76,6 +79,12 @@ data class InviteCodeItem(
     val isUsed: Boolean get() = uses >= maxUses
     val isExpired: Boolean get() = expiresAt != null && System.currentTimeMillis() > expiresAt
     val isAvailable: Boolean get() = !isRevoked && !isUsed && !isExpired
+
+    /** The row shows the plaintext when there is one, the masked hint otherwise. */
+    val displayCode: String get() = code.ifBlank { hint }
+
+    /** Only a code this device just created can be copied or shared. */
+    val canReveal: Boolean get() = code.isNotBlank()
 }
 
 data class VoiceRecordingMeta(

@@ -1049,6 +1049,10 @@ A message that is not a command and not an answer to the current step gets one l
 
 All times are shown in `DISPLAY_TZ` (default `Africa/Cairo`), both as a moment and as a distance ("in 12 days"). The nudge itself is sent in the chat's language, from `telegram_chats.lang`.
 
+**Capsule intake (built, switched off).** A text or a voice note sent to a linked chat can become a capsule: the bot asks when it should open, reads the answer back, saves, then deletes his message and its own working messages, leaving one short line. The answer is parsed in Arabic (`بكرة`, `الجمعة الجاية`, `5 يناير`, `بعد أسبوع`, `بكرة الساعة 6`) by `worker-private/src/when.js`, which refuses a time that has already gone instead of moving it. The chat's draft lives in `telegram_drafts` only until the capsule is saved, cancelled, or an hour passes. `BOT_CAPSULE_INTAKE` gates the whole flow and is `off` today.
+
+The save is one function, `sealAndSaveCapsule` in `worker-private/src/intake.js`, and it refuses for now. A capsule must be ciphertext the account's device can open, and the worker holds no such key, so this feature needs one decision before it can store anything: a per-account public key the worker can seal with but not read (an app release), or plaintext storage (the promise given up). The flow around the seam is finished and tested; nothing is deleted when the save refuses.
+
 **`POST /telegram/setup`** — admin only (`X-Admin-Token`, compared in constant time, `401 admin_unauthorized` otherwise). Registers the command menu with `setMyCommands` for the default locale, `en` and `ar`. Body `{"webhook":true}` also calls `setWebhook` with `env.TELEGRAM_WEBHOOK_URL` and `env.TELEGRAM_WEBHOOK_SECRET`, `allowed_updates: ["message","callback_query"]`; without the URL it answers `400 webhook_url_missing`. `503 bot_token_missing` when `TELEGRAM_BOT_TOKEN` is not set. Safe to run more than once.
 
 **`GET /telegram/setup`** — admin only. Reports the live menu per language and the webhook state (`getWebhookInfo`). The token never appears in either response.
@@ -1228,6 +1232,39 @@ On the device:
 - The password: **never stored**, not even hashed.
 
 What the server can see about a letter: its owner, its type (text or voice), when it was created, when it is due, when it was delivered, whether it was deleted, its ciphertext size, and the voice duration. It cannot see a title, a body, a recipient name, or a single byte of audio. Say this in the README, because it is the honest version of the privacy claim.
+
+---
+
+### 6.7 Bot-sealed capsules
+
+A capsule sent to the Telegram bot has to be readable only by the account's own device, and the worker holds no MEK. So the account publishes a key the worker can seal to and cannot open with. This is the only place in the system where the worker encrypts.
+
+**The key.** X25519, generated once per account on the device. The 32-byte raw public key goes to `user_keys.seal_public_key`; the private half is stored inside the existing envelope next to the MEK, so the same password-wrapped key opens both and rotating the MEK re-wraps both. The worker can read the public key and nothing else.
+
+**The seal.**
+1. An ephemeral X25519 keypair per capsule.
+2. `shared = X25519(ephemeral private, account public)`.
+3. `key = HKDF-SHA256(ikm = shared, salt = 16 random bytes, info = "futureme-bot-seal-v1")`, 32 bytes.
+4. `AES-256-GCM(key, iv = 12 random bytes, aad = "futureme-msg-v1|<id>|<userId>")` over the plaintext.
+5. The capsule file carries `enc: { alg: "X25519-HKDF-SHA256-AES-256-GCM", salt, iv, ephemeral, ciphertext, aad }`, where `ephemeral` is the 32-byte raw ephemeral public key. Every field is base64, the same encoding the app already uses.
+
+**Voice.** The same derivation, keyed to the same account key, wraps the raw audio into the existing FMV1 container: `FMV1`, version `1`, three zero bytes, 16-byte salt, 12-byte IV, then the AES-GCM ciphertext. Because a container carries no `enc` block, the message row says how it was sealed: `messages.seal` is `device` for everything the app writes and `bot` for everything the worker writes, and `/sync` returns it, so the app picks the right key before it touches the bytes.
+
+**What the worker must never do.** It never stores plaintext, never logs it, and never returns it. The plaintext exists in memory only between the Telegram download and the seal. It refuses any capsule whose `alg` it did not write, and it refuses to seal at all when the account has no `seal_public_key`.
+
+**A worked round trip** (this exact sequence, run on Node 22's WebCrypto, seals and opens `{"title":"لنفسي","body":"بعد سنة"}` with the AAD above; a one-character change to the AAD throws `OperationError`):
+
+```js
+const eph = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
+const recipient = await crypto.subtle.importKey("raw", accountPublicRaw, { name: "X25519" }, false, []);
+const shared = await crypto.subtle.deriveBits({ name: "X25519", public: recipient }, eph.privateKey, 256);
+const hk = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveBits"]);
+const key = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: enc.encode("futureme-bot-seal-v1") }, hk, 256);
+const aes = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"]);
+const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(aad) }, aes, plaintext);
+```
+
+**One fact still to prove before the app half ships:** that workerd supports X25519 in `crypto.subtle`. A self-test route on the private worker answers it in one request. If it does not, the identical protocol runs on ECDH P-256 — a 65-byte uncompressed public key and `alg: "P256-HKDF-SHA256-AES-256-GCM"` — and nothing else in this section changes.
 
 ---
 

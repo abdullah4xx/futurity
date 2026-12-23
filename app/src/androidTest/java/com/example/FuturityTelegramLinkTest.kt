@@ -87,7 +87,8 @@ class FuturityTelegramLinkTest {
         log("signed in as ${vm.uiState.value.activeAccount?.id}")
 
         log("step 2 the shared connection state")
-        compose.waitUntil(60_000) { vm.connection.value.checkedAt > 0L }
+        // The state is re-probed after sign-in; wait for that probe, not the pre-sign-in one.
+        compose.waitUntil(90_000) { vm.connection.value.checkedAt > 0L && vm.connection.value.signedIn }
         val state = vm.connection.value
         log("connection signedIn=${state.signedIn} reachable=${state.reachable} latency=${state.latencyMs}")
 
@@ -96,13 +97,13 @@ class FuturityTelegramLinkTest {
         compose.waitUntil(30_000) {
             compose.onAllNodesWithTag("settings_screen").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.waitUntil(60_000) {
-            compose.onAllNodesWithText("Not connected").fetchSemanticsNodes().isEmpty() &&
-                compose.onAllNodesWithText("Connected", substring = true).fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(90_000) {
+            compose.onAllNodesWithTag("speed_dial_summary_connection").fetchSemanticsNodes().isNotEmpty()
         }
+        val rowText = textOf("speed_dial_summary_connection").trim()
+        log("row summary text: '$rowText'")
         shot("telegram-1-settings-row.png")
-        val rowSaysNotConnected = compose.onAllNodesWithText("Not connected").fetchSemanticsNodes().size
-        log("row: 'Not connected' nodes=$rowSaysNotConnected")
+        val rowSaysNotConnected = if (rowText == "Not connected") 1 else 0
 
         log("step 4 the connection page agrees")
         compose.onNodeWithTag("speed_dial_label_connection").performClick()
@@ -141,7 +142,7 @@ class FuturityTelegramLinkTest {
         File(dir, "telegram-link-code.txt").writeText(code)
 
         assertTrue("a link code should be eight characters, was '$code'", code.length == 8)
-        assertTrue("the row should not claim the app is disconnected", rowSaysNotConnected == 0)
+        assertTrue("the row said '$rowText' instead of Connected", rowText == "Connected")
 
         log("step 7 the server now knows this account asked for a code")
         val status = kotlinx.coroutines.runBlocking { vm.getTelegramLink() }

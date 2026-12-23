@@ -1,0 +1,171 @@
+name: Full emulator pass
+
+# Temporary, dispatch-only. Installs the *published release* APK (the one the owner runs) and
+# drives the whole app with the instrumentation pass in
+# app/src/androidTest/java/com/example/FuturityFullEmulatorPassTest.kt, saving a screenshot for
+# every step. Remove this file when the pass is finished.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: release tag to test, or "latest"
+        default: latest
+        required: true
+      username:
+        description: disposable live test account
+        required: true
+      password:
+        description: disposable live test password
+        required: true
+      ref:
+        description: branch holding the pass
+        default: emulator-full-pass
+        required: false
+      test_class:
+        description: instrumentation class to run
+        default: com.example.FuturityFullEmulatorPassTest
+        required: false
+  repository_dispatch:
+    types: [full-pass]
+
+permissions:
+  contents: read
+
+jobs:
+  pass:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.event.client_payload.ref || github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install the app SDK
+        run: |
+          sdk="$RUNNER_TEMP/futurity-android-sdk"
+          mkdir -p "$sdk/cmdline-tools"
+          archive="$RUNNER_TEMP/futurity-cmdline-tools.zip"
+          curl --fail --silent --show-error --location --retry 2 \
+            https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip \
+            -o "$archive"
+          unzip -q "$archive" -d "$sdk/cmdline-tools"
+          mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/24.0"
+          ln -sfn "$sdk/cmdline-tools/24.0" "$sdk/cmdline-tools/latest"
+          manager="$sdk/cmdline-tools/24.0/bin/sdkmanager"
+          (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > "$RUNNER_TEMP/android-licenses.log")
+          "$manager" --sdk_root="$sdk" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+          printf '%s\n' "$sdk/cmdline-tools/24.0/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Debug signing key
+        run: |
+          keytool -genkeypair -keystore debug.keystore -alias androiddebugkey -keyalg RSA \
+            -storepass android -keypass android -dname 'CN=Android Debug' -validity 365 -noprompt
+      - name: Restore the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/futurity-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore"
+          echo "KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+      - name: Build the instrumentation APK
+        run: ./gradlew :app:assembleDebugAndroidTest --no-configuration-cache --max-workers=2
+      - name: Fetch the published release APK
+        env:
+          TAG: ${{ inputs.release_tag || github.event.client_payload.release_tag || 'latest' }}
+        run: |
+          set -euo pipefail
+          if [ "$TAG" = "latest" ]; then
+            api=$(curl --fail --silent --show-error https://api.github.com/repos/abdullah4xx/futurity/releases/latest)
+            tag=$(printf '%s' "$api" | jq -r '.tag_name')
+            url=$(printf '%s' "$api" | jq -r 'if any(.assets[]; .name == "Futurity-latest.apk") then (.assets[] | select(.name == "Futurity-latest.apk") | .browser_download_url) else .assets[0].browser_download_url end')
+          else
+            tag="$TAG"
+            url="https://github.com/abdullah4xx/futurity/releases/download/${tag}/Futurity-latest.apk"
+          fi
+          echo "Testing release $tag"
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --location "$url" -o "$RUNNER_TEMP/futurity-release.apk"
+          ls -l "$RUNNER_TEMP/futurity-release.apk"
+          sha256sum "$RUNNER_TEMP/futurity-release.apk" | tee "$RUNNER_TEMP/release-apk.sha256"
+      - name: Sign the instrumentation APK with the release key
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          in=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          out="$RUNNER_TEMP/futurity-androidTest.apk"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$KEYSTORE_PATH" --ks-pass env:STORE_PASSWORD --ks-key-alias upload \
+            --key-pass env:KEY_PASSWORD --out "$out" "$in"
+          "$signer" verify --print-certs "$out" | head -5
+          "$signer" verify --print-certs "$RUNNER_TEMP/futurity-release.apk" | head -5
+          ls -l "$out"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Walk the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          FUTURITY_USER: ${{ inputs.username || github.event.client_payload.username }}
+          FUTURITY_PASS: ${{ inputs.password || github.event.client_payload.password }}
+          TEST_CLASS: ${{ inputs.test_class || github.event.client_payload.test_class || 'com.example.FuturityFullEmulatorPassTest' }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: |
+            mkdir -p out
+            adb install -r "$RUNNER_TEMP/futurity-release.apk"
+            adb install -r "$RUNNER_TEMP/futurity-androidTest.apk"
+            adb shell pm grant com.futurity.app android.permission.RECORD_AUDIO || true
+            adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
+            adb shell settings put global window_animation_scale 0 || true
+            adb logcat -c
+            adb shell am instrument -w -r -e class "$TEST_CLASS" -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            adb logcat -d -s FullPass:* > out/fullpass-logcat.txt || true
+            adb logcat -d > out/logcat-full.txt || true
+            adb shell pm list packages | grep futurity | tee out/packages.txt || true
+            adb shell dumpsys package com.futurity.app | grep -E 'versionName|versionCode' | head -4 | tee out/version.txt || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/shots out/shots || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/results.txt out/results.txt || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/notes.txt out/notes.txt || true
+            adb pull /sdcard/Android/data/com.futurity.app/files/state.txt out/state.txt || true
+            adb shell am force-stop com.futurity.app || true
+            sleep 2
+            adb shell am start -n com.futurity.app/com.example.MainActivity || true
+            sleep 10
+            adb exec-out screencap -p > out/shots/60-second-launch.png || true
+            adb shell uiautomator dump /sdcard/second-launch.xml || true
+            adb pull /sdcard/second-launch.xml out/second-launch.xml || true
+            ls -l out/shots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-pass
+          path: |
+            out
+            ${{ runner.temp }}/release-apk.sha256
+          if-no-files-found: ignore
+          retention-days: 14

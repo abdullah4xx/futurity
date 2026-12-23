@@ -16,6 +16,7 @@ import { json, err, readJson } from "./http.js";
 import { identify } from "./identity.js";
 import { adminAuthorized } from "./admin.js";
 import { sha256Hex, timingSafeEqualStr, newLinkCode, normalizeCode, codeShapeOk } from "./crypto.js";
+import { intakeOn, handleNote, handleWhenAnswer, handleConfirm, draftFor } from "./intake.js";
 
 const LINK_TTL = 10 * 60 * 1000;
 const API = "https://api.telegram.org";
@@ -151,6 +152,44 @@ const T = {
     ar: "البوت ده بيشتغل في محادثة خاصة. ابعتلي رسالة على الخاص.",
     en: "This bot works in a private chat. Message me there.",
   },
+  kindText: { ar: "رسالتك", en: "your message" },
+  kindVoice: { ar: "تسجيلك", en: "your voice note" },
+  intakeAskWhen: {
+    ar: "تمام، هحفظ {kind} كبسولة. تفتح إمتى؟\nاكتب مثلاً: بكرة الساعة 6، الجمعة الجاية، 5 يناير، أو بعد أسبوع.",
+    en: "Right, I'll keep {kind} as a capsule. When should it open?\nFor example: tomorrow at 6, next Friday, 5 January, or in a week.",
+  },
+  intakeNoDate: {
+    ar: "مفهمتش التاريخ. جرّب: بكرة الساعة 6، الجمعة الجاية، 5 يناير، أو بعد أسبوع.",
+    en: "I couldn't read a date there. Try: tomorrow at 6, next Friday, 5 January, or in a week.",
+  },
+  intakePast: {
+    ar: "الميعاد ده عدّى. ابعتلي ميعاد جاي.",
+    en: "That time has already gone. Send me one that is still ahead.",
+  },
+  intakeConfirm: {
+    ar: "هحفظ {kind} كبسولة تفتح {when}.\nتمام؟",
+    en: "I'll keep {kind} as a capsule that opens {when}.\nShall I?",
+  },
+  intakeSaved: {
+    ar: "تم ✅ الكبسولة اتحفظت وتفتح {when}.",
+    en: "Done ✅ The capsule is saved and opens {when}.",
+  },
+  intakeSavedKeptMessage: {
+    ar: "الكبسولة اتحفظت وتفتح {when}، بس مقدرتش أمسح رسالتك من الشات — تليجرام بيمنع المسح بعد 48 ساعة.",
+    en: "The capsule is saved and opens {when}, but I couldn't remove your message — Telegram refuses deletes after 48 hours.",
+  },
+  intakeCannotSave: {
+    ar: "مش قادر أحفظ الكبسولة دلوقتي، فسِبت رسالتك زي ما هي. جرّب من التطبيق.",
+    en: "I can't save a capsule right now, so your message stays where it is. Try from the app.",
+  },
+  intakeCancelled: {
+    ar: "تمام، مش هحفظها. رسالتك سايبها زي ما هي.",
+    en: "Fine, not saved. Your message stays as it is.",
+  },
+  intakeNothing: {
+    ar: "مفيش كبسولة مستنية. ابعت الرسالة أو التسجيل تاني.",
+    en: "There's nothing waiting. Send the message or the voice note again.",
+  },
 };
 
 // The nudge itself. Wording unchanged; it is now sent in the chat's language.
@@ -161,7 +200,7 @@ export const REMINDER_TEXT = {
 
 // A language is used when it is known; before the choice, both languages, so
 // nobody has to guess.
-function say(key, lang, vars) {
+export function say(key, lang, vars) {
   const entry = T[key];
   let out = (lang && entry[lang]) || `${entry.ar}\n${entry.en}`;
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v));
@@ -264,7 +303,7 @@ const maskedId = (id) => {
 
 // Every call goes through here so the token stays in one place and never
 // reaches a response body, an error string or a log line.
-async function api(env, method, payload) {
+export async function api(env, method, payload) {
   if (!env.TELEGRAM_BOT_TOKEN) return { ok: false, error: "no_bot_token" };
   let res;
   try {
@@ -289,6 +328,7 @@ async function api(env, method, payload) {
       error: body && body.description ? "telegram_error" : `status_${res.status}`,
       status: res.status,
       retryAfter: retryAfter || null,
+      detail: (body && body.description) || "",
     };
   }
   return { ok: true, result: body.result };
@@ -451,6 +491,9 @@ const OPEN_LETTERS = `SELECT id, type, delivery_at
 
 const isPaused = (link) => link.paused_at !== null && link.paused_at !== undefined;
 
+const YES = new Set(["تمام", "ايوه", "أيوه", "اه", "أه", "ماشي", "يلا", "اوك", "أوك", "ok", "okay", "yes", "y", "sure"]);
+const isYes = (raw) => YES.has(String(raw || "").trim().toLowerCase().replace(/[.!,،]/g, ""));
+
 export function statusText(link, stats, now, tz, lang, username) {
   const name = String(username || link.app_username || "").trim();
   const waiting = Number(stats && stats.waiting) || 0;
@@ -608,6 +651,21 @@ async function handleCallback(env, cq) {
   const chatId = cq && cq.message && cq.message.chat && cq.message.chat.id;
   if (chatId === undefined || chatId === null) return;
   const data = typeof cq.data === "string" ? cq.data : "";
+
+  const cap = /^cap:(yes|no)$/.exec(data);
+  if (cap) {
+    const st = await readState(env, chatId);
+    await api(env, "answerCallbackQuery", { callback_query_id: cq.id });
+    if (cq.message && cq.message.message_id) {
+      await api(env, "editMessageReplyMarkup", {
+        chat_id: chatId,
+        message_id: cq.message.message_id,
+        reply_markup: { inline_keyboard: [] },
+      });
+    }
+    return handleConfirm(env, chatId, cap[1] === "yes", st.lang);
+  }
+
   const m = /^lang:(ar|en)$/.exec(data);
 
   if (!m) {
@@ -792,7 +850,11 @@ async function handleMessage(env, message) {
   // step the chat is on instead of pretending it was an answer.
   if (typeof message.text !== "string") {
     if (!st.lang) return sendLanguagePrompt(env, chatId);
-    if (st.link) return sendMessage(env, chatId, say("hint", st.lang));
+    if (st.link) {
+      // A voice note is a capsule to keep, once intake is switched on.
+      if (intakeOn(env) && message.voice) return handleNote(env, chatId, message, st.lang, st.link.user_id);
+      return sendMessage(env, chatId, say("hint", st.lang));
+    }
     if (!st.username) return sendMessage(env, chatId, say("askUsername", st.lang));
     return askCode(env, chatId, st.lang);
   }
@@ -800,7 +862,19 @@ async function handleMessage(env, message) {
   const cmd = parseCommand(message.text);
   if (!cmd) {
     if (!st.lang) return sendLanguagePrompt(env, chatId);
-    if (st.link) return sendMessage(env, chatId, say("hint", st.lang));
+    if (st.link) {
+      if (intakeOn(env)) {
+        const draft = await draftFor(env, chatId);
+        if (draft && draft.state === "when") {
+          return handleWhenAnswer(env, chatId, message.text, st.lang, zone(env), draft);
+        }
+        if (draft && draft.state === "confirm") {
+          return handleConfirm(env, chatId, isYes(message.text), st.lang);
+        }
+        return handleNote(env, chatId, message, st.lang, st.link.user_id);
+      }
+      return sendMessage(env, chatId, say("hint", st.lang));
+    }
     if (!st.username) return handleUsernameInput(env, chatId, message.text, st, from);
     return handleCodeInput(env, chatId, message.text, st, from);
   }

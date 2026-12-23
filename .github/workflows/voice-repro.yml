@@ -13,6 +13,8 @@ on:
       password:
         description: disposable live test password
         required: true
+  repository_dispatch:
+    types: [voice-repro]
 
 permissions:
   contents: read
@@ -25,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.event.client_payload.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -69,8 +71,8 @@ jobs:
       - name: Run the voice capsule repro on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          FUTURITY_USER: ${{ inputs.username }}
-          FUTURITY_PASS: ${{ inputs.password }}
+          FUTURITY_USER: ${{ inputs.username || github.event.client_payload.username }}
+          FUTURITY_PASS: ${{ inputs.password || github.event.client_payload.password }}
         with:
           api-level: 35
           target: google_apis

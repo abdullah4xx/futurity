@@ -249,7 +249,9 @@ fun VaultScreen(
     }
 
     fun togglePlayVoice(msg: CapsuleMessage) {
-        if (msg.status != DeliveryStatus.DELIVERED) return
+        // Playback reads the phone's own encrypted copy, so it works whether or not the service
+        // has confirmed the capsule; only a locked card hides the control.
+
         voiceJob?.cancel()
         val stop = activePlayingId == msg.id
         releaseVoice()

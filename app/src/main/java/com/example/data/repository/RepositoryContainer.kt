@@ -235,7 +235,17 @@ internal class RepositoryContainer(private val app: Application) : FutureMeDataS
     }
 
     suspend fun openVoice(owner: String, id: String): ByteArray {
-        check(account.value?.id == owner && dao.message(owner, id)?.status == "delivered")
+        check(account.value?.id == owner)
+        val row = checkNotNull(dao.message(owner, id))
+        // The phone keeps its own encrypted recording from the moment the capsule is written, so a
+        // recording stays playable when the service never got it, refused it, or there is no network.
+        val local = row.voiceEncPath?.let { path ->
+            withContext(Dispatchers.IO) { File(path).takeIf { it.exists() && it.length() > 0L }?.readBytes() }
+        }
+        if (local != null) {
+            return runtime.session.withKey(owner) { FuturityCipher.decryptVoice(it, id, owner, local) }
+        }
+        check(row.status == "delivered")
         val (sessionOwner, token) = checkNotNull(runtime.session.storedSession())
         check(sessionOwner == owner)
         val encrypted = runtime.api.downloadVoice(runtime.local.privateBase(), "/messages/$id/voice", token)

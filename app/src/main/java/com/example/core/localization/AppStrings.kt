@@ -560,30 +560,30 @@ class AppStrings(
 
     val vaultUnreadableNotice: String
         get() = if (language == AppLanguage.AR) {
-            "لا يستطيع هذا الهاتف فتح هذه الرسالة. الكلمات موجودة ومختومة، لكن مفتاحها ليس على هذا الجهاز."
+            "لا يستطيع هذا الهاتف فتح هذه الكبسولة. هي موجودة ومختومة، لكن مفتاحها ليس على هذا الجهاز."
         } else {
-            "This phone cannot open this letter. The words are here and sealed, but their key is not on this device."
+            "This phone cannot open this capsule. It is here and sealed, but its key is not on this device."
         }
 
     val vaultPendingSealNotice: String
         get() = if (language == AppLanguage.AR) {
-            "لم تصل هذه الرسالة إلى الخدمة بعد. هي محفوظة على هذا الهاتف وستُختم عندما يتاح الاتصال."
+            "لم تصل هذه الكبسولة إلى الخدمة بعد. هي محفوظة على هذا الهاتف وستُختم عندما يتاح الاتصال."
         } else {
-            "This letter has not reached the service yet. It is saved on this phone and will be sealed as soon as the connection allows."
+            "This capsule has not reached the service yet. It is saved on this phone and will be sealed as soon as the connection allows."
         }
 
     val vaultUnsyncedNotice: String
         get() = if (language == AppLanguage.AR) {
-            "لم تصل هذه الرسالة إلى الخدمة، ونسختها الوحيدة على هذا الهاتف. كلماتك محفوظة هنا."
+            "لم تصل هذه الكبسولة إلى الخدمة، ونسختها الوحيدة على هذا الهاتف. وهي محفوظة هنا."
         } else {
-            "This letter never reached the service. Its only copy is on this phone. Your words are kept here."
+            "This capsule never reached the service. Its only copy is on this phone, and it is kept here."
         }
 
     val vaultNotSealedNotice: String
         get() = if (language == AppLanguage.AR) {
-            "لم تُختم هذه الرسالة: الخدمة رفضتها. كلماتك محفوظة هنا."
+            "لم تُختم هذه الكبسولة: الخدمة رفضتها. وهي محفوظة هنا."
         } else {
-            "This letter was not sealed: the service refused it. Your words are kept here."
+            "This capsule was not sealed: the service refused it. It is kept here."
         }
 
     val deliveryMustBeFuture: String

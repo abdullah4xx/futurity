@@ -76,6 +76,15 @@ class FuturityTabletPassTest {
         idle(2200L)
     }
 
+    private fun awaitUntil(timeoutMs: Long, predicate: () -> Boolean): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (predicate()) return true
+            SystemClock.sleep(400L)
+        }
+        return predicate()
+    }
+
     private fun shot(name: String) {
         idle(500L)
         val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -86,7 +95,7 @@ class FuturityTabletPassTest {
         bitmap.recycle()
     }
 
-    @Test
+    @Test(timeout = 900000)
     fun walkEveryScreen() {
         val username = arguments.getString("futurityUsername")
         val password = arguments.getString("futurityPassword")
@@ -97,9 +106,14 @@ class FuturityTabletPassTest {
             viewModel = ViewModelProvider(activity)[FutureMeViewModel::class.java]
             viewModel.signIn(username!!, password!!)
         }
-        compose.waitUntil(90000) { model.uiState.value.activeAccount != null }
+        awaitUntil(90000) { model.uiState.value.activeAccount != null }
         idle(2500L)
-        compose.activityRule.scenario.onActivity { model.setReducedMotion(false) }
+        // Animations off for the pass: an endless rain animation keeps the compose clock busy and
+        // the framework never reports idle, which stalls waits and screenshots.
+        compose.activityRule.scenario.onActivity {
+            model.setReducedMotion(true)
+            model.setGoldenRainEnabled(false)
+        }
 
         val now = System.currentTimeMillis()
         var sealedId: String? = null
@@ -126,7 +140,7 @@ class FuturityTabletPassTest {
         }
         sealedId?.let { createdIds.add(it) }
         openId?.let { createdIds.add(it) }
-        compose.waitUntil(60000) { model.uiState.value.messages.size >= 2 }
+        awaitUntil(60000) { model.uiState.value.messages.size >= 2 }
         idle(2000L)
 
         // 1. Composer
@@ -148,10 +162,8 @@ class FuturityTabletPassTest {
         // 3. Capsule open / read, once the short capsule is actually delivered
         val shortId = openId
         if (shortId != null) {
-            runCatching {
-                compose.waitUntil(300000) {
-                    model.uiState.value.messages.any { it.id == shortId && it.status == DeliveryStatus.DELIVERED }
-                }
+            awaitUntil(150000) {
+                model.uiState.value.messages.any { it.id == shortId && it.status == DeliveryStatus.DELIVERED }
             }
             idle(2500L)
             runCatching {
@@ -187,7 +199,7 @@ class FuturityTabletPassTest {
 
         // Leave nothing behind on the account.
         compose.activityRule.scenario.onActivity { model.signIn(username!!, password!!) }
-        runCatching { compose.waitUntil(60000) { model.uiState.value.activeAccount != null } }
+        awaitUntil(60000) { model.uiState.value.activeAccount != null }
         idle(1500L)
         createdIds.forEach { id ->
             runCatching { compose.activityRule.scenario.onActivity { model.deleteMessage(id, "") } }

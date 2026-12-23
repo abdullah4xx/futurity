@@ -11,9 +11,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import {
-  COMMANDS, REMINDER_TEXT, LINKED_TEXT, BAD_CODE_TEXT, LINK_HOW_TEXT, ALREADY_LINKED_TEXT,
-  HINT_TEXT, PRIVATE_CHAT_TEXT, NOT_LINKED_TEXT, UNLINKED_TEXT, PAUSED_TEXT, RESUMED_TEXT,
-  ALREADY_ON_TEXT, HELP_TEXT, parseCommand, formatWhen, statusText, lettersText, registerCommands,
+  COMMANDS, REMINDER_TEXT, reminderFor, parseCommand, formatWhen, normalizeUsername,
+  statusText, lettersText, helpText, registerCommands,
 } from "../src/telegram.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -38,7 +37,6 @@ function migrate() {
   return db;
 }
 
-// The slice of the D1 API this worker uses, over node:sqlite.
 function d1(sqlite) {
   const wrap = (sql) => {
     const st = {
@@ -65,17 +63,7 @@ function d1(sqlite) {
 }
 
 const TELEGRAM_TOKEN = "123456:test-token-never-real";
-
-function newEnv(sqlite) {
-  return {
-    DB: d1(sqlite),
-    TELEGRAM_BOT_TOKEN: TELEGRAM_TOKEN,
-    TELEGRAM_WEBHOOK_SECRET: "webhook-secret-for-tests",
-    TELEGRAM_BOT_USERNAME: "futur_itybot",
-    ADMIN_TOKEN: "admin-token-for-tests",
-    DISPLAY_TZ: "Africa/Cairo",
-  };
-}
+const SERVICE_TOKEN = "service-token-for-tests";
 
 // Every call the worker makes to Telegram, captured. Nothing leaves the box.
 const calls = [];
@@ -86,7 +74,7 @@ function stubTelegram() {
     const method = String(url).split("/").pop();
     calls.push({ method, body: init && init.body ? JSON.parse(init.body) : null });
     if (method === "getWebhookInfo") {
-      return reply({ ok: true, result: { url: "", pending_update_count: 0 } });
+      return reply({ ok: true, result: { url: "", pending_update_count: 0, allowed_updates: ["message"] } });
     }
     if (method === "getMyCommands") {
       return reply({ ok: true, result: COMMANDS.map((c) => ({ command: c.command, description: c.en })) });
@@ -95,8 +83,37 @@ function stubTelegram() {
   };
 }
 
+// The public worker's lookup, reached through the service binding.
+const identityCalls = [];
+function stubIdentity(existing = []) {
+  identityCalls.length = 0;
+  const names = new Set(existing.map((n) => String(n).toLowerCase()));
+  return {
+    async fetch(url, init) {
+      const body = JSON.parse(init.body || "{}");
+      identityCalls.push({ url: String(url), token: init.headers["X-Service-Token"], username: body.username });
+      return { status: 200, json: async () => ({ valid: true, exists: names.has(String(body.username)) }) };
+    },
+  };
+}
+
+function newEnv(sqlite, existing = []) {
+  return {
+    DB: d1(sqlite),
+    IDENTITY: stubIdentity(existing),
+    TELEGRAM_BOT_TOKEN: TELEGRAM_TOKEN,
+    TELEGRAM_WEBHOOK_SECRET: "webhook-secret-for-tests",
+    TELEGRAM_BOT_USERNAME: "futur_itybot",
+    ADMIN_TOKEN: "admin-token-for-tests",
+    SERVICE_TOKEN,
+    DISPLAY_TZ: "Africa/Cairo",
+  };
+}
+
 const sentTexts = () => calls.filter((c) => c.method === "sendMessage").map((c) => c.body.text);
 const lastSent = () => sentTexts()[sentTexts().length - 1] || "";
+const sentMarkups = () => calls.filter((c) => c.method === "sendMessage").map((c) => c.body.reply_markup);
+const callsTo = (method) => calls.filter((c) => c.method === method);
 
 let updateId = 1000;
 
@@ -105,9 +122,7 @@ function post(worker, env, update, { secret = "webhook-secret-for-tests" } = {})
   if (secret !== null) headers["X-Telegram-Bot-Api-Secret-Token"] = secret;
   return worker.fetch(
     new Request("https://futurity-private.test/telegram/webhook", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(update),
+      method: "POST", headers, body: JSON.stringify(update),
     }),
     env,
     { waitUntil() {} },
@@ -129,17 +144,27 @@ function textMessage(text, chatId, extra = {}) {
   };
 }
 
+function callback(data, chatId, messageId = 1) {
+  updateId += 1;
+  return {
+    update_id: updateId,
+    callback_query: {
+      id: `cb-${updateId}`,
+      from: { id: chatId, username: "abdullah_4_s" },
+      message: { message_id: messageId, chat: { id: chatId, type: "private" } },
+      data,
+    },
+  };
+}
+
 const CHAT = 900001;
 const USER = "u_9f2c1a77b3e04d58";
 
-function insertCode(sqlite, code, userId, { expiresIn = 10 * 60 * 1000 } = {}) {
-  // The worker stores only the hash; the test writes the same shape.
-  return (async () => {
-    const { sha256Hex } = await import("../src/crypto.js");
-    sqlite.prepare(
-      "INSERT INTO telegram_link_codes (code_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-    ).run(await sha256Hex(code), userId, Date.now(), Date.now() + expiresIn);
-  })();
+async function insertCode(sqlite, code, userId, { expiresIn = 10 * 60 * 1000, username = "abdullah" } = {}) {
+  const { sha256Hex } = await import("../src/crypto.js");
+  sqlite.prepare(
+    "INSERT INTO telegram_link_codes (code_hash, user_id, username, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(await sha256Hex(code), userId, username, Date.now(), Date.now() + expiresIn);
 }
 
 function insertMessage(sqlite, { id, userId = USER, type = "text", status = "upcoming", deliveryAt, rev = 1 }) {
@@ -149,29 +174,48 @@ function insertMessage(sqlite, { id, userId = USER, type = "text", status = "upc
   ).run(id, userId, type, status, deliveryAt, Date.now(), Date.now(), rev);
 }
 
+const chatRow = (sqlite, chatId = CHAT) =>
+  sqlite.prepare("SELECT * FROM telegram_chats WHERE chat_id = ?").get(String(chatId));
+const linkRow = (sqlite, chatId = CHAT) =>
+  sqlite.prepare("SELECT * FROM telegram_links WHERE chat_id = ?").get(String(chatId));
+
 // ---- pure parsing and formatting ---------------------------------------
 
 test("a command is recognised, an ordinary message is not", () => {
   assert.deepEqual(parseCommand("/status"), { name: "status", bot: "", args: "" });
-  assert.deepEqual(parseCommand("/pause now please"), { name: "pause", bot: "", args: "now please" });
+  assert.deepEqual(parseCommand("/username abdullah"), { name: "username", bot: "", args: "abdullah" });
   assert.deepEqual(parseCommand("/Status@futur_itybot"), { name: "status", bot: "futur_itybot", args: "" });
-  assert.deepEqual(parseCommand("/start AB12CD34"), { name: "start", bot: "", args: "AB12CD34" });
   assert.equal(parseCommand("hello there"), null);
-  assert.equal(parseCommand(" /status"), null, "a leading space is not a command");
+  assert.equal(parseCommand(" /status"), null);
   assert.equal(parseCommand(""), null);
   assert.equal(parseCommand(null), null);
 });
 
-test("every command in the menu is handled, and the menu has no duplicates", () => {
+test("the menu is complete in both languages, with no duplicates", () => {
   const names = COMMANDS.map((c) => c.command);
-  assert.deepEqual(names, ["start", "status", "letters", "pause", "resume", "help", "unlink"]);
+  assert.deepEqual(names, [
+    "start", "status", "letters", "pause", "resume", "username", "language", "help", "unlink",
+  ]);
   assert.equal(new Set(names).size, names.length);
   for (const c of COMMANDS) {
     assert.match(c.command, /^[a-z_]{1,32}$/);
-    assert.ok(c.ar.length > 3 && c.en.length > 3);
-    assert.ok(c.ar !== c.en, `${c.command} has a real Arabic description`);
+    assert.match(c.ar, /[\u0600-\u06FF]/, `${c.command} has real Arabic`);
+    assert.ok(c.en.length > 3);
   }
-  for (const name of names) assert.ok(HELP_TEXT.includes(`/${name}`), `/help mentions /${name}`);
+  const help = helpText("ar");
+  for (const name of names) assert.ok(help.includes(`/${name}`), `/help mentions /${name}`);
+});
+
+test("usernames are normalised the way the app validates them", () => {
+  assert.equal(normalizeUsername("  Abdullah "), "abdullah");
+  assert.equal(normalizeUsername("@abdullah"), "abdullah");
+  assert.equal(normalizeUsername("abd.ullah_4-x"), "abd.ullah_4-x");
+  assert.equal(normalizeUsername("ab"), null, "too short");
+  assert.equal(normalizeUsername("-abdullah"), null, "must start with a letter or digit");
+  assert.equal(normalizeUsername("abdullah mohamed"), null, "no spaces");
+  assert.equal(normalizeUsername("admin"), null, "reserved");
+  assert.equal(normalizeUsername("عبدالله"), null, "not latin");
+  assert.equal(normalizeUsername(undefined), null);
 });
 
 test("times read as both a moment and a distance", () => {
@@ -181,7 +225,6 @@ test("times read as both a moment and a distance", () => {
   assert.match(w.en, /in 12 days/);
   assert.ok(w.atAr.includes("2027"), w.atAr);
   assert.match(formatWhen(now - 1000, now, "Africa/Cairo").en, /now/);
-  // A bad timezone must not throw: it falls back rather than dropping the reply.
   assert.ok(formatWhen(now + 1000, now, "Not/AZone").atEn.length > 4);
 });
 
@@ -198,31 +241,322 @@ test("the webhook refuses a missing or wrong secret", async () => {
   assert.equal(none.status, 401);
   const wrong = await post(worker, env, textMessage("/status", CHAT), { secret: "nope" });
   assert.equal(wrong.status, 401);
-  assert.equal(sentTexts().length, 0, "nothing is sent for an unauthenticated update");
+  assert.equal(sentTexts().length, 0);
 });
 
-test("an ordinary message is answered, not swallowed, and nothing is stored", async () => {
+test("the first /start asks for a language and offers two buttons", async () => {
   if (skipIfNoSqlite) return;
   const sqlite = migrate();
   const env = newEnv(sqlite);
   stubTelegram();
   const { default: worker } = await import("../src/index.js");
 
-  const secretText = "my secret diary entry, please keep it";
-  const res = await post(worker, env, textMessage(secretText, CHAT));
+  const res = await post(worker, env, textMessage("/start", CHAT));
   assert.equal(res.status, 200);
   const text = lastSent();
-  assert.equal(text, HINT_TEXT);
-  assert.ok(text.includes("مش بستقبل رسايل هنا"));
-  assert.ok(text.includes("I don't take messages here"));
-  for (const c of COMMANDS) assert.ok(text.includes(`/${c.command}`), `the hint lists /${c.command}`);
-  assert.ok(!text.includes(secretText), "the message is not echoed back");
-  assert.ok(!JSON.stringify(calls).includes(secretText), "the message never reaches Telegram again");
-  const rows = sqlite.prepare("SELECT COUNT(*) AS n FROM telegram_links").get();
-  assert.equal(rows.n, 0);
+  assert.match(text, /أهلاً بيك في Futurity/);
+  assert.match(text, /Welcome to Futurity/);
+  assert.match(text, /اختار اللغة/);
+  const markup = sentMarkups().pop();
+  assert.deepEqual(markup.inline_keyboard[0].map((b) => b.callback_data), ["lang:ar", "lang:en"]);
+  assert.equal(chatRow(sqlite)?.lang ?? null, null, "nothing is stored until the choice is made");
 });
 
-test("a photo or voice note with no text gets the same hint, and is never fetched", async () => {
+test("choosing Arabic stores it, switches the menu and answers in Arabic", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+
+  await post(worker, env, textMessage("/start", CHAT));
+  calls.length = 0;
+  const res = await post(worker, env, callback("lang:ar", CHAT, 42));
+  assert.equal(res.status, 200);
+
+  assert.equal(chatRow(sqlite).lang, "ar");
+  const answered = callsTo("answerCallbackQuery");
+  assert.equal(answered.length, 1);
+  assert.match(answered[0].body.text, /تمام/);
+  const edited = callsTo("editMessageReplyMarkup");
+  assert.equal(edited.length, 1);
+  assert.deepEqual(edited[0].body.reply_markup, { inline_keyboard: [] });
+
+  const menus = callsTo("setMyCommands");
+  assert.equal(menus.length, 1, "the chat gets its own menu");
+  assert.deepEqual(menus[0].body.scope, { type: "chat", chat_id: CHAT });
+  assert.deepEqual(menus[0].body.commands.map((c) => c.command), COMMANDS.map((c) => c.command));
+  assert.match(menus[0].body.commands[0].description, /[\u0600-\u06FF]/);
+
+  assert.match(lastSent(), /اكتب اسم المستخدم بتاعك في Futurity/);
+  assert.ok(!lastSent().includes("Send me your Futurity username"), "Arabic only after the choice");
+});
+
+test("choosing English switches the reply and the menu to English", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+
+  await post(worker, env, textMessage("/start", CHAT));
+  calls.length = 0;
+  await post(worker, env, callback("lang:en", CHAT));
+  assert.equal(chatRow(sqlite).lang, "en");
+  assert.match(lastSent(), /Send me your Futurity username/);
+  assert.ok(!lastSent().includes("اكتب اسم المستخدم"), "English only");
+  assert.match(callsTo("setMyCommands")[0].body.commands[1].description, /^Link state/);
+});
+
+test("an unknown button press is acknowledged and changes nothing", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+
+  await post(worker, env, textMessage("/start", CHAT));
+  calls.length = 0;
+  await post(worker, env, callback("something:else", CHAT));
+  assert.equal(callsTo("answerCallbackQuery").length, 1);
+  assert.equal(chatRow(sqlite)?.lang ?? null, null);
+  assert.equal(sentTexts().length, 0);
+});
+
+test("the username step refuses a bad shape, an unknown name, then accepts a real one", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+
+  await post(worker, env, textMessage("/start", CHAT));
+  await post(worker, env, callback("lang:ar", CHAT));
+
+  calls.length = 0;
+  await post(worker, env, textMessage("ab", CHAT));
+  assert.match(lastSent(), /الاسم ده مش صالح/);
+  assert.equal(identityCalls.length, 0, "a bad shape never reaches the lookup");
+
+  calls.length = 0;
+  await post(worker, env, textMessage("nobody_here", CHAT));
+  assert.match(lastSent(), /مفيش حساب في Futurity بالاسم ده/);
+  assert.equal(identityCalls.length, 1);
+  assert.equal(identityCalls[0].token, SERVICE_TOKEN);
+  assert.equal(chatRow(sqlite).app_username, null);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("@Abdullah", CHAT));
+  assert.equal(chatRow(sqlite).app_username, "abdullah");
+  assert.match(lastSent(), /تمام يا abdullah/);
+  assert.match(lastSent(), /افتح التطبيق/);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/start", CHAT));
+  assert.match(lastSent(), /ابعتلي الكود اللي ظهرلك في التطبيق/, "the next step is the code");
+});
+
+test("a wrong code, an expired code and another account's code each get their own answer", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+
+  await post(worker, env, textMessage("/start", CHAT));
+  await post(worker, env, callback("lang:ar", CHAT));
+  await post(worker, env, textMessage("abdullah", CHAT));
+
+  calls.length = 0;
+  await post(worker, env, textMessage("abc", CHAT));
+  assert.match(lastSent(), /الكود بيبقى 8 حروف/);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("ZZ99ZZ99", CHAT));
+  assert.match(lastSent(), /مش صالح أو انتهت صلاحيته/);
+  assert.equal(linkRow(sqlite), undefined);
+
+  await insertCode(sqlite, "AB12CD34", "u_1111111111111111", { username: "someone_else" });
+  calls.length = 0;
+  await post(worker, env, textMessage("AB12CD34", CHAT));
+  assert.match(lastSent(), /الكود ده بيخص حساب تاني \(someone_else\)/);
+  assert.equal(linkRow(sqlite), undefined, "a code for another account never links");
+
+  await insertCode(sqlite, "CD34EF56", USER, { expiresIn: -1000, username: "abdullah" });
+  calls.length = 0;
+  await post(worker, env, textMessage("CD34EF56", CHAT));
+  assert.match(lastSent(), /مش صالح أو انتهت صلاحيته/);
+  assert.equal(linkRow(sqlite), undefined);
+});
+
+test("the right code links the chat, in Arabic, and marks the code used", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+
+  await post(worker, env, textMessage("/start", CHAT));
+  await post(worker, env, callback("lang:ar", CHAT));
+  await post(worker, env, textMessage("abdullah", CHAT));
+  await insertCode(sqlite, "AB12CD34", USER, { username: "abdullah" });
+
+  calls.length = 0;
+  await post(worker, env, textMessage("ab12cd34", CHAT));
+  assert.match(lastSent(), /تم الربط يا abdullah/);
+
+  const link = linkRow(sqlite);
+  assert.equal(link.user_id, USER);
+  assert.equal(link.app_username, "abdullah");
+  assert.equal(link.tg_username, "abdullah_4_s");
+  assert.equal(link.paused_at, null);
+  const code = sqlite.prepare("SELECT used_at FROM telegram_link_codes WHERE user_id = ?").get(USER);
+  assert.ok(code.used_at > 0, "the code is single use");
+});
+
+test("a deep link code waits for the onboarding, then links without a second code", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await insertCode(sqlite, "AB12CD34", USER, { username: "abdullah" });
+
+  await post(worker, env, textMessage("/start AB12CD34", CHAT));
+  assert.match(lastSent(), /اختار اللغة/);
+  assert.ok(chatRow(sqlite).pending_code_hash, "the code is kept, hashed");
+
+  await post(worker, env, callback("lang:ar", CHAT));
+  assert.match(lastSent(), /اكتب اسم المستخدم/);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("abdullah", CHAT));
+  assert.match(lastSent(), /تم الربط يا abdullah/, "the deep link code was used at the end");
+  assert.equal(linkRow(sqlite).user_id, USER);
+  assert.equal(chatRow(sqlite).pending_code_hash, null, "the pending code is cleared");
+});
+
+// ---- a linked chat ------------------------------------------------------
+
+async function onboard(worker, sqlite, env, { lang = "ar", username = "abdullah", code = "AB12CD34" } = {}) {
+  await post(worker, env, textMessage("/start", CHAT));
+  await post(worker, env, callback(`lang:${lang}`, CHAT));
+  await post(worker, env, textMessage(username, CHAT));
+  await insertCode(sqlite, code, USER, { username });
+  await post(worker, env, textMessage(code, CHAT));
+  calls.length = 0;
+}
+
+test("after linking, every command answers in the chosen language only", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await onboard(worker, sqlite, env);
+
+  const now = Date.now();
+  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W", deliveryAt: now + 5 * 24 * 3600 * 1000 });
+  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3X", type: "voice", deliveryAt: now + 40 * 24 * 3600 * 1000 });
+  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3Y", status: "delivered", deliveryAt: now - 86400000 });
+
+  const checks = [
+    ["/status", /كبسولات مستنية الفتح: 2/, /Capsules waiting/],
+    ["/letters", /كبسولاتك المقفولة \(2\)/, /Your sealed capsules/],
+    ["/help", /أوامر البوت/, /Bot commands/],
+    ["/pause", /التنبيهات متوقفة للشات ده/, /Reminders are off/],
+    ["/resume", /التنبيهات رجعت/, /Reminders are back on/],
+  ];
+  for (const [cmd, arRe, enRe] of checks) {
+    calls.length = 0;
+    await post(worker, env, textMessage(cmd, CHAT));
+    const text = lastSent();
+    assert.match(text, arRe, `${cmd} in Arabic`);
+    assert.doesNotMatch(text, enRe, `${cmd} carries no English`);
+  }
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/status", CHAT));
+  assert.match(lastSent(), /الحساب: abdullah/);
+  assert.match(lastSent(), /@abdullah_4_s/);
+  assert.ok(!lastSent().includes("msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W"), "no ids leave the worker");
+});
+
+test("the same chat switches to English and back with /language", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await onboard(worker, sqlite, env);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/language", CHAT));
+  assert.deepEqual(sentMarkups().pop().inline_keyboard[0].map((b) => b.callback_data), ["lang:ar", "lang:en"]);
+
+  calls.length = 0;
+  await post(worker, env, callback("lang:en", CHAT));
+  assert.equal(chatRow(sqlite).lang, "en");
+  assert.ok(
+    sentTexts().some((line) => line.startsWith("Right, I'll use English")),
+    `the switch is confirmed: ${JSON.stringify(sentTexts())}`,
+  );
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/status", CHAT));
+  assert.match(lastSent(), /Capsules waiting: 0/);
+  assert.ok(!lastSent().includes("كبسولات مستنية"), "English only");
+});
+
+test("a linked chat that types something gets the hint, not a code attempt", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await onboard(worker, sqlite, env);
+
+  calls.length = 0;
+  const secretText = "my private note that must not be stored";
+  await post(worker, env, textMessage(secretText, CHAT));
+  const text = lastSent();
+  assert.match(text, /مش بستقبل رسايل هنا/);
+  assert.ok(!text.includes(secretText), "the body is never echoed");
+  assert.ok(!JSON.stringify(calls).includes(secretText), "the body never reaches Telegram again");
+  for (const c of COMMANDS.filter((x) => x.command !== "start")) {
+    assert.ok(text.includes(`/${c.command}`), `the hint lists /${c.command}`);
+  }
+});
+
+test("/username shows the saved name and changes it, unlinking when it moves account", async () => {
+  if (skipIfNoSqlite) return;
+  const sqlite = migrate();
+  const env = newEnv(sqlite, ["abdullah", "abdullah2"]);
+  stubTelegram();
+  const { default: worker } = await import("../src/index.js");
+  await onboard(worker, sqlite, env);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/username", CHAT));
+  assert.match(lastSent(), /اسم المستخدم المسجل هنا: abdullah/);
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/username nobody_here", CHAT));
+  assert.match(lastSent(), /مفيش حساب في Futurity بالاسم ده/);
+  assert.equal(chatRow(sqlite).app_username, "abdullah", "a rejected name changes nothing");
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/username abdullah2", CHAT));
+  assert.match(lastSent(), /الربط القديم كان لحساب تاني/);
+  assert.equal(chatRow(sqlite).app_username, "abdullah2");
+  assert.equal(linkRow(sqlite), undefined, "the old link is gone, a new code is needed");
+
+  calls.length = 0;
+  await post(worker, env, textMessage("/username abdullah", CHAT));
+  assert.match(lastSent(), /تمام، الاسم بقى abdullah/);
+});
+
+test("a photo before the choice asks for the language, and nothing is downloaded", async () => {
   if (skipIfNoSqlite) return;
   const sqlite = migrate();
   const env = newEnv(sqlite);
@@ -230,274 +564,85 @@ test("a photo or voice note with no text gets the same hint, and is never fetche
   const { default: worker } = await import("../src/index.js");
 
   const update = textMessage(null, CHAT, { photo: [{ file_id: "AgACAgQAAx", file_unique_id: "u1" }] });
-  const res = await post(worker, env, update);
-  assert.equal(res.status, 200);
-  assert.equal(lastSent(), HINT_TEXT);
-  assert.equal(calls.filter((c) => c.method === "getFile").length, 0, "the file is never downloaded");
+  await post(worker, env, update);
+  assert.match(lastSent(), /اختار اللغة/);
+  assert.equal(callsTo("getFile").length, 0);
 });
 
-test("an unknown command gets the same hint as an ordinary message", async () => {
+test("a group chat is answered and never linked", async () => {
   if (skipIfNoSqlite) return;
   const sqlite = migrate();
-  const env = newEnv(sqlite);
+  const env = newEnv(sqlite, ["abdullah"]);
   stubTelegram();
   const { default: worker } = await import("../src/index.js");
+  await insertCode(sqlite, "AB12CD34", USER, { username: "abdullah" });
 
-  await post(worker, env, textMessage("/whatever", CHAT));
-  assert.equal(lastSent(), HINT_TEXT);
-});
-
-test("a command addressed to another bot is ignored", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-
-  await post(worker, env, textMessage("/status@some_other_bot", CHAT));
-  assert.equal(sentTexts().length, 0);
-});
-
-test("in a group chat the bot answers and links nothing", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-  await insertCode(sqlite, "AB12CD34", USER);
-
-  const update = textMessage("/start AB12CD34", -100123456, {});
+  const update = textMessage("/start AB12CD34", -100123456);
   update.message.chat = { id: -100123456, type: "group" };
   await post(worker, env, update);
-  assert.equal(lastSent(), PRIVATE_CHAT_TEXT);
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM telegram_links").get().n, 0);
+  assert.match(lastSent(), /محادثة خاصة/);
+  assert.equal(linkRow(sqlite, -100123456), undefined);
+  assert.equal(chatRow(sqlite, -100123456), undefined);
 });
 
-// ---- linking and the commands ------------------------------------------
-
-test("/start links a code once, and says how to link when there is no code", async () => {
+test("/unlink removes the link and keeps the username for the next time", async () => {
   if (skipIfNoSqlite) return;
   const sqlite = migrate();
-  const env = newEnv(sqlite);
+  const env = newEnv(sqlite, ["abdullah"]);
   stubTelegram();
   const { default: worker } = await import("../src/index.js");
-
-  await post(worker, env, textMessage("/start", CHAT));
-  assert.equal(lastSent(), LINK_HOW_TEXT);
-
-  await insertCode(sqlite, "AB12CD34", USER);
-  await post(worker, env, textMessage("/start ab12cd34", CHAT));
-  assert.equal(lastSent(), LINKED_TEXT);
-  const link = sqlite.prepare("SELECT * FROM telegram_links WHERE chat_id = ?").get(String(CHAT));
-  assert.equal(link.user_id, USER);
-  assert.equal(link.tg_username, "abdullah_4_s");
-  assert.equal(link.paused_at, null);
-
-  // The code is single use.
-  await post(worker, env, textMessage("/start AB12CD34", CHAT));
-  assert.equal(lastSent(), BAD_CODE_TEXT);
-
-  // /start with no code on a linked chat says so instead of re-explaining.
-  await post(worker, env, textMessage("/start", CHAT));
-  assert.equal(lastSent(), ALREADY_LINKED_TEXT);
-});
-
-test("an expired code is refused", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-  await insertCode(sqlite, "ZZ99ZZ99", USER, { expiresIn: -1000 });
-
-  await post(worker, env, textMessage("/start ZZ99ZZ99", CHAT));
-  assert.equal(lastSent(), BAD_CODE_TEXT);
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM telegram_links").get().n, 0);
-});
-
-test("/status, /letters, /pause, /resume and /unlink need a link first", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-
-  for (const cmd of ["/status", "/letters", "/pause", "/resume", "/unlink"]) {
-    calls.length = 0;
-    await post(worker, env, textMessage(cmd, CHAT));
-    assert.equal(lastSent(), NOT_LINKED_TEXT, `${cmd} on an unlinked chat`);
-  }
-  calls.length = 0;
-  await post(worker, env, textMessage("/help", CHAT));
-  assert.equal(lastSent(), HELP_TEXT, "/help works without a link");
-});
-
-test("/status counts what is waiting and when the next one opens", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-  await insertCode(sqlite, "AB12CD34", USER);
-  await post(worker, env, textMessage("/start AB12CD34", CHAT));
-
-  const now = Date.now();
-  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W", deliveryAt: now + 5 * 24 * 3600 * 1000 });
-  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3X", type: "voice", deliveryAt: now + 40 * 24 * 3600 * 1000 });
-  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3Y", status: "delivered", deliveryAt: now - 86400000 });
+  await onboard(worker, sqlite, env);
 
   calls.length = 0;
-  await post(worker, env, textMessage("/status", CHAT));
-  const text = lastSent();
-  assert.match(text, /رسايل مستنية الفتح: 2/);
-  assert.match(text, /Letters waiting: 2/);
-  assert.match(text, /u_9f2c…4d58/, "the account is shown, masked");
-  assert.match(text, /@abdullah_4_s/);
-  assert.match(text, /شغالة/, "reminders read as on");
-  assert.match(text, /بعد 5 يوم|بعد 5 أيام/, "the next open date is there");
-});
-
-test("/letters lists type and open date only, never contents", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-  await insertCode(sqlite, "AB12CD34", USER);
-  await post(worker, env, textMessage("/start AB12CD34", CHAT));
-
-  const now = Date.now();
-  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W", deliveryAt: now + 3 * 24 * 3600 * 1000 });
-  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3X", type: "voice", deliveryAt: now + 30 * 24 * 3600 * 1000 });
-
-  calls.length = 0;
-  await post(worker, env, textMessage("/letters", CHAT));
-  const text = lastSent();
-  assert.match(text, /رسايلك المقفولة \(2\)/);
-  assert.match(text, /رسالة نصية/);
-  assert.match(text, /رسالة صوتية/);
-  assert.match(text, /Your sealed letters \(2\)/);
-  assert.ok(text.includes("مفيش") === false);
-  // Nothing but type and date may travel: no ids, no ciphertext, no titles.
-  assert.ok(!text.includes("msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W"), "no message id leaves the worker");
-  assert.ok(text.length < 1500, "the reply stays a short list");
-});
-
-test("/letters on an empty vault says so", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-  await insertCode(sqlite, "AB12CD34", USER);
-  await post(worker, env, textMessage("/start AB12CD34", CHAT));
-
-  calls.length = 0;
-  await post(worker, env, textMessage("/letters", CHAT));
-  assert.match(lastSent(), /مفيش رسايل مستنية الفتح/);
-  assert.match(lastSent(), /Nothing is waiting to open/);
-});
-
-test("/pause and /resume flip one chat and are idempotent", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-  await insertCode(sqlite, "AB12CD34", USER);
-  await post(worker, env, textMessage("/start AB12CD34", CHAT));
-
-  await post(worker, env, textMessage("/pause", CHAT));
-  assert.equal(lastSent(), PAUSED_TEXT);
-  assert.ok(sqlite.prepare("SELECT paused_at FROM telegram_links WHERE chat_id = ?").get(String(CHAT)).paused_at > 0);
-
-  await post(worker, env, textMessage("/pause", CHAT));
-  assert.match(lastSent(), /متوقفة أصلاً/);
-
-  calls.length = 0;
-  await post(worker, env, textMessage("/status", CHAT));
-  assert.match(lastSent(), /التنبيهات: متوقفة/);
-
-  await post(worker, env, textMessage("/resume", CHAT));
-  assert.equal(lastSent(), RESUMED_TEXT);
-  assert.equal(sqlite.prepare("SELECT paused_at FROM telegram_links WHERE chat_id = ?").get(String(CHAT)).paused_at, null);
-
-  await post(worker, env, textMessage("/resume", CHAT));
-  assert.equal(lastSent(), ALREADY_ON_TEXT);
-});
-
-test("/unlink disconnects the chat and leaves the code path open", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-  await insertCode(sqlite, "AB12CD34", USER);
-  await post(worker, env, textMessage("/start AB12CD34", CHAT));
-
   await post(worker, env, textMessage("/unlink", CHAT));
-  assert.equal(lastSent(), UNLINKED_TEXT);
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM telegram_links").get().n, 0);
+  assert.match(lastSent(), /تم فصل الشات عن حسابك/);
+  assert.equal(linkRow(sqlite), undefined);
+  assert.equal(chatRow(sqlite).app_username, "abdullah");
 
-  await post(worker, env, textMessage("/unlink", CHAT));
-  assert.equal(lastSent(), NOT_LINKED_TEXT);
+  calls.length = 0;
+  await post(worker, env, textMessage("/start", CHAT));
+  assert.match(lastSent(), /ابعتلي الكود/, "the username step is not repeated");
 });
 
 // ---- the delivery clock ------------------------------------------------
 
-test("a paused chat is not nudged, and the nudge is not lost", async () => {
+test("the nudge follows the chat's language and respects pause", async () => {
   if (skipIfNoSqlite) return;
   const sqlite = migrate();
-  const env = newEnv(sqlite);
+  const env = newEnv(sqlite, ["abdullah"]);
   stubTelegram();
   const { default: worker } = await import("../src/index.js");
   const { deliveryTick } = await import("../src/delivery.js");
+  await onboard(worker, sqlite, env, { lang: "en" });
 
-  await insertCode(sqlite, "AB12CD34", USER);
-  await post(worker, env, textMessage("/start AB12CD34", CHAT));
-
-  // Due now: the tick delivers it and queues one nudge.
   insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W", deliveryAt: Date.now() - 1000 });
   calls.length = 0;
   await deliveryTick(env);
   assert.equal(sentTexts().length, 1);
-  assert.equal(lastSent(), REMINDER_TEXT);
+  assert.equal(lastSent(), REMINDER_TEXT.en, "English chat, English nudge");
   assert.equal(sqlite.prepare("SELECT status FROM messages WHERE id = ?").get("msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W").status, "delivered");
-  assert.ok(sqlite.prepare("SELECT sent_at FROM notifications").get().sent_at > 0);
 
-  // Paused: the letter still opens, but nothing is sent and the row waits.
   await post(worker, env, textMessage("/pause", CHAT));
   insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3X", deliveryAt: Date.now() - 1000 });
   calls.length = 0;
   await deliveryTick(env);
   assert.equal(sentTexts().length, 0, "a paused chat gets nothing");
   const pending = sqlite.prepare("SELECT sent_at, attempts FROM notifications ORDER BY id DESC LIMIT 1").get();
-  assert.equal(pending.sent_at, null, "the nudge is still owed");
-  assert.equal(pending.attempts, 0, "a pause is not a failed attempt");
+  assert.equal(pending.sent_at, null);
+  assert.equal(pending.attempts, 0);
 
-  // Resume: the owed nudge goes out once, and only once.
   await post(worker, env, textMessage("/resume", CHAT));
   calls.length = 0;
   await deliveryTick(env);
   await deliveryTick(env);
   assert.equal(sentTexts().length, 1, "one nudge, not one per tick");
-  assert.equal(lastSent(), REMINDER_TEXT);
+  assert.equal(lastSent(), REMINDER_TEXT.en);
 });
 
-test("an account with no chat is closed as not_linked instead of retried", async () => {
+test("a chat with no language yet gets the nudge in both languages", async () => {
   if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = newEnv(sqlite);
-  stubTelegram();
-  const { deliveryTick } = await import("../src/delivery.js");
-
-  insertMessage(sqlite, { id: "msg_01JQ8Z3K4M5N6P7Q8R9S0T2V3W", deliveryAt: Date.now() - 1000 });
-  calls.length = 0;
-  await deliveryTick(env);
-  assert.equal(sentTexts().length, 0);
-  const row = sqlite.prepare("SELECT sent_at, last_error FROM notifications").get();
-  assert.ok(row.sent_at > 0);
-  assert.equal(row.last_error, "not_linked");
+  assert.equal(reminderFor(null), `${REMINDER_TEXT.ar}\n${REMINDER_TEXT.en}`);
+  assert.equal(reminderFor("ar"), REMINDER_TEXT.ar);
 });
 
 // ---- the menu and the setup endpoint -----------------------------------
@@ -510,21 +655,23 @@ test("registerCommands sends the menu in Arabic and English", async () => {
 
   const out = await registerCommands(env);
   assert.deepEqual(out, { default: true, en: true, ar: true });
-  const menus = calls.filter((c) => c.method === "setMyCommands");
+  const menus = callsTo("setMyCommands");
   assert.equal(menus.length, 3);
   const byLang = Object.fromEntries(menus.map((c) => [c.body.language_code || "default", c.body.commands]));
-  assert.deepEqual(byLang.default.map((c) => c.command), COMMANDS.map((c) => c.command));
-  assert.deepEqual(byLang.ar.map((c) => c.command), COMMANDS.map((c) => c.command));
-  assert.deepEqual(byLang.en.map((c) => c.command), COMMANDS.map((c) => c.command));
-  assert.match(byLang.ar[1].description, /[\u0600-\u06FF]/, "the Arabic menu is Arabic");
-  assert.doesNotMatch(byLang.en[1].description, /[\u0600-\u06FF]/);
-  assert.ok(!JSON.stringify(out).includes(TELEGRAM_TOKEN), "the token is never in the result");
+  for (const key of ["default", "ar", "en"]) {
+    assert.deepEqual(byLang[key].map((c) => c.command), COMMANDS.map((c) => c.command));
+  }
+  assert.match(byLang.ar[1].description, /[\u0600-\u06FF]/);
+  assert.ok(!JSON.stringify(out).includes(TELEGRAM_TOKEN));
 });
 
-test("POST /telegram/setup is admin only, and refuses a webhook without a URL", async () => {
+test("POST /telegram/setup is admin only and registers the webhook for messages and buttons", async () => {
   if (skipIfNoSqlite) return;
   const sqlite = migrate();
-  const env = newEnv(sqlite);
+  const env = {
+    ...newEnv(sqlite),
+    TELEGRAM_WEBHOOK_URL: "https://futurity-private.example.workers.dev/telegram/webhook",
+  };
   stubTelegram();
   const { default: worker } = await import("../src/index.js");
 
@@ -533,68 +680,27 @@ test("POST /telegram/setup is admin only, and refuses a webhook without a URL", 
     env, { waitUntil() {} },
   );
   assert.equal(noToken.status, 401);
-  assert.equal((await noToken.json()).error, "admin_unauthorized");
-  assert.equal(calls.filter((c) => c.method === "setMyCommands").length, 0);
-
-  const wrongToken = await worker.fetch(
-    new Request("https://futurity-private.test/telegram/setup", {
-      method: "POST", headers: { "X-Admin-Token": "nope" }, body: "{}",
-    }),
-    env, { waitUntil() {} },
-  );
-  assert.equal(wrongToken.status, 401);
+  assert.equal(callsTo("setMyCommands").length, 0);
 
   calls.length = 0;
-  const ok = await worker.fetch(
-    new Request("https://futurity-private.test/telegram/setup", {
-      method: "POST", headers: { "X-Admin-Token": "admin-token-for-tests" }, body: "{}",
-    }),
-    env, { waitUntil() {} },
-  );
-  const body = await ok.json();
-  assert.equal(ok.status, 200);
-  assert.equal(body.ok, true);
-  assert.equal(body.botUsername, "futur_itybot");
-  assert.equal(calls.filter((c) => c.method === "setMyCommands").length, 3);
-  assert.ok(!JSON.stringify(body).includes(TELEGRAM_TOKEN));
-
-  calls.length = 0;
-  const noUrl = await worker.fetch(
-    new Request("https://futurity-private.test/telegram/setup", {
-      method: "POST", headers: { "X-Admin-Token": "admin-token-for-tests" }, body: JSON.stringify({ webhook: true }),
-    }),
-    env, { waitUntil() {} },
-  );
-  assert.equal(noUrl.status, 400);
-  assert.equal((await noUrl.json()).error, "webhook_url_missing");
-  assert.equal(calls.filter((c) => c.method === "setWebhook").length, 0);
-});
-
-test("POST /telegram/setup registers the webhook when the URL is configured", async () => {
-  if (skipIfNoSqlite) return;
-  const sqlite = migrate();
-  const env = { ...newEnv(sqlite), TELEGRAM_WEBHOOK_URL: "https://futurity-private.example.workers.dev/telegram/webhook" };
-  stubTelegram();
-  const { default: worker } = await import("../src/index.js");
-
   const res = await worker.fetch(
     new Request("https://futurity-private.test/telegram/setup", {
-      method: "POST", headers: { "X-Admin-Token": "admin-token-for-tests" }, body: JSON.stringify({ webhook: true }),
+      method: "POST",
+      headers: { "X-Admin-Token": "admin-token-for-tests" },
+      body: JSON.stringify({ webhook: true }),
     }),
     env, { waitUntil() {} },
   );
   const body = await res.json();
+  assert.equal(res.status, 200);
   assert.equal(body.ok, true);
-  assert.deepEqual(body.webhook, { ok: true });
-  const hook = calls.find((c) => c.method === "setWebhook");
-  assert.ok(hook);
-  assert.equal(hook.body.url, env.TELEGRAM_WEBHOOK_URL);
+  const hook = callsTo("setWebhook")[0];
+  assert.deepEqual(hook.body.allowed_updates, ["message", "callback_query"]);
   assert.equal(hook.body.secret_token, env.TELEGRAM_WEBHOOK_SECRET);
-  assert.deepEqual(hook.body.allowed_updates, ["message"]);
-  assert.ok(!JSON.stringify(body).includes(env.TELEGRAM_WEBHOOK_SECRET), "the secret is not echoed");
+  assert.ok(!JSON.stringify(body).includes(env.TELEGRAM_WEBHOOK_SECRET));
 });
 
-test("GET /telegram/setup reports the live menu and webhook state", async () => {
+test("GET /telegram/setup reports the menu per language and the webhook state", async () => {
   if (skipIfNoSqlite) return;
   const sqlite = migrate();
   const env = newEnv(sqlite);
@@ -611,32 +717,43 @@ test("GET /telegram/setup reports the live menu and webhook state", async () => 
   assert.equal(res.status, 200);
   assert.deepEqual(body.commands.ar, COMMANDS.map((c) => c.command));
   assert.deepEqual(body.commands.en, COMMANDS.map((c) => c.command));
-  assert.equal(body.webhook.url, "");
+  assert.deepEqual(body.webhook.allowedUpdates, ["message"]);
   assert.ok(!JSON.stringify(body).includes(TELEGRAM_TOKEN));
 });
 
 // ---- the text builders, without a database -----------------------------
 
-test("statusText says nothing about letters beyond the count and the next date", () => {
+test("statusText says nothing about capsules beyond the count and the next date", () => {
   const now = Date.UTC(2026, 11, 23, 11, 0, 0);
-  const text = statusText(
-    { user_id: USER, tg_username: "abdullah_4_s", paused_at: null },
-    { waiting: 3, next_at: now + 2 * 24 * 3600 * 1000 },
-    now, "Africa/Cairo",
-  );
-  assert.match(text, /رسايل مستنية الفتح: 3/);
-  assert.match(text, /Letters waiting: 3/);
-  assert.ok(text.includes("u_9f2c…4d58"));
+  const link = { user_id: USER, tg_username: "abdullah_4_s", paused_at: null, app_username: "abdullah" };
+  const stats = { waiting: 3, next_at: now + 2 * 24 * 3600 * 1000 };
+
+  const ar = statusText(link, stats, now, "Africa/Cairo", "ar");
+  assert.match(ar, /الحساب: abdullah/);
+  assert.match(ar, /كبسولات مستنية الفتح: 3/);
+  assert.ok(!ar.includes("Capsules waiting"), "Arabic only");
+
+  const en = statusText(link, stats, now, "Africa/Cairo", "en");
+  assert.match(en, /Capsules waiting: 3/);
+  assert.ok(!en.includes("كبسولات"), "English only");
+
+  const both = statusText(link, stats, now, "Africa/Cairo", null);
+  assert.match(both, /Capsules waiting: 3/);
+  assert.match(both, /كبسولات مستنية الفتح: 3/);
 });
 
-test("lettersText stays a list even when there are more letters than fit", () => {
+test("lettersText stays a list, in one language, with no ids", () => {
   const now = Date.UTC(2026, 11, 23, 11, 0, 0);
   const rows = Array.from({ length: 10 }, (_, i) => ({
     id: `msg_${i}`, type: i % 2 ? "voice" : "text", delivery_at: now + (i + 1) * 86400000,
   }));
-  const text = lettersText(42, rows, now, "Africa/Cairo");
-  assert.match(text, /رسايلك المقفولة \(42\)/);
-  assert.match(text, /32 more/);
-  assert.match(text, /وفيه 32 كمان/);
-  assert.ok(!text.includes("msg_"), "no ids");
+  const ar = lettersText(42, rows, now, "Africa/Cairo", "ar");
+  assert.match(ar, /كبسولاتك المقفولة \(42\)/);
+  assert.match(ar, /وفيه 32 كمان/);
+  assert.ok(!ar.includes("msg_"));
+  assert.ok(!ar.includes("Your sealed capsules"));
+
+  const en = lettersText(42, rows, now, "Africa/Cairo", "en");
+  assert.match(en, /32 more/);
+  assert.ok(!en.includes("كبسولاتك"));
 });

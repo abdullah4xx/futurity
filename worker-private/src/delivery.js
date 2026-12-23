@@ -4,7 +4,7 @@
 
 import * as github from "./github.js";
 import { removeFiles } from "./messages.js";
-import { sendMessage, REMINDER_TEXT } from "./telegram.js";
+import { sendMessage, reminderFor } from "./telegram.js";
 
 const MAX_DUE = 200;
 const MAX_NOTIFICATIONS = 100;
@@ -75,9 +75,10 @@ async function sendNotifications(env) {
   // A paused chat is not selected at all: its reminder is still owed, so the
   // row stays pending and goes out after /resume instead of being dropped.
   const rows = (await env.DB.prepare(
-    `SELECT n.id, n.user_id, n.message_id, n.attempts, l.chat_id
+    `SELECT n.id, n.user_id, n.message_id, n.attempts, l.chat_id, c.lang AS lang
        FROM notifications n
        JOIN telegram_links l ON l.user_id = n.user_id
+       LEFT JOIN telegram_chats c ON c.chat_id = l.chat_id
       WHERE n.sent_at IS NULL AND n.attempts < ? AND l.paused_at IS NULL
       ORDER BY n.created_at DESC LIMIT ?`
   ).bind(MAX_ATTEMPTS, MAX_NOTIFICATIONS).all()).results || [];
@@ -98,7 +99,7 @@ async function sendNotifications(env) {
 
   let sent = 0;
   for (const row of rows) {
-    const result = await sendMessage(env, row.chat_id, REMINDER_TEXT);
+    const result = await sendMessage(env, row.chat_id, reminderFor(row.lang));
     if (result.ok) {
       sent += 1;
       await env.DB.prepare("UPDATE notifications SET sent_at = ?, attempts = attempts + 1 WHERE id = ?")

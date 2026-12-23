@@ -758,6 +758,12 @@ Auth: `X-Admin-Token`. Query: `limit` (1 to 100, default 50), `offset`.
 
 `sessions` counts live, unrevoked, unexpired sessions. `hasKeys` says whether a `user_keys` row exists. No hashes, no envelopes, no tokens. Errors: `admin_unauthorized`, `bad_request`, `internal_error`.
 
+#### POST /internal/user-lookup
+
+Not for people. The private worker asks this before it links a Telegram chat to an account, so a mistyped username is caught while the person is still in the chat. Auth: `X-Service-Token` equal to `env.SERVICE_TOKEN`, compared in constant time; there is no other way in, and the route fails closed when the secret is unset.
+
+Body `{"username":"abdullah"}`. Response `200 {"valid":true,"exists":true,"username":"abdullah"}`; `valid:false` when the name could never exist, `exists:false` when no live account has it. It answers one bit and never returns an account id, an email or a hash. Errors: `unauthorized`, `bad_request`, `internal_error`.
+
 ---
 
 ## 5. The private worker API
@@ -1019,21 +1025,31 @@ or `{ "linked": false }`. The app polls this after showing the deep link. `remin
 
 **`POST /telegram/webhook`** — called by Telegram, not by a person. Authentication is the header `X-Telegram-Bot-Api-Secret-Token` equal to `env.TELEGRAM_WEBHOOK_SECRET`, compared in constant time; a mismatch is `401 unauthorized`. The endpoint must be fast: Telegram retries slow webhooks and eventually disables them.
 
-It answers commands, and nothing else. A message that is not a command gets one fixed bilingual line that lists the commands and says letters are written in the app; the body itself is never stored, logged, forwarded or echoed. Only `chat.type === "private"` is served: a group would show one person's letters to everyone, and a link code sent there would link the wrong chat.
+**The first run is a conversation, in three steps.** Nothing is stored about a chat until it answers.
+
+1. `/start` with no stored language answers in both languages and offers two buttons, `lang:ar` and `lang:en`. The tap arrives as a `callback_query`, which is why `setWebhook` asks for `["message","callback_query"]`. The choice is written to `telegram_chats.lang`, the buttons are removed from that message, and the chat's own command menu is registered with `setMyCommands` and `scope: {type:"chat"}` so the menu is in the chosen language whatever the Telegram app itself is set to.
+2. The bot asks for the Futurity username. Any plain text is taken as the answer: it is normalised the way the app normalises it, then checked with `POST /internal/user-lookup` on the public worker through the service binding. A bad shape, an unknown name and an unreachable lookup each get their own reply and another try; a name that exists is written to `telegram_chats.app_username`.
+3. The bot asks for the code from the app. A plain text of eight Crockford characters is taken as the code: it is hashed, looked up, and checked against the username the chat gave, because the code row carries the username of the account that asked for it. A code for another account is refused by name; an expired or used code says so. A match writes `telegram_links` (with `app_username`) and marks the code used.
+
+A `t.me` deep link arrives as `/start <code>`: the hash is kept in `telegram_chats.pending_code_hash` and used at the end of step 3, so a deep link still links without a second code. Once a chat has finished, every reply is in its language only; before the choice, replies carry both.
 
 | Command | What it does |
 |---|---|
-| `/start <code>` | Links the chat to the account that owns the code. With no code: how to link, or "already linked". |
-| `/status` | Linked or not, the masked account id, the Telegram handle, whether reminders are on, how many letters are waiting and when the next one opens. |
-| `/letters` | Up to ten sealed letters with their type and open time, plus a line saying the bot has no titles and no contents. Never a letter body. |
+| `/start` | Runs the three steps above, or says the chat is already linked. |
+| `/status` | The account name, the Telegram handle, whether reminders are on, how many capsules are waiting and when the next one opens. |
+| `/letters` | Up to ten sealed capsules with their type and open time, plus a line saying the bot has no titles and no contents. Never a body. |
 | `/pause` | Sets `telegram_links.paused_at`. The delivery tick then sends nothing to this chat and leaves its notifications pending, so a reminder is not lost. |
 | `/resume` | Clears `paused_at`. Owed reminders go out on the next tick. |
-| `/help` | The command list, in Arabic and English. Works without a link. |
-| `/unlink` | Removes the chat's link. The app can link it again at any time. |
+| `/username` | Shows the saved name, or changes it with an argument. Moving to another account unlinks the chat and asks for a fresh code. |
+| `/language` | Offers the two buttons again and switches the language and the chat's menu. |
+| `/help` | The command list in the chat's language. Works without a link. |
+| `/unlink` | Removes the chat's link and keeps the username for the next time. |
 
-Every command except `/help` needs a linked chat and answers with how to link otherwise. All times are shown in `DISPLAY_TZ` (default `Africa/Cairo`), both as a moment and as a distance ("in 12 days").
+A message that is not a command and not an answer to the current step gets one line, in the chat's language, that lists the commands and says capsules are written in the app; the body is never stored, logged, forwarded or echoed. Only `chat.type === "private"` is served: a group would show one person's capsules to everyone, and a code sent there would link the wrong chat.
 
-**`POST /telegram/setup`** — admin only (`X-Admin-Token`, compared in constant time, `401 admin_unauthorized` otherwise). Registers the command menu with `setMyCommands` for the default locale, `en` and `ar`. Body `{"webhook":true}` also calls `setWebhook` with `env.TELEGRAM_WEBHOOK_URL` and `env.TELEGRAM_WEBHOOK_SECRET`, `allowed_updates: ["message"]`; without the URL it answers `400 webhook_url_missing`. `503 bot_token_missing` when `TELEGRAM_BOT_TOKEN` is not set. Safe to run more than once.
+All times are shown in `DISPLAY_TZ` (default `Africa/Cairo`), both as a moment and as a distance ("in 12 days"). The nudge itself is sent in the chat's language, from `telegram_chats.lang`.
+
+**`POST /telegram/setup`** — admin only (`X-Admin-Token`, compared in constant time, `401 admin_unauthorized` otherwise). Registers the command menu with `setMyCommands` for the default locale, `en` and `ar`. Body `{"webhook":true}` also calls `setWebhook` with `env.TELEGRAM_WEBHOOK_URL` and `env.TELEGRAM_WEBHOOK_SECRET`, `allowed_updates: ["message","callback_query"]`; without the URL it answers `400 webhook_url_missing`. `503 bot_token_missing` when `TELEGRAM_BOT_TOKEN` is not set. Safe to run more than once.
 
 **`GET /telegram/setup`** — admin only. Reports the live menu per language and the webhook state (`getWebhookInfo`). The token never appears in either response.
 
@@ -1439,7 +1455,7 @@ No title, no preview, no recipient, no count of how many letters, no "you have 3
 **What the bot must never receive.** A normal Telegram bot receives message content in plaintext on the server before anything is encrypted or stored. A letter typed into the bot, or a voice note sent to it, would be read by the bot's code and by Telegram, which breaks the promise that only the person's own devices can read what they wrote. Encrypting the copy stored afterwards does not undo that, and deleting the Telegram copy afterwards does not undo it either. Therefore:
 
 - The webhook answers a fixed command set and nothing else.
-- A message is read only far enough to tell whether it is a command (a leading `/`). Any other update, of any type, is answered with one fixed line that lists the commands and discarded. The handler does not store the text, does not download the file, does not log it, does not forward it, and never echoes it back.
+- A message is read only far enough to tell whether it is a command (a leading `/`) or the answer to the onboarding step the chat is on. The only things stored are the language, the Futurity username and the hash of a link code. Any other update, of any type, is answered with one line that lists the commands and discarded: the handler does not store the text, does not download the file, does not log it, does not forward it, and never echoes it back.
 - There is no endpoint anywhere in this system that accepts letter content from Telegram, and none may be added without a new decision by the owner. A bot that accepts content is a bug, not a feature.
 
 **Reliability.** Telegram's Bot API returns `429` with `retry_after` when a chat is rate-limited; respect it and leave the notification unsent. A `403` means the person blocked the bot: mark the notification sent with `last_error = 'blocked'` and do not retry. Never let a Telegram failure block a delivery.

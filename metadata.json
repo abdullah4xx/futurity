@@ -1,0 +1,6 @@
+{
+  "name": "FutureMe",
+  "description": "A private matte-black and gold digital time capsule to preserve letters, memories, and voice recordings for your future self and family.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

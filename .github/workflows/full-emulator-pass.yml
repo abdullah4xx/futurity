@@ -100,9 +100,12 @@ jobs:
         run: |
           set -euo pipefail
           echo "RELEASE_TAG=${{ inputs.release_tag || github.event.client_payload.release_tag || 'latest' }}" >> "$GITHUB_ENV"
-          echo "APP_APK=$PWD/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
-          ls -l app/build/outputs/apk/release/app-release.apk
-          sha256sum app/build/outputs/apk/release/app-release.apk | tee "$RUNNER_TEMP/release-apk.sha256"
+          find app/build/outputs/apk -name '*.apk' -print
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          test -n "$apk"
+          echo "APP_APK=$PWD/$apk" >> "$GITHUB_ENV"
+          ls -l "$apk"
+          sha256sum "$apk" | tee "$RUNNER_TEMP/release-apk.sha256"
       - name: Sign the instrumentation APK with the release key
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}

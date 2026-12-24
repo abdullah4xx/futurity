@@ -95,8 +95,15 @@ jobs:
             adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put secure show_ime_with_hard_keyboard 0 || true
+            adb shell svc power stayon true || true
+            adb shell settings put system screen_off_timeout 2147483647 || true
+            adb shell input keyevent KEYCODE_WAKEUP || true
+            adb shell wm dismiss-keyguard || true
             adb logcat -c
-            timeout 1800 adb shell am instrument -w -r -e class com.example.FuturityTitlePassTest com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$GITHUB_WORKSPACE/out/instrumentation.txt" || true
+            timeout 900 adb shell am instrument -w -r -e class com.example.FuturityTitlePassTest#sealedAndOpenedCapsulesCarryTheFilledDate com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$GITHUB_WORKSPACE/out/instrumentation.txt" || true
+            timeout 900 adb shell am instrument -w -r -e class com.example.FuturityTitlePassTest#composerInArabicFillsTheDate com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee -a "$GITHUB_WORKSPACE/out/instrumentation.txt" || true
+            timeout 900 adb shell am instrument -w -r -e class com.example.FuturityTitlePassTest#composerInEnglishFillsTheDate com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee -a "$GITHUB_WORKSPACE/out/instrumentation.txt" || true
+            timeout 900 adb shell am instrument -w -r -e class com.example.FuturityTitlePassTest#theFilledTextLeavesTheComposerWhenTheCapsuleIsSealed com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee -a "$GITHUB_WORKSPACE/out/instrumentation.txt" || true
             adb pull /sdcard/Android/data/com.futurity.app/files/shots "$GITHUB_WORKSPACE/out/" || true
             adb pull /sdcard/Android/data/com.futurity.app/files/results.txt "$GITHUB_WORKSPACE/out/results.txt" || true
             adb logcat -d -s CapsuleDate:* TitlePass:* > "$GITHUB_WORKSPACE/out/pass-logcat.txt" || true

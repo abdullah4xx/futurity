@@ -23,7 +23,10 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
-git fetch origin
+# This clone may only track main, so fetch the branch ref by name: the lease on
+# the push below needs a fresh origin/$BRANCH to compare against.
+git fetch origin main
+git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
 if git show-ref --quiet "refs/heads/$BRANCH"; then
   git switch "$BRANCH"
 else

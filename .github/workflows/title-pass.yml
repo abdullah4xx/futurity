@@ -85,11 +85,6 @@ jobs:
           script: |
             mkdir -p out/shots
             adb wait-for-device
-            for i in $(seq 1 120); do
-              booted=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-              if [ "$booted" = "1" ]; then break; fi
-              sleep 3
-            done
             adb shell getprop sys.boot_completed | tee out/boot.txt
             adb install -r app/build/outputs/apk/debug/app-debug.apk || adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

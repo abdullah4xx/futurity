@@ -211,12 +211,12 @@ class FuturityTitlePassTest {
         )
         showVault(listOf(sealed, opened), archivedIds = setOf(opened.id))
         settle(3500)
-        compose.onNodeWithTag("vault_card_${sealed.id}").assertExists()
+        compose.onNodeWithTag("vault_card_${sealed.id}", useUnmergedTree = true).assertExists()
         shot("date-card-sealed")
 
         compose.onNodeWithTag("vault_archived_button").performClick()
         settle(3500)
-        compose.onNodeWithTag("vault_revealed_text_${opened.id}").assertExists()
+        compose.onNodeWithTag("vault_revealed_text_${opened.id}", useUnmergedTree = true).assertExists()
         shot("date-card-opened")
     }
 

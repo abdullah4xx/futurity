@@ -163,7 +163,7 @@ class FuturityTitlePassTest {
         compose.onNodeWithTag("bottom_send_input").performClick()
         compose.onNodeWithTag("bottom_send_input").performTextInput("النهاردة في تاريخ ")
         Espresso.closeSoftKeyboard()
-        compose.onNodeWithTag("bottom_send_pill").performTouchInput { click() }
+        compose.onNodeWithTag("bottom_send_pill", useUnmergedTree = true).performTouchInput { click() }
         compose.waitForIdle()
         // The composer asks for a delivery date before it seals; a minute ahead is enough.
         compose.onNodeWithText("+1د").performClick()

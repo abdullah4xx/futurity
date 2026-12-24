@@ -112,6 +112,24 @@ Deployment is manual, from each worker folder, every time. Do not connect
 Cloudflare's GitHub auto-deploy: on the owner's other project it replaced a
 working worker with the static page and broke the API.
 
+### The vault page is deployed from `web-app-parity`, not from main
+
+The page the public worker serves, the vault UI in `worker/web/`, is built on
+the branch `web-app-parity`: main plus one commit. Deploying `futurity` straight
+from main puts the older page back on the live site. Every deploy of the public
+worker therefore goes through one command:
+
+```bash
+worker/scripts/deploy-web.sh
+```
+
+It fetches, rebases `web-app-parity` onto `origin/main`, runs `worker`'s tests,
+pushes the branch, and deploys from it. If the rebase conflicts it stops before
+anything is pushed or deployed. `CLOUDFLARE_API_TOKEN` must be in the
+environment, as with any `wrangler deploy`.
+
+`worker-private` is not affected: deploy it from main as usual.
+
 Local development: `npx wrangler dev` in each folder, with a `.dev.vars` file
 holding the same secret names and local values. `.dev.vars` is in `.gitignore`
 and is never committed. To test the cron locally:
@@ -828,6 +846,23 @@ the panel.
 `wrangler d1 create` ثم تحط الـid في `wrangler.toml`،
 `wrangler d1 migrations apply --local` ثم `--remote`،
 `wrangler secret put` لكل سر، وبعدين `wrangler deploy` من فولدر كل Worker.
+
+### صفحة الخزنة بتتنزّل من `web-app-parity` مش من main
+
+الواجهة اللي بيخدمها الـ worker العام، في `worker/web/`، بتتبني على البرانش
+`web-app-parity`: الـ main زائد كوميت واحد. لو نزّلت `futurity` من main
+مباشرة، الصفحة الحيّة ترجع للنسخة القديمة. عشان كده كل تنزيل للـ worker العام
+بيمشي من أمر واحد:
+
+```bash
+worker/scripts/deploy-web.sh
+```
+
+بيجيب آخر main، ويعمل rebase للبرانش عليه، ويشغّل اختبارات `worker`، ويدفع
+البرانش، وبعدين ينزّل منه. لو الـ rebase فيه تعارض بيقف قبل أي دفع أو تنزيل.
+لازم `CLOUDFLARE_API_TOKEN` يكون في البيئة، زي أي `wrangler deploy`.
+
+`worker-private` مش متأثر: نزّله من main عادي.
 النشر يدوي كل مرة، وممنوع تربط النشر التلقائي من GitHub.
 
 تيليجرام: بعد ما الـWorker الخاص يبقى شغال، تنادي `setWebhook` مرة واحدة بالتوكن

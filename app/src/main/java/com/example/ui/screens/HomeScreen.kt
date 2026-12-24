@@ -96,7 +96,6 @@ import com.example.core.localization.LocalAppStrings
 import com.example.core.util.DateUtils
 import com.example.data.model.RainIntensity
 import com.example.ui.components.FmAtmosphericBackdrop
-import com.example.ui.components.FmCapsuleTitleField
 import com.example.ui.components.FmPillInputBar
 import com.example.ui.components.FmRecordedWaveformPreview
 import com.example.ui.components.FmShinyGoldStarburstIcon
@@ -142,8 +141,8 @@ fun HomeScreen(
     onVaultClick: () -> Unit = {},
     sealedCount: Int = 0,
     deliveredReadyCount: Int = 0,
-    onSendMessage: (String, String, Long, (Boolean) -> Unit) -> Unit = { _, _, _, done -> done(false) },
-    onVoiceRecorded: (File, String, Long, Long) -> Unit = { _, _, _, _ -> },
+    onSendMessage: (String, Long, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
+    onVoiceRecorded: (File, Long, Long) -> Unit = { _, _, _ -> },
     goldenRainEnabled: Boolean = true,
     rainIntensity: RainIntensity = RainIntensity.BALANCED
 ) {
@@ -155,8 +154,6 @@ fun HomeScreen(
     val isAr = language == AppLanguage.AR
 
     var draftText by rememberSaveable { mutableStateOf("") }
-    // The line that names the capsule. It is saved with the letter, or with the recording.
-    var draftTitle by rememberSaveable { mutableStateOf("") }
     var showSchedulePicker by rememberSaveable { mutableStateOf(false) }
     var pendingVoiceFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingVoiceDurationMs by rememberSaveable { mutableLongStateOf(0L) }
@@ -766,7 +763,6 @@ fun HomeScreen(
                         language = language,
                         includeTrailing = true
                     )
-                    val sealedTitle = draftTitle.trim()
                     val voicePath = pendingVoiceFilePath
                     if (!voicePath.isNullOrBlank()) {
                         val file = File(voicePath)
@@ -775,8 +771,7 @@ fun HomeScreen(
                         pendingVoiceDurationMs = 0L
                         pendingVoiceWaveform = emptyList()
                         if (file.exists()) {
-                            onVoiceRecorded(file, sealedTitle, dur, deliveryAtMillis)
-                            draftTitle = ""
+                            onVoiceRecorded(file, dur, deliveryAtMillis)
                             statusNotice = "${strings.voiceSavedStatus} • ${formatVoiceDuration(dur)}"
                             maybeRequestNotificationPermission()
                         }
@@ -784,10 +779,9 @@ fun HomeScreen(
                         if (sealedText.isNotEmpty()) {
                             // The letter leaves the composer only once it is actually saved, so a failed
                             // save keeps the words instead of claiming they are sealed.
-                            onSendMessage(sealedTitle, sealedText, deliveryAtMillis) { saved ->
+                            onSendMessage(sealedText, deliveryAtMillis) { saved ->
                                 if (saved) {
                                     draftText = ""
-                                    draftTitle = ""
                                     statusNotice = strings.vaultSealedToast
                                     maybeRequestNotificationPermission()
                                 }
@@ -1269,17 +1263,6 @@ fun HomeScreen(
                         }
                     }
                 }
-
-                FmCapsuleTitleField(
-                    value = draftTitle,
-                    onValueChange = { draftTitle = it },
-                    placeholder = strings.messageTitlePlaceholder,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 520.dp)
-                        .padding(bottom = 8.dp),
-                    testTag = "capsule_title_field"
-                )
 
                 FmPillInputBar(
                     value = draftText,

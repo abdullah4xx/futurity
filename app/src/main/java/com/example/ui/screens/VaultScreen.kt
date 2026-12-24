@@ -1207,27 +1207,6 @@ private fun SealedEnvelopeCard(
                         .fillMaxWidth()
                         .padding(horizontal = 15.dp, vertical = 10.dp)
                 ) {
-                    // The name he gave the capsule, saved with it and shown on the sealed card.
-                    if (message.title.isNotBlank()) {
-                        Text(
-                            text = message.title,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = appDisplayFontFamily(language, useSystemFont),
-                                fontSize = if (isArabic) 16.sp else 17.sp,
-                                lineHeight = if (isArabic) 22.sp else 22.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = if (isArabic) 0.sp else 0.15.sp
-                            ),
-                            color = palette.accentLight.copy(alpha = 0.94f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp)
-                                .testTag("vault_title_${message.id}")
-                        )
-                    }
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1313,8 +1292,8 @@ private fun SealedEnvelopeCard(
                     }
                 }
             } else {
-                // Delivered / Archived view: the name he gave it, the moment it was written, then the message.
-                Column(
+                // Delivered / Archived view: clean message ONLY, zero header text clutter
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 108.dp)
@@ -1326,39 +1305,11 @@ private fun SealedEnvelopeCard(
                         .padding(
                             start = 18.dp,
                             end = if (isArchivedView) 50.dp else 18.dp,
-                            top = 16.dp,
+                            top = 18.dp,
                             bottom = 18.dp
                         ),
-                    verticalArrangement = Arrangement.Center
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    if (message.title.isNotBlank()) {
-                        Text(
-                            text = message.title,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = appDisplayFontFamily(language, useSystemFont),
-                                fontSize = if (isArabic) 17.sp else 18.sp,
-                                lineHeight = if (isArabic) 23.sp else 23.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = if (isArabic) 0.sp else 0.15.sp
-                            ),
-                            color = palette.accentLight.copy(alpha = 0.94f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("vault_title_${message.id}")
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    // The date and time the app stamped on the capsule when it was written.
-                    Text(
-                        text = "${strings.vaultSentOnLabel(DateUtils.formatDateInSentence(message.createdAtMillis, strings, language))} • ${DateUtils.formatTime(message.createdAtMillis, language)}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = supportingFamily,
-                            fontSize = 11.sp
-                        ),
-                        color = palette.textSecondary.copy(alpha = 0.72f),
-                        modifier = Modifier.testTag("vault_sent_stamp_${message.id}")
-                    )
-                    Spacer(Modifier.height(10.dp))
                     if (message.type == MessageType.VOICE) {
                         VaultWaveformVoicePlayer(
                             seed = message.id.hashCode(),

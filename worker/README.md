@@ -126,7 +126,8 @@ worker/scripts/deploy-web.sh
 It fetches, rebases `web-app-parity` onto `origin/main`, runs `worker`'s tests,
 pushes the branch, and deploys from it. If the rebase conflicts it stops before
 anything is pushed or deployed. `CLOUDFLARE_API_TOKEN` must be in the
-environment, as with any `wrangler deploy`.
+environment, as with any `wrangler deploy`, and the checkout needs push access
+to origin, as with any `git push`.
 
 `worker-private` is not affected: deploy it from main as usual.
 
@@ -860,7 +861,8 @@ worker/scripts/deploy-web.sh
 
 بيجيب آخر main، ويعمل rebase للبرانش عليه، ويشغّل اختبارات `worker`، ويدفع
 البرانش، وبعدين ينزّل منه. لو الـ rebase فيه تعارض بيقف قبل أي دفع أو تنزيل.
-لازم `CLOUDFLARE_API_TOKEN` يكون في البيئة، زي أي `wrangler deploy`.
+لازم `CLOUDFLARE_API_TOKEN` يكون في البيئة، زي أي `wrangler deploy`، والمجلد
+لازم يكون معاه صلاحية دفع على origin، زي أي `git push`.
 
 `worker-private` مش متأثر: نزّله من main عادي.
 النشر يدوي كل مرة، وممنوع تربط النشر التلقائي من GitHub.

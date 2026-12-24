@@ -40,7 +40,10 @@ echo "== tests =="
 (cd worker && npm test)
 
 echo "== pushing $BRANCH =="
-git push --force-with-lease origin "$BRANCH:$BRANCH"
+# Name the expected remote value: the local branch may still track origin/main
+# from how it was first cut, and a bare lease would compare against that.
+expected="$(git rev-parse "refs/remotes/origin/$BRANCH")"
+git push --force-with-lease="refs/heads/$BRANCH:$expected" origin "HEAD:refs/heads/$BRANCH"
 
 echo "== deploying the public worker from $(git rev-parse --short HEAD) =="
 (cd worker && npx wrangler deploy)

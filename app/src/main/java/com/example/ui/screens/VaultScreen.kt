@@ -1271,7 +1271,7 @@ private fun SealedEnvelopeCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = strings.vaultSentOnLabel(DateUtils.formatDate(message.createdAtMillis, strings)),
+                            text = strings.vaultSentOnLabel(DateUtils.formatDateInSentence(message.createdAtMillis, strings, language)),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = supportingFamily,
                                 fontSize = 11.sp
@@ -1280,7 +1280,7 @@ private fun SealedEnvelopeCard(
                         )
                         Text(
                             text = strings.vaultOpensOnLabel(
-                                "${DateUtils.formatDate(message.deliveryAtMillis, strings)} • ${DateUtils.formatTime(message.deliveryAtMillis)}"
+                                "${DateUtils.formatDateInSentence(message.deliveryAtMillis, strings, language)} • ${DateUtils.formatTime(message.deliveryAtMillis, language)}"
                             ),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = supportingFamily,

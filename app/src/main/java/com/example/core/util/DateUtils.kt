@@ -1,5 +1,6 @@
 package com.example.core.util
 
+import com.example.core.localization.AppLanguage
 import com.example.core.localization.AppStrings
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -37,6 +38,28 @@ object DateUtils {
             else -> hour24
         }
         return "%d:%02d %s".format(hour12, minute, amPm)
+    }
+
+    /**
+     * The same 12-hour clock, written the way the reader's language writes it:
+     * "4:45 PM" in English, "4:45 م" in Arabic.
+     */
+    fun formatTime(millis: Long, language: AppLanguage): String {
+        val plain = formatTime(millis)
+        if (language != AppLanguage.AR) return plain
+        return plain.replace("AM", "ص").replace("PM", "م")
+    }
+
+    /**
+     * The date as a person writes it in a sentence: "23 ديسمبر 2026" in Arabic,
+     * "December 23, 2026" in English.
+     */
+    fun formatDateInSentence(millis: Long, strings: AppStrings, language: AppLanguage): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = millis }
+        val month = strings.months[cal.get(Calendar.MONTH).coerceIn(0, 11)]
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+        val year = cal.get(Calendar.YEAR)
+        return if (language == AppLanguage.AR) "$day $month $year" else "$month $day, $year"
     }
 
     fun formatDuration(totalSeconds: Int): String {

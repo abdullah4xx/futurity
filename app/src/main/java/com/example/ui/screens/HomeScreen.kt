@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.core.audio.FmVoiceRecorder
 import com.example.core.localization.AppLanguage
+import com.example.core.localization.CapsuleTokens
 import com.example.core.localization.LocalAppLanguage
 import com.example.core.localization.LocalAppStrings
 import com.example.core.util.DateUtils
@@ -149,7 +150,8 @@ fun HomeScreen(
     val strings = LocalAppStrings.current
     val focusManager = LocalFocusManager.current
     val palette = LocalFmPalette.current
-    val isAr = LocalAppLanguage.current == AppLanguage.AR
+    val language = LocalAppLanguage.current
+    val isAr = language == AppLanguage.AR
 
     var draftText by rememberSaveable { mutableStateOf("") }
     var showSchedulePicker by rememberSaveable { mutableStateOf(false) }
@@ -671,13 +673,13 @@ fun HomeScreen(
                         DateUtils.formatCompactSpan(deliveryAtMillis, scheduleNowMillis)
                     }
                 }
-                val selectedDateTimeLabel = remember(deliveryAtMillis, scheduleNowMillis, strings, isAr) {
+                val selectedDateTimeLabel = remember(deliveryAtMillis, scheduleNowMillis, strings, language) {
                     val todayPrefix = if (DateUtils.isSameDay(deliveryAtMillis, scheduleNowMillis)) {
                         if (isAr) "اليوم · " else "Today · "
                     } else {
                         ""
                     }
-                    "$todayPrefix${DateUtils.formatDate(deliveryAtMillis, strings)} • ${DateUtils.formatTime(deliveryAtMillis)}"
+                    "$todayPrefix${DateUtils.formatDateInSentence(deliveryAtMillis, strings, language)} • ${DateUtils.formatTime(deliveryAtMillis, language)}"
                 }
 
                 var showManualDateInput by rememberSaveable { mutableStateOf(false) }
@@ -753,6 +755,14 @@ fun HomeScreen(
                         }
                         return
                     }
+                    // A keyword that ends the text is filled here, when the letter is sealed.
+                    val sealedText = CapsuleTokens.expand(
+                        text = draftText.trim(),
+                        nowMillis = System.currentTimeMillis(),
+                        strings = strings,
+                        language = language,
+                        includeTrailing = true
+                    )
                     val voicePath = pendingVoiceFilePath
                     if (!voicePath.isNullOrBlank()) {
                         val file = File(voicePath)
@@ -766,11 +776,10 @@ fun HomeScreen(
                             maybeRequestNotificationPermission()
                         }
                     } else {
-                        val trimmed = draftText.trim()
-                        if (trimmed.isNotEmpty()) {
+                        if (sealedText.isNotEmpty()) {
                             // The letter leaves the composer only once it is actually saved, so a failed
                             // save keeps the words instead of claiming they are sealed.
-                            onSendMessage(trimmed, deliveryAtMillis) { saved ->
+                            onSendMessage(sealedText, deliveryAtMillis) { saved ->
                                 if (saved) {
                                     draftText = ""
                                     statusNotice = strings.vaultSealedToast
@@ -1257,7 +1266,17 @@ fun HomeScreen(
 
                 FmPillInputBar(
                     value = draftText,
-                    onValueChange = { draftText = it },
+                    onValueChange = { typed ->
+                        // «تاريخ» and «وقت» are filled in as the sentence is typed, once the word
+                        // is finished by the next character.
+                        draftText = CapsuleTokens.expand(
+                            text = typed,
+                            nowMillis = System.currentTimeMillis(),
+                            strings = strings,
+                            language = language,
+                            includeTrailing = false
+                        )
+                    },
                     placeholder = strings.newMessage,
                     onSendClick = {
                         if (showSchedulePicker && (pendingVoiceFilePath != null || draftText.trim().isNotEmpty())) {

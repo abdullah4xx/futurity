@@ -578,6 +578,10 @@ html[data-theme="white_silver"] .arch__node strong { color: var(--accent); }
 .arch__arrow { color: var(--accent); font-size: 20px; opacity: 0.7; }
 html[dir="rtl"] .arch__arrow { transform: scaleX(-1); }
 
+/* Latin technical names are one word. Without this, AES-256-GCM breaks at a
+   hyphen in a narrow column and reads as a defect rather than a wrap. */
+.nowrap { white-space: nowrap; }
+
 /* Feature split */
 .grid-2 {
   display: grid;

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.core.localization.LocalAppStrings
+import com.example.core.localization.LocalAppLanguage
 import com.example.core.util.DateUtils
 import com.example.ui.theme.FmColors
 import com.example.ui.theme.FmIcons
@@ -117,7 +118,7 @@ fun FmDateTimePickerDialog(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${DateUtils.formatDate(combinedPreviewMillis, strings)} · ${DateUtils.formatTime(combinedPreviewMillis)}",
+                    text = "${DateUtils.formatDateInSentence(combinedPreviewMillis, strings, LocalAppLanguage.current)} · ${DateUtils.formatTime(combinedPreviewMillis, LocalAppLanguage.current)}",
                     style = MaterialTheme.typography.headlineMedium,
                     color = FmColors.TextPrimary
                 )

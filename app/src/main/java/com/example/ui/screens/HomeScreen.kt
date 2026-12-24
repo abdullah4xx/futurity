@@ -673,13 +673,13 @@ fun HomeScreen(
                         DateUtils.formatCompactSpan(deliveryAtMillis, scheduleNowMillis)
                     }
                 }
-                val selectedDateTimeLabel = remember(deliveryAtMillis, scheduleNowMillis, strings, isAr) {
+                val selectedDateTimeLabel = remember(deliveryAtMillis, scheduleNowMillis, strings, language) {
                     val todayPrefix = if (DateUtils.isSameDay(deliveryAtMillis, scheduleNowMillis)) {
                         if (isAr) "اليوم · " else "Today · "
                     } else {
                         ""
                     }
-                    "$todayPrefix${DateUtils.formatDate(deliveryAtMillis, strings)} • ${DateUtils.formatTime(deliveryAtMillis)}"
+                    "$todayPrefix${DateUtils.formatDateInSentence(deliveryAtMillis, strings, language)} • ${DateUtils.formatTime(deliveryAtMillis, language)}"
                 }
 
                 var showManualDateInput by rememberSaveable { mutableStateOf(false) }

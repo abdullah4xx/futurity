@@ -88,8 +88,9 @@ jobs:
             cd "$GITHUB_WORKSPACE" && find . -name '*.apk' -maxdepth 6 | head -20 || true
             adb wait-for-device
             adb shell getprop sys.boot_completed | tee "$GITHUB_WORKSPACE/out/boot.txt"
-            cd "$GITHUB_WORKSPACE" && adb install -r app/build/outputs/apk/debug/app-debug.apk
-            cd "$GITHUB_WORKSPACE" && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            cd "$GITHUB_WORKSPACE" && ls -l app/build/outputs/apk/androidTest/debug/ || true
+            cd "$GITHUB_WORKSPACE" && adb install -r "$(ls app/build/outputs/apk/debug/*universal*.apk | head -1)"
+            cd "$GITHUB_WORKSPACE" && adb install -r "$(ls app/build/outputs/apk/androidTest/debug/*.apk | head -1)"
             adb shell pm grant com.futurity.app android.permission.RECORD_AUDIO || true
             adb shell pm grant com.futurity.app android.permission.POST_NOTIFICATIONS || true
             adb shell settings put global window_animation_scale 0 || true

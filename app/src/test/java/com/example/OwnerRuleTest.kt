@@ -12,8 +12,8 @@ import org.junit.Test
 class OwnerRuleTest {
 
     @Test
-    fun `the owner's own account names are accepted`() {
-        val owners = listOf("abdullah", "Abdullah", "  abdullah  ", "abdullah4xx", "abdullahf1f5bb", "ABDULLAHF1F5BB")
+    fun `the owner's own account name is accepted`() {
+        val owners = listOf("abdullahf1f5bb", "AbdullahF1F5BB", "  abdullahf1f5bb  ")
         owners.forEach { name ->
             assertEquals(name, true, OwnerRule.isOwner(name))
         }
@@ -21,7 +21,9 @@ class OwnerRuleTest {
 
     @Test
     fun `anything that only looks like the owner is refused`() {
-        val others = listOf("abd", "notabdullah", "xabdullah", "someone", "", "   ")
+        // A name that merely starts with his does not carry the admin panel.
+        val others = listOf("abdullah", "abdullah2", "abdullah4xx", "abdullahf1f5b",
+                "notabdullahf1f5bb", "someone", "", "   ")
         others.forEach { name ->
             assertEquals(name, false, OwnerRule.isOwner(name))
         }
@@ -29,7 +31,7 @@ class OwnerRuleTest {
     }
 
     @Test
-    fun `the prefix is the one the worker uses`() {
-        assertEquals("abdullah", OwnerRule.OWNER_USERNAME_PREFIX)
+    fun `the name is the one the worker uses`() {
+        assertEquals("abdullahf1f5bb", OwnerRule.OWNER_USERNAME)
     }
 }

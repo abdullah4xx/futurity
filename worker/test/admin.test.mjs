@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createInvites, listInvites, revokeInvite, listUsers } from "../src/admin.js";
-import { isOwnerUsername, OWNER_USERNAME_PREFIX } from "../src/owner.js";
+import { isOwnerUsername, OWNER_USERNAME } from "../src/owner.js";
 import { newToken, sha256Hex } from "../src/crypto.js";
 
 // ---- the fake database --------------------------------------------------
@@ -190,14 +190,19 @@ async function body(response) {
 
 // ---- the owner rule -----------------------------------------------------
 
-test("the owner rule: his real account name, and nothing near it", () => {
-  assert.equal(OWNER_USERNAME_PREFIX, "abdullah");
-  for (const name of ["abdullah", "Abdullah", "  abdullah  ", "abdullah4xx", "abdullahf1f5bb"]) {
+test("the owner rule: one account, and nothing near it", () => {
+  assert.equal(OWNER_USERNAME, "abdullahf1f5bb");
+  for (const name of ["abdullahf1f5bb", "AbdullahF1F5BB", "  abdullahf1f5bb  "]) {
     assert.equal(isOwnerUsername(name), true, name);
   }
-  for (const name of ["abd", "notabdullah", "xabdullah", "someone", "", null, undefined, 42]) {
+  // A name that merely starts with his does not carry the admin gate.
+  for (const name of ["abdullah", "abdullah2", "abdullah4xx", "abdullahf1f5b",
+                      "notabdullahf1f5bb", "someone", "", null, undefined, 42]) {
     assert.equal(isOwnerUsername(name), false, String(name));
   }
+  // A deployment can move the owner with one variable, and only that name counts.
+  assert.equal(isOwnerUsername("someone", "someone"), true);
+  assert.equal(isOwnerUsername("abdullahf1f5bb", "someone"), false);
 });
 
 // ---- the session branch of the gate ------------------------------------
@@ -279,7 +284,7 @@ test("create: a refused create answers with an error and creates nothing", async
 
 test("create: expiresInDays is honoured and null means no expiry", async () => {
   const db = new FakeDB();
-  const token = await signIn(db, { username: "abdullah" });
+  const token = await signIn(db, { username: "abdullahf1f5bb" });
 
   const thirty = await createInvites(call("/admin/invites", { method: "POST", token, body: {} }), { DB: db }, ctx);
   const forever = await createInvites(

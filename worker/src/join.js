@@ -6,10 +6,18 @@
 // here creates an account or spends an invite; the page only reads the row.
 
 import { normalizeInvite, inviteShapeOk, sha256Hex, displayInvite } from "./crypto.js";
+import { clientIp } from "./http.js";
+import { throttleCheck, throttleFail } from "./db.js";
 
 const JOIN_PATH_RE = /^\/join\/([^/]*)\/?$/;
 
 const ORIGIN = "https://futurity.abdullah684u.workers.dev";
+
+// A page view costs one lookup, so views are counted per IP. Reaching the limit
+// answers with the same "not recognised" page an unknown code gets, so the
+// limiter cannot be turned into a way to tell a real code from a guessed one.
+const JOIN_LIMIT = 60;
+const JOIN_WINDOW = 10 * 60 * 1000;
 const RELEASES_URL = "https://github.com/abdullah4xx/futurity/releases/latest";
 
 // "FM-7K3Q-9WXD", "fm 7k3q 9wxd", "7K3Q9WXD" all arrive at the same code.
@@ -197,6 +205,13 @@ export async function joinPage(request, env) {
   const url = new URL(request.url);
   const t = TEXT[joinLanguage(request)];
   const origin = ORIGIN;
+
+  const gateKey = `join:${clientIp(request)}`;
+  const gate = await throttleCheck(env, gateKey);
+  if (gate.blocked) {
+    return shell({ t, status: 429, title: t.unknownTitle, body: t.unknownBody, extra: signInLink(t, origin) });
+  }
+  await throttleFail(env, gateKey, JOIN_LIMIT, JOIN_WINDOW);
 
   const normalized = joinCodeFromPath(url.pathname);
   if (!normalized) {

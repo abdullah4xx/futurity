@@ -27,7 +27,7 @@ export async function adminAuthorized(request, env, ctx) {
         const row = await env.DB.prepare(
           "SELECT username_lower FROM users WHERE id = ?"
         ).bind(auth.userId).first();
-        if (isOwnerUsername(row && row.username_lower)) return true;
+        if (isOwnerUsername(row && row.username_lower, env && env.OWNER_USERNAME)) return true;
       }
     } catch (e) {
       // ignore

@@ -1529,19 +1529,67 @@ private fun DeleteCurveIntoTrashOverlay(
                 },
             contentAlignment = Alignment.Center
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_settings_back),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(lerp(palette.accentLight, palette.error, (danger * 1.4f).coerceIn(0f, 1f))),
-                modifier = Modifier.size(17.dp)
+            CapsuleSealMark(
+                modifier = Modifier.size(15.dp),
+                core = palette.error,
+                edge = lerp(palette.accentLight, palette.error, (danger * 1.4f).coerceIn(0f, 1f))
             )
         }
     }
 }
 
 /**
- * Google Material 3 Expressive wavy linear progress bar with the user's dart icon
+ * The capsule's seal: a small gold wax dot, a hairline ring around it and one specular point.
+ *
+ * It is what rides the wavy progress line on a sealed capsule, and what the red delete wave
+ * carries into the bin. It replaced a back-chevron, which read as a play button.
+ */
+@Composable
+private fun CapsuleSealMark(
+    modifier: Modifier = Modifier,
+    core: Color,
+    edge: Color
+) {
+    Canvas(modifier = modifier) {
+        val c = center
+        val haloR = 8.6.dp.toPx()
+        val ringR = 5.2.dp.toPx()
+        val dotR = 3.1.dp.toPx()
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(edge.copy(alpha = 0.26f), Color.Transparent),
+                center = c,
+                radius = haloR
+            ),
+            radius = haloR,
+            center = c
+        )
+        drawCircle(
+            color = edge.copy(alpha = 0.62f),
+            radius = ringR,
+            center = c,
+            style = Stroke(width = 1.dp.toPx())
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(edge, core),
+                center = Offset(c.x - dotR * 0.30f, c.y - dotR * 0.34f),
+                radius = dotR * 1.7f
+            ),
+            radius = dotR,
+            center = c
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.72f),
+            radius = 0.85.dp.toPx(),
+            center = Offset(c.x - dotR * 0.30f, c.y - dotR * 0.40f)
+        )
+    }
+}
+
+/**
+ * Google Material 3 Expressive wavy linear progress bar with the capsule's seal
  * riding at the real elapsed edge of the wave (supports both LTR and RTL seamlessly).
  * Keeps the delicate wavy silhouette visible along the entire bar even at 0%.
  */
@@ -1660,7 +1708,10 @@ private fun WavyEnvelopeProgressBar(
             }
         }
 
-        // Bare horizontal dart send icon (ic_settings_back) riding at the real elapsed edge
+        // The capsule's seal riding at the real elapsed edge of the wave. Not an arrow: next to
+        // the redacted word-bars a chevron read as a play button over a waveform, so a sealed
+        // letter looked like a recording waiting to be played. A small gold wax dot reads as
+        // sealed, keeps the gold, the line and the motion.
         if (!hideLeadingIcon) {
             Box(
                 modifier = Modifier
@@ -1668,18 +1719,10 @@ private fun WavyEnvelopeProgressBar(
                     .size(badgeSize),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_settings_back),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.tint(palette.accentLight),
-                    modifier = Modifier
-                        .size(17.dp)
-                        .graphicsLayer {
-                            if (isRtl) {
-                                scaleX = -1f
-                            }
-                        }
+                CapsuleSealMark(
+                    modifier = Modifier.size(18.dp),
+                    core = palette.accentPrimary,
+                    edge = palette.accentLight
                 )
             }
         }

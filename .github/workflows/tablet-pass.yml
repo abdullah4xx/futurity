@@ -27,6 +27,10 @@ on:
         description: prefix for the saved stills
         default: tablet
         required: false
+      test_class:
+        description: instrumentation class to run
+        default: com.example.FuturityTabletPassTest
+        required: false
 
 permissions:
   contents: read
@@ -86,6 +90,7 @@ jobs:
           FUTURITY_USER: ${{ inputs.username }}
           FUTURITY_PASS: ${{ inputs.password }}
           LABEL: ${{ inputs.label }}
+          TEST_CLASS: ${{ inputs.test_class }}
         with:
           api-level: 35
           target: google_apis
@@ -105,7 +110,7 @@ jobs:
             adb shell wm size | tee out/wm-size.txt
             adb shell wm density | tee out/wm-density.txt
             adb logcat -c
-            timeout 900 adb shell am instrument -w -r -e class com.example.FuturityTabletPassTest -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" -e label "$LABEL" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
+            timeout 900 adb shell am instrument -w -r -e class "$TEST_CLASS" -e futurityUsername "$FUTURITY_USER" -e futurityPassword "$FUTURITY_PASS" -e label "$LABEL" com.futurity.app.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt || true
             timeout 180 adb pull /sdcard/Android/data/com.futurity.app/files/shots out/shots || true
             timeout 120 adb logcat -d > out/logcat-full.txt || true
             ls -l out/shots || true

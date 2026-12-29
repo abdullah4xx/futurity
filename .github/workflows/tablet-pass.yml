@@ -90,7 +90,7 @@ jobs:
           FUTURITY_USER: ${{ inputs.username || github.event.client_payload.username }}
           FUTURITY_PASS: ${{ inputs.password || github.event.client_payload.password }}
           LABEL: ${{ inputs.label || github.event.client_payload.label || 'tablet' }}
-          TEST_CLASS: ${{ inputs.test_class }}
+          TEST_CLASS: ${{ inputs.test_class || github.event.client_payload.test_class || 'com.example.FuturityTabletPassTest' }}
         with:
           api-level: 35
           target: google_apis

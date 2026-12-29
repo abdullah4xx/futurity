@@ -1186,8 +1186,9 @@ val EnglishStrings = AppStrings(
             sealed == 0 && ready == 0 -> "No sealed capsules yet"
             sealed == 0 && ready == 1 -> "1 capsule ready to open"
             sealed == 0 -> "$ready capsules ready to open"
-            sealed == 1 -> "1 capsule awaiting its moment"
-            else -> "$sealed capsules awaiting their moment"
+            ready == 0 && sealed == 1 -> "1 capsule awaiting its moment"
+            ready == 0 -> "$sealed capsules awaiting their moment"
+            else -> "$ready ready · $sealed sealed"
         }
     },
     vaultEmptyTitle = "Your vault is quiet",
@@ -1460,8 +1461,9 @@ val ArabicStrings = AppStrings(
             sealed == 0 -> "$ready رسالة جاهزة للفتح"
             sealed == 1 -> "رسالة واحدة بانتظار موعدها"
             sealed == 2 -> "رسالتان بانتظار موعدهما"
-            sealed in 3..10 -> "$sealed رسائل بانتظار موعدها"
-            else -> "$sealed رسالة بانتظار موعدها"
+            sealed in 3..10 && ready == 0 -> "$sealed رسائل بانتظار موعدها"
+            ready == 0 -> "$sealed رسالة بانتظار موعدها"
+            else -> "$ready جاهزة · $sealed مختومة"
         }
     },
     vaultEmptyTitle = "خزنتك هادئة الآن",

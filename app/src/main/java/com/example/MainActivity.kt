@@ -23,6 +23,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +43,9 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.adaptive.FmTabletDestination
+import com.example.ui.adaptive.FmTabletRail
+import com.example.ui.adaptive.rememberFmWindow
 import com.example.core.localization.LocalAppStrings
 import com.example.core.notifications.FuturityDeliveryNotifier
 import com.example.core.notifications.NotificationTarget
@@ -65,6 +70,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
+    companion object {
+        /** Instrumentation only: start on the app itself instead of holding the opening moment. */
+        const val EXTRA_SKIP_SPLASH = "futurity_skip_splash"
+    }
+
+    private val openVaultSignal = androidx.compose.runtime.mutableStateOf(false)
+
     /** Where a tapped notification asked to land, until the app has navigated there. */
     private val pendingNotification = androidx.compose.runtime.mutableStateOf<NotificationTarget.Target?>(null)
 
@@ -96,6 +108,9 @@ class MainActivity : FragmentActivity() {
         )
         setContent {
             FutureMeApp(
+                skipSplash = intent?.getBooleanExtra(EXTRA_SKIP_SPLASH, false) == true,
+                pendingOpenVault = openVaultSignal.value,
+                onConsumeOpenVault = { openVaultSignal.value = false },
                 pendingNotification = pendingNotification.value,
                 onConsumeNotification = { pendingNotification.value = null },
                 pendingInviteCode = joinInviteCode.value
@@ -114,6 +129,9 @@ class MainActivity : FragmentActivity() {
 @Composable
 fun FutureMeApp(
     viewModel: FutureMeViewModel = viewModel(),
+    skipSplash: Boolean = false,
+    pendingOpenVault: Boolean = false,
+    onConsumeOpenVault: () -> Unit = {},
     pendingNotification: NotificationTarget.Target? = null,
     onConsumeNotification: () -> Unit = {},
     pendingInviteCode: String? = null
@@ -122,7 +140,7 @@ fun FutureMeApp(
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
-    var splashFinished by rememberSaveable { mutableStateOf(false) }
+    var splashFinished by rememberSaveable { mutableStateOf(skipSplash) }
 
     val targetLanguage = state.preferences.language
     val reducedMotion = state.preferences.reducedMotion
@@ -166,6 +184,8 @@ fun FutureMeApp(
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val palette = LocalFmPalette.current
         val strings = LocalAppStrings.current
+        val fmWindow = rememberFmWindow()
+        val tablet = fmWindow.isTablet
         val context = LocalContext.current
         val view = LocalView.current
 
@@ -222,6 +242,24 @@ fun FutureMeApp(
             label = "root_bg_color"
         )
 
+        val openVault: () -> Unit = {
+            if (state.preferences.vaultLockEnabled) {
+                DeleteAuthHelper.authenticateForDelete(
+                    context = context,
+                    title = strings.accountVaultUnlockTitle,
+                    subtitle = strings.accountVaultUnlockSub,
+                    onSuccess = { viewModel.navigateTo(AppRoute.Vault) },
+                    onCancelled = {},
+                    onRequestLegacyCredentialIntent = { intent ->
+                        legacyVaultUnlockLauncher.launch(intent)
+                    },
+                    onUnavailable = { viewModel.navigateTo(AppRoute.Vault) }
+                )
+            } else {
+                viewModel.navigateTo(AppRoute.Vault)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -239,6 +277,25 @@ fun FutureMeApp(
                         translationY = -(1f - p) * 12f * density
                     }
             ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (tablet && (visibleRoute is AppRoute.Home || visibleRoute is AppRoute.Vault || visibleRoute is AppRoute.Settings)) {
+                        FmTabletRail(
+                            current = when (visibleRoute) {
+                                is AppRoute.Vault -> FmTabletDestination.VAULT
+                                is AppRoute.Settings -> FmTabletDestination.SETTINGS
+                                else -> FmTabletDestination.WRITE
+                            },
+                            onSelect = { destination ->
+                                when (destination) {
+                                    FmTabletDestination.WRITE -> viewModel.navigateTo(AppRoute.Home)
+                                    FmTabletDestination.VAULT -> openVault()
+                                    FmTabletDestination.SETTINGS -> viewModel.navigateTo(AppRoute.Settings)
+                                }
+                            },
+                            modifier = Modifier.fillMaxHeight()
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                 AnimatedContent(
                     targetState = visibleRoute,
                     transitionSpec = {
@@ -308,30 +365,15 @@ fun FutureMeApp(
                                 onBiometricSignIn = { viewModel.signInWithBiometrics() },
                                 onClearBiometricCredentials = { viewModel.clearBiometricCredentials() },
                                 onLanguageChange = viewModel::updateLanguage,
-                                pendingInviteCode = pendingInviteCode
+                                pendingInviteCode = pendingInviteCode,
+                                tablet = tablet
                             )
                         }
 
                         is AppRoute.Home -> {
                             HomeScreen(
                                 onSettingsClick = { viewModel.navigateTo(AppRoute.Settings) },
-                                onVaultClick = {
-                                    if (state.preferences.vaultLockEnabled) {
-                                        DeleteAuthHelper.authenticateForDelete(
-                                            context = context,
-                                            title = strings.accountVaultUnlockTitle,
-                                            subtitle = strings.accountVaultUnlockSub,
-                                            onSuccess = { viewModel.navigateTo(AppRoute.Vault) },
-                                            onCancelled = {},
-                                            onRequestLegacyCredentialIntent = { intent ->
-                                                legacyVaultUnlockLauncher.launch(intent)
-                                            },
-                                            onUnavailable = { viewModel.navigateTo(AppRoute.Vault) }
-                                        )
-                                    } else {
-                                        viewModel.navigateTo(AppRoute.Vault)
-                                    }
-                                },
+                                onVaultClick = openVault,
                                 sealedCount = state.messages.count { it.status != DeliveryStatus.DRAFT && it.id !in state.archivedMessageIds },
                                 deliveredReadyCount = state.messages.count { it.status == DeliveryStatus.DELIVERED && it.id !in state.archivedMessageIds },
                                 onSendMessage = { text, deliveryAt, done ->
@@ -357,7 +399,8 @@ fun FutureMeApp(
                                     )
                                 },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
-                                rainIntensity = state.preferences.rainIntensity
+                                rainIntensity = state.preferences.rainIntensity,
+                                tablet = tablet
                             )
                         }
 
@@ -412,7 +455,10 @@ fun FutureMeApp(
                                 onDownloadUpdate = viewModel::downloadAvailableUpdate,
                                 onCancelUpdateDownload = viewModel::cancelUpdateDownload,
                                 onOpenDownloadedUpdate = { viewModel.openDownloadedUpdate(context) },
-                                onUpdateNotificationsToggle = viewModel::setUpdateNotificationsEnabled
+                                onUpdateNotificationsToggle = viewModel::setUpdateNotificationsEnabled,
+                                tablet = tablet,
+                                onNavigateHome = { viewModel.navigateTo(AppRoute.Home) },
+                                onNavigateVault = { viewModel.navigateTo(AppRoute.Vault) }
                             )
                         }
 
@@ -426,6 +472,9 @@ fun FutureMeApp(
                                 openVoice = viewModel::openVoiceDetailed,
                                 onRetryVoiceUpload = { viewModel.retryVoiceUpload() },
                                 onRefreshVault = { viewModel.refreshVaultNow() },
+                                tablet = tablet,
+                                onNavigateHome = { viewModel.navigateTo(AppRoute.Home) },
+                                onNavigateSettings = { viewModel.navigateTo(AppRoute.Settings) },
                                 initialFocusId = state.vaultFocusId,
                                 onConsumeInitialFocus = viewModel::consumeVaultFocus
                             )
@@ -439,9 +488,12 @@ fun FutureMeApp(
                                 onSendMessage = { _, _, done -> done(false) },
                                 onVoiceRecorded = { _, _, _ -> },
                                 goldenRainEnabled = state.preferences.goldenRainEnabled,
-                                rainIntensity = state.preferences.rainIntensity
+                                rainIntensity = state.preferences.rainIntensity,
+                                tablet = tablet
                             )
                         }
+                    }
+                }
                     }
                 }
             }

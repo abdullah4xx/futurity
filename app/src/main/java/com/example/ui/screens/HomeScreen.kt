@@ -144,7 +144,8 @@ fun HomeScreen(
     onSendMessage: (String, Long, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
     onVoiceRecorded: (File, Long, Long) -> Unit = { _, _, _ -> },
     goldenRainEnabled: Boolean = true,
-    rainIntensity: RainIntensity = RainIntensity.BALANCED
+    rainIntensity: RainIntensity = RainIntensity.BALANCED,
+    tablet: Boolean = false
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -327,7 +328,7 @@ fun HomeScreen(
     var homeTourStep by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        if (!HomeTourPreferences.hasSeen(context)) {
+        if (!tablet && !HomeTourPreferences.hasSeen(context)) {
             delay(520L)
             if (!HomeTourPreferences.hasSeen(context)) {
                 homeTourStep = 0
@@ -361,6 +362,7 @@ fun HomeScreen(
                 )
         ) {
             // Top-start sealed envelope Vault button with live counter badge
+            if (!tablet) {
             val vaultInteraction = remember { MutableInteractionSource() }
             val vaultPressed by vaultInteraction.collectIsPressedAsState()
             Box(
@@ -418,7 +420,10 @@ fun HomeScreen(
                 }
             }
 
+            }
+
             // Top-end golden starburst settings button
+            if (!tablet) {
             val settingsInteraction = remember { MutableInteractionSource() }
             val settingsPressed by settingsInteraction.collectIsPressedAsState()
             IconButton(
@@ -443,6 +448,28 @@ fun HomeScreen(
                     iconSize = 25.dp,
                     pressed = settingsPressed,
                     contentDescription = strings.settingsTitle
+                )
+            }
+            }
+
+            // A hairline splits the editorial canvas from the composer, but only where there is
+            // room for it: on a portrait tablet it would cut through the headline.
+            if (tablet && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1000) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 480.dp)
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    palette.accentPrimary.copy(alpha = 0.28f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
                 )
             }
 
@@ -478,9 +505,9 @@ fun HomeScreen(
 
             Box(
                 modifier = Modifier
-                    .align(BiasAlignment(0f, -0.34f))
-                    .fillMaxWidth()
-                    .padding(start = 28.dp, end = 36.dp)
+                    .align(if (tablet) BiasAlignment(0f, -0.12f) else BiasAlignment(0f, -0.34f))
+                    .fillMaxWidth(if (tablet) 0.56f else 1f)
+                    .padding(start = if (tablet) 44.dp else 28.dp, end = 36.dp)
                     .graphicsLayer { alpha = heroAlpha }
                     .testTag("home_hero_prompt"),
                 contentAlignment = Alignment.CenterStart
@@ -521,8 +548,18 @@ fun HomeScreen(
                         text = strings.homeHeroPromptHighlight,
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontFamily = displayFamily,
-                            fontSize = if (isAr) 54.sp else 58.sp,
-                            lineHeight = if (isAr) 68.sp else 60.sp,
+                            fontSize = when {
+                                tablet && isAr -> 64.sp
+                                tablet -> 68.sp
+                                isAr -> 54.sp
+                                else -> 58.sp
+                            },
+                            lineHeight = when {
+                                tablet && isAr -> 80.sp
+                                tablet -> 72.sp
+                                isAr -> 68.sp
+                                else -> 60.sp
+                            },
                             fontWeight = FontWeight.Normal,
                             letterSpacing = if (isAr) 0.sp else 0.3.sp,
                             brush = highlightBrush,
@@ -565,10 +602,15 @@ fun HomeScreen(
             // Bottom area: subtle transient voice status pill + editable/recordable gold pill bar
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
+                    .align(if (tablet) Alignment.BottomEnd else Alignment.BottomCenter)
+                    .then(if (tablet) Modifier.width(440.dp) else Modifier.fillMaxWidth())
                     .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+                    .padding(
+                        start = if (tablet) 20.dp else 16.dp,
+                        end = if (tablet) 28.dp else 16.dp,
+                        top = 8.dp,
+                        bottom = if (tablet) 28.dp else 10.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AnimatedVisibility(

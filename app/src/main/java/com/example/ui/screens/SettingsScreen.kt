@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -24,11 +31,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -124,6 +134,7 @@ import com.example.ui.theme.ArefRuqaaFamily
 import com.example.ui.theme.CaveatFamily
 import com.example.ui.state.ConnectionSummary
 import com.example.ui.state.connectionSummary
+import com.example.ui.adaptive.FmTabletIndexRow
 import com.example.ui.theme.FmIcons
 import com.example.ui.theme.FmMotion
 import com.example.ui.theme.FmSpacing
@@ -219,7 +230,10 @@ fun SettingsScreen(
     onCancelUpdateDownload: () -> Unit = {},
     onOpenDownloadedUpdate: () -> Unit = {},
     onUpdateNotificationsToggle: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tablet: Boolean = false,
+    onNavigateHome: () -> Unit = {},
+    onNavigateVault: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -241,12 +255,14 @@ fun SettingsScreen(
 
     var speedDialExpanded by rememberSaveable { mutableStateOf(true) }
     var selectedSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    var openTileSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
-    // A notification for updates opens this screen with that panel already open.
+    // A notification for updates opens this screen with that section already open.
     LaunchedEffect(initialSectionKey) {
         val key = initialSectionKey ?: return@LaunchedEffect
         SettingsSection.entries.firstOrNull { it.testKey == key }?.let { section ->
             selectedSection = section
+            openTileSection = section
             speedDialExpanded = false
         }
         onConsumeInitialSection()
@@ -742,6 +758,75 @@ fun SettingsScreen(
             }
             menuScrollState.animateScrollTo(targetScroll)
         }
+    }
+
+    if (tablet) {
+        FmTabletSettingsSnake(
+            openSection = openTileSection,
+            onOpenSection = { openTileSection = it },
+            onCloseSection = { openTileSection = null },
+            sections = sections,
+            selectedSection = selectedSection ?: SettingsSection.ACCOUNT,
+            onSelectSection = { selectedSection = it },
+            onNavigateHome = onNavigateHome,
+            onNavigateVault = onNavigateVault,
+            panel = { section ->
+                OpenCanvasSectionPanel(
+                    section = section,
+                    preferences = preferences,
+                    activeAccount = activeAccount,
+                    messages = messages,
+                    onThemeStyleChange = onThemeStyleChange,
+                    onLanguageChange = onLanguageChange,
+                    onGoldenRainToggle = onGoldenRainToggle,
+                    onRainIntensityChange = onRainIntensityChange,
+                    onReducedMotionToggle = onReducedMotionToggle,
+                    onUseSystemFontToggle = onUseSystemFontToggle,
+                    onNotificationsToggle = onNotificationsToggle,
+                    onUpcomingRemindersToggle = onUpcomingRemindersToggle,
+                    onSaveDeliveryChannels = onSaveDeliveryChannels,
+                    onBackupAccountEmailChange = onBackupAccountEmailChange,
+                    onBackupFrequencyChange = onBackupFrequencyChange,
+                    onBackupCompleted = onBackupCompleted,
+                    onSaveProfile = onSaveProfile,
+                    onProfileAvatarPathChange = onProfileAvatarPathChange,
+                    onProfileAvatarSync = onProfileAvatarSync,
+                    isAvatarSyncing = isAvatarSyncing,
+                    onSaveCredentials = onSaveCredentials,
+                    onLinkAccount = onLinkAccount,
+                    onUnlinkAccount = onUnlinkAccount,
+                    onVaultLockToggle = onVaultLockToggle,
+                    onWipeAccountAndData = onWipeAccountAndData,
+                    pendingSyncCount = pendingSyncCount,
+                    onRetryPendingSync = onRetryPendingSync,
+                    onSignOutAllDevices = onSignOutAllDevices,
+                    onDeleteAccount = onDeleteAccount,
+                    onGetTelegramLink = onGetTelegramLink,
+                    onCreateTelegramLink = onCreateTelegramLink,
+                    onUnlinkTelegram = onUnlinkTelegram,
+                    connection = connection,
+                    onRefreshConnection = onRefreshConnection,
+                    onOpenWebVault = openWebVault,
+                    onSaveConnectionSettings = onSaveConnectionSettings,
+                    onSyncVaultNow = onSyncVaultNow,
+                    onProbeBackend = onProbeBackend,
+                    currentVersionName = currentVersionName,
+                    currentVersionCode = currentVersionCode,
+                    updateStatus = updateStatus,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onDownloadUpdate = onDownloadUpdate,
+                    onCancelUpdateDownload = onCancelUpdateDownload,
+                    onOpenDownloadedUpdate = onOpenDownloadedUpdate,
+                    onCreateInvite = onCreateInvite,
+                    onListInvites = onListInvites,
+                    onRevokeInvite = onRevokeInvite,
+                    onUpdateNotificationsToggle = onUpdateNotificationsToggle,
+                    onOpenConnectionSettings = { openTileSection = SettingsSection.CONNECTION },
+                    onClose = { openTileSection = null }
+                )
+            }
+        )
+        return
     }
 
     FmAtmosphericBackdrop(strongLightBeam = false) {
@@ -2017,3 +2102,360 @@ private fun connectionSummaryLabel(connection: ConnectionState, strings: AppStri
         ConnectionSummary.OFFLINE -> strings.connectionOfflineValue
         ConnectionSummary.UNCHECKED -> strings.connectionUncheckedValue
     }
+
+/**
+ * Tablet settings: the phone's snake, wound across the screen. The same gold ring per section with
+ * its icon, the same name and current value beside it, threaded on one continuous ribbon, but the
+ * path runs in two or three sweeps across the width instead of one column down the screen.
+ */
+@Composable
+private fun FmTabletSettingsSnake(
+    openSection: SettingsSection?,
+    onOpenSection: (SettingsSection) -> Unit,
+    onCloseSection: () -> Unit,
+    sections: List<SpeedDialSectionItem>,
+    selectedSection: SettingsSection,
+    onSelectSection: (SettingsSection) -> Unit,
+    onNavigateHome: () -> Unit,
+    onNavigateVault: () -> Unit,
+    panel: @Composable (SettingsSection) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val palette = LocalFmPalette.current
+    val language = LocalAppLanguage.current
+    val isArabic = language == AppLanguage.AR
+    val useSystemFont = LocalUseSystemFont.current
+    val reducedMotion = LocalReducedMotion.current
+    val panelScroll = rememberScrollState()
+
+    FmAtmosphericBackdrop(strongLightBeam = false) {
+        Box(modifier = Modifier.fillMaxSize().testTag("settings_tablet_split")) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 44.dp, top = 30.dp, end = 44.dp, bottom = 20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = strings.settingsTitle,
+                        style = TextStyle(
+                            fontFamily = appDisplayFontFamily(language, useSystemFont),
+                            fontWeight = FontWeight.Normal,
+                            fontSize = if (isArabic) 30.sp else 34.sp,
+                            lineHeight = if (isArabic) 36.sp else 38.sp,
+                            letterSpacing = if (isArabic) 0.sp else 0.2.sp
+                        ),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("settings_tablet_title")
+                    )
+                    Text(
+                        text = if (isArabic) "كل ما يخص حسابك وخزنتك في مكان واحد" else "Everything about your account and vault, in one place",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                        color = palette.textSecondary.copy(alpha = 0.78f),
+                        textAlign = TextAlign.End
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    palette.accentPrimary.copy(alpha = 0.45f),
+                                    palette.accentPrimary.copy(alpha = 0.10f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Spacer(Modifier.height(8.dp))
+                // With reduced motion the thread is simply there: no draw-in to wait on, and the
+                // screen is never a half-drawn frame if it is photographed or rotated at once.
+                val reveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
+                LaunchedEffect(reducedMotion) {
+                    if (reducedMotion) {
+                        reveal.snapTo(1f)
+                    } else {
+                        reveal.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 1250, easing = FmMotion.EaseOutElegant)
+                        )
+                    }
+                }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val perRow = if (maxWidth >= 1000.dp) 3 else 2
+                    val rows = ((sections.size + perRow - 1) / perRow).coerceAtLeast(1)
+                    val startPad = 26.dp
+                    val colWidth = (maxWidth - startPad * 2) / perRow
+                    val rowHeight = (maxHeight - 8.dp) / rows
+                    val nodeSize = 52.dp
+
+                    val points = sections.mapIndexed { index, _ ->
+                        val row = index / perRow
+                        val inRow = index % perRow
+                        // Boustrophedon: the line runs one way, drops a row and comes back, so the
+                        // whole width is used and the ribbon stays one unbroken thread.
+                        val snakeColumn = if (row % 2 == 0) inRow else perRow - 1 - inRow
+                        // Arabic reads from the right, so the thread starts there.
+                        val column = if (isArabic) perRow - 1 - snakeColumn else snakeColumn
+                        val cx = startPad + colWidth * (column + 0.5f)
+                        val cy = 8.dp + rowHeight * (row + 0.5f)
+                        Offset(cx.value, cy.value)
+                    }
+                    val density = LocalDensity.current
+
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        if (points.size >= 2) {
+                            val px = points.map { Offset(it.x * density.density, it.y * density.density) }
+                            val path = Path()
+                            path.moveTo(px.first().x, px.first().y)
+                            for (i in 0 until px.size - 1) {
+                                val p0 = px[if (i - 1 >= 0) i - 1 else 0]
+                                val p1 = px[i]
+                                val p2 = px[i + 1]
+                                val p3 = px[if (i + 2 < px.size) i + 2 else px.lastIndex]
+                                val c1 = Offset(p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f)
+                                val c2 = Offset(p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f)
+                                path.cubicTo(c1.x, c1.y, c2.x, c2.y, p2.x, p2.y)
+                            }
+                            // The thread draws itself along the whole sweep, as on the phone.
+                            val measure = PathMeasure().apply { setPath(path, false) }
+                            val drawn = Path()
+                            measure.getSegment(0f, measure.length * reveal.value.coerceIn(0f, 1f), drawn, true)
+                            // A soft halo under a thin bright core, the same metallic thread as the phone.
+                            drawPath(
+                                path = drawn,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        palette.accentPrimary.copy(alpha = 0.10f),
+                                        palette.accentPrimary.copy(alpha = 0.22f),
+                                        palette.accentPrimary.copy(alpha = 0.10f)
+                                    ),
+                                    start = Offset(0f, 0f),
+                                    end = Offset(size.width, size.height)
+                                ),
+                                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                            drawPath(
+                                path = drawn,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        palette.accentPrimary.copy(alpha = 0.55f),
+                                        palette.accentSpecular.copy(alpha = 0.95f),
+                                        palette.accentPrimary.copy(alpha = 0.55f)
+                                    ),
+                                    start = Offset(0f, 0f),
+                                    end = Offset(size.width, size.height)
+                                ),
+                                style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+
+                    sections.forEachIndexed { index, item ->
+                        val point = points[index]
+                        val isSelected = openSection == item.section
+                        // Node
+                        Box(
+                            modifier = Modifier
+                                .absoluteOffset(x = (point.x.dp - nodeSize / 2), y = (point.y.dp - nodeSize / 2))
+                                .size(nodeSize)
+                                .graphicsLayer {
+                                    val start = 0.10f + index * 0.075f
+                                    val p = ((reveal.value - start) / 0.32f).coerceIn(0f, 1f)
+                                    alpha = p
+                                    scaleX = 0.86f + 0.14f * p
+                                    scaleY = 0.86f + 0.14f * p
+                                }
+                                .testTag("settings_tile_${item.section.testKey}")
+                                .clickable { onOpenSection(item.section) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            palette.accentPrimary.copy(alpha = if (isSelected) 0.22f else 0.12f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    radius = size.minDimension * 0.62f
+                                )
+                                drawCircle(
+                                    color = palette.accentPrimary.copy(alpha = if (isSelected) 0.85f else 0.45f),
+                                    radius = size.minDimension * 0.46f,
+                                    style = Stroke(width = 1.dp.toPx())
+                                )
+                            }
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = if (isSelected) palette.accentSpecular else palette.accentLight,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            if (item.hasBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 6.dp, end = 6.dp)
+                                        .size(7.dp)
+                                        .background(palette.accentPrimary, CircleShape)
+                                )
+                            }
+                        }
+
+                        // Name and current value, clear of the thread: above the node, or under it
+                        // where the line comes down into the node from the row above.
+                        val rowIndex = index / perRow
+                        val columnIndex = index % perRow
+                        val labelAbove = !(columnIndex == 0 && rowIndex > 0)
+                        val labelWidth = colWidth - nodeSize - 12.dp
+                        Box(
+                            contentAlignment = when {
+                                labelAbove && isArabic -> Alignment.BottomEnd
+                                labelAbove -> Alignment.BottomStart
+                                isArabic -> Alignment.TopEnd
+                                else -> Alignment.TopStart
+                            },
+                            modifier = Modifier
+                                .absoluteOffset(
+                                    x = if (isArabic) {
+                                        point.x.dp - nodeSize / 2 - labelWidth
+                                    } else {
+                                        point.x.dp - nodeSize / 2
+                                    },
+                                    y = if (labelAbove) {
+                                        point.y.dp - nodeSize / 2 - 10.dp - 52.dp
+                                    } else {
+                                        point.y.dp + nodeSize / 2 + 10.dp
+                                    }
+                                )
+                                .width(labelWidth)
+                                .height(52.dp)
+                                .graphicsLayer {
+                                    val start = 0.16f + index * 0.075f
+                                    val p = ((reveal.value - start) / 0.30f).coerceIn(0f, 1f)
+                                    alpha = p
+                                    translationY = (1f - p) * 10f * this.density
+                                }
+                                .clickable { onOpenSection(item.section) }
+                        ) {
+                            Column(
+                                horizontalAlignment = if (isArabic) Alignment.End else Alignment.Start,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    letterSpacing = 0.15.sp
+                                ),
+                                color = if (isSelected) palette.accentSpecular else palette.textPrimary,
+                                textAlign = if (isArabic) TextAlign.End else TextAlign.Start,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = item.summary,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                                color = palette.textSecondary,
+                                textAlign = if (isArabic) TextAlign.End else TextAlign.Start,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(58.dp)
+                                    .height(1.dp)
+                                    .align(if (isArabic) Alignment.End else Alignment.Start)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            if (isArabic) {
+                                                listOf(Color.Transparent, palette.accentPrimary.copy(alpha = 0.75f))
+                                            } else {
+                                                listOf(palette.accentPrimary.copy(alpha = 0.75f), Color.Transparent)
+                                            }
+                                        )
+                                    )
+                            )
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = openSection != null,
+                enter = fadeIn(tween(if (reducedMotion) 0 else 220)) + slideInHorizontally(
+                    animationSpec = tween(if (reducedMotion) 0 else 280, easing = FmMotion.EaseOutElegant),
+                    initialOffsetX = { it / 3 }
+                ),
+                exit = fadeOut(tween(if (reducedMotion) 0 else 160)) + slideOutHorizontally(
+                    animationSpec = tween(if (reducedMotion) 0 else 200, easing = FmMotion.EaseOutElegant),
+                    targetOffsetX = { it / 4 }
+                )
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(palette.scrim.copy(alpha = 0.62f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onCloseSection() }
+                            )
+                            .testTag("settings_tile_scrim")
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(560.dp)
+                            .fillMaxHeight()
+                            .background(palette.backgroundPrimary)
+                            .padding(horizontal = 32.dp, vertical = 28.dp)
+                            .testTag("settings_tile_panel")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(panelScroll)
+                        ) {
+                            openSection?.let { section -> panel(section) }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 560.dp)
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        palette.accentPrimary.copy(alpha = 0.45f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                }
+            }
+        }
+    }
+}

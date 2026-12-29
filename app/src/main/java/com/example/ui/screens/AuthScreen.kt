@@ -159,7 +159,8 @@ fun AuthScreen(
     onBiometricSignIn: (() -> Unit)? = null,
     onClearBiometricCredentials: (() -> Unit)? = null,
     onLanguageChange: ((AppLanguage) -> Unit)? = null,
-    pendingInviteCode: String? = null
+    pendingInviteCode: String? = null,
+    tablet: Boolean = false
 ) {
     val strings = LocalAppStrings.current
     val language = LocalAppLanguage.current
@@ -338,9 +339,77 @@ fun AuthScreen(
             intensity = rainIntensity
         )
 
+        if (tablet) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .widthIn(max = 460.dp)
+                    .padding(start = 84.dp, end = 24.dp)
+                    .testTag("auth_tablet_brand"),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start
+            ) {
+                FmSunburstIcon(size = 54.dp, tint = palette.accentPrimary, softGlow = true)
+                Spacer(Modifier.height(26.dp))
+                Text(
+                    text = if (isArabic) "رسائل تُقفل بالذهب حتى موعدها" else "Letters sealed in gold until their moment",
+                    style = TextStyle(
+                        fontFamily = displayFamily,
+                        fontSize = if (isArabic) 40.sp else 42.sp,
+                        lineHeight = if (isArabic) 58.sp else 52.sp,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = if (isArabic) 0.sp else 0.2.sp
+                    ),
+                    color = palette.textPrimary,
+                    modifier = Modifier.widthIn(max = 420.dp)
+                )
+                Spacer(Modifier.height(18.dp))
+                Box(
+                    modifier = Modifier
+                        .width(96.dp)
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(palette.accentPrimary.copy(alpha = 0.85f), Color.Transparent)
+                            )
+                        )
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = strings.tagline,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = supportingFamily,
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp
+                    ),
+                    color = palette.textSecondary.copy(alpha = 0.78f),
+                    modifier = Modifier.widthIn(max = 380.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 556.dp)
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Transparent,
+                                palette.accentPrimary.copy(alpha = 0.26f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
+
         Column(
             modifier = Modifier
-                .align(Alignment.TopCenter)
+                .align(if (tablet) Alignment.CenterEnd else Alignment.TopCenter)
+                .padding(end = if (tablet) 48.dp else 0.dp)
                 .widthIn(max = 480.dp)
                 .fillMaxSize()
                 .statusBarsPadding()

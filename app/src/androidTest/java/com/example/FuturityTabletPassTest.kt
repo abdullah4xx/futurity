@@ -9,14 +9,18 @@ import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.example.data.model.AppThemeStyle
 import com.example.data.model.DeliveryStatus
 import com.example.ui.components.HomeTourPreferences
 import com.example.ui.components.SettingsTourPreferences
@@ -127,6 +131,25 @@ class FuturityTabletPassTest {
         idle(1200L)
     }
 
+    /** Scratches a capsule's gold foil off, the way a finger would, until the letter shows. */
+    private fun scratchFoil(tag: String) {
+        repeat(22) { i ->
+            runCatching {
+                compose.mainClock.autoAdvance = false
+                compose.onNodeWithTag(tag).performTouchInput {
+                    val y = height * (0.06f + 0.042f * i)
+                    swipe(
+                        start = Offset(width * 0.06f, y),
+                        end = Offset(width * 0.94f, y),
+                        durationMillis = 90L
+                    )
+                }
+            }
+            compose.mainClock.autoAdvance = true
+            SystemClock.sleep(110L)
+        }
+    }
+
     private fun waitForTag(tag: String, timeoutMs: Long = 20000L): Boolean {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
@@ -232,6 +255,13 @@ class FuturityTabletPassTest {
         shot("vault-portrait")
         setLandscape()
 
+        // The sealed card in the light theme too, so the mark is seen in both.
+        scenario.onActivity { model.setThemeStyle(AppThemeStyle.WHITE_GOLD) }
+        idle(2400L)
+        shot("vault-light")
+        scenario.onActivity { model.setThemeStyle(AppThemeStyle.BLACK_GOLD) }
+        idle(2000L)
+
         step("capsule")
         // 3. Capsule open / read, once the short capsule is actually delivered
         val shortId = openId
@@ -251,6 +281,18 @@ class FuturityTabletPassTest {
             setPortrait()
             shot("capsule-open-portrait")
             setLandscape()
+
+            // Scratch the foil off the opened capsule and shoot the letter itself, both themes.
+            val foil = "vault_gold_foil_$shortId"
+            if (waitForTag(foil, 8000L)) scratchFoil(foil)
+            if (waitForTag("vault_revealed_text_$shortId", 6000L)) {
+                shot("capsule-revealed")
+                scenario.onActivity { model.setThemeStyle(AppThemeStyle.WHITE_GOLD) }
+                idle(2400L)
+                shot("capsule-revealed-light")
+                scenario.onActivity { model.setThemeStyle(AppThemeStyle.BLACK_GOLD) }
+                idle(2000L)
+            }
         }
 
         step("settings")

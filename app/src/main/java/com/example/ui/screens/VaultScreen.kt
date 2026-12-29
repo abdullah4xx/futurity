@@ -462,6 +462,7 @@ fun VaultScreen(
             .sortedByDescending { it.deliveryAtMillis }
     }
     val displayedMessages = if (showingArchived) archivedMessages else vaultMessages
+    val reducedMotion = LocalReducedMotion.current
 
     // A notification for one capsule opens the vault on that capsule. If it is gone by the time the
     // person taps, the vault still opens, at the top, and nothing fails.
@@ -469,7 +470,9 @@ fun VaultScreen(
     LaunchedEffect(initialFocusId, displayedMessages) {
         val id = initialFocusId ?: return@LaunchedEffect
         val index = displayedMessages.indexOfFirst { it.id == id }
-        if (index > 0) gridState.animateScrollToItem(index)
+        if (index > 0) {
+            if (reducedMotion) gridState.scrollToItem(index) else gridState.animateScrollToItem(index)
+        }
         onConsumeInitialFocus()
     }
     val lockedCount = remember(vaultMessages) {
@@ -3086,6 +3089,7 @@ private fun VaultCapsuleTile(
     Column(
         modifier = Modifier
             .height(tileHeight)
+            .testTag("vault_card_${message.id}")
             .clip(shape)
             .background(fill)
             .border(

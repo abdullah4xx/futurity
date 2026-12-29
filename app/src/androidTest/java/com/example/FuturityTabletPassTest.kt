@@ -114,6 +114,18 @@ class FuturityTabletPassTest {
         }
     }
 
+    /** The phone emulator sometimes raises a launcher ANR over the app; it would sit in every still. */
+    private fun dismissAnr() {
+        val device = device()
+        listOf("Wait", "انتظار").forEach { label ->
+            val target = device.wait(Until.findObject(By.text(label)), 700L)
+            if (target != null) {
+                target.click()
+                idle(1200L)
+            }
+        }
+    }
+
     private fun step(name: String) {
         Log.i("TabletPass", "STEP $name")
     }
@@ -123,6 +135,7 @@ class FuturityTabletPassTest {
      * animation never reports idle on a large screen, and performClick would block there forever.
      */
     private fun tap(tag: String) {
+        dismissAnr()
         runCatching {
             compose.mainClock.autoAdvance = false
             compose.onNodeWithTag(tag).performClick()
@@ -172,6 +185,7 @@ class FuturityTabletPassTest {
     }
 
     private fun shot(name: String) {
+        dismissAnr()
         Log.i("TabletPass", "SHOT $name")
         idle(500L)
         // Name each frame by the orientation it actually has: a tablet's natural orientation is
@@ -261,6 +275,23 @@ class FuturityTabletPassTest {
         shot("vault-light")
         scenario.onActivity { model.setThemeStyle(AppThemeStyle.BLACK_GOLD) }
         idle(2000L)
+
+        // Open a sealed capsule: the card itself, the wavy line, and the mark that rides it.
+        val sealedTile = "vault_tile_$sealedId"
+        if (waitForTag(sealedTile, 10000L)) {
+            tap(sealedTile)
+            if (waitForTag("vault_card_$sealedId", 10000L)) {
+                idle(2000L)
+                shot("sealed-card")
+                scenario.onActivity { model.setThemeStyle(AppThemeStyle.WHITE_GOLD) }
+                idle(2400L)
+                shot("sealed-card-light")
+                scenario.onActivity { model.setThemeStyle(AppThemeStyle.BLACK_GOLD) }
+                idle(2000L)
+            }
+            if (waitForTag("vault_reader_close", 4000L)) tap("vault_reader_close")
+            idle(1200L)
+        }
 
         step("capsule")
         // 3. Capsule open / read, once the short capsule is actually delivered

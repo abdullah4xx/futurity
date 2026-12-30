@@ -48,7 +48,7 @@ jobs:
           # The emulator action shells out to sdkmanager and adb by name, so they must be on PATH.
           printf '%s\n' "$sdk/cmdline-tools/24.0/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches

@@ -142,7 +142,7 @@ fun FutureMeApp(
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
     var splashFinished by rememberSaveable { mutableStateOf(skipSplash) }
 
-    val targetLanguage = state.preferences.language
+    val targetLanguage = com.example.core.localization.AppLanguage.AR
     val reducedMotion = state.preferences.reducedMotion
     // Reduced motion asks for no animation, so there is no opening moment to hold.
     val visibleRoute = if (splashFinished || reducedMotion) state.currentRoute else AppRoute.Splash

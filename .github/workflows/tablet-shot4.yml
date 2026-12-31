@@ -1,6 +1,6 @@
 name: Tablet shot 4
 
-# Temporary: boots an emulator on the runner, resizes its window to the tablet size,
+# Temporary: run 2. Boots an emulator on the runner, resizes its window to the tablet size,
 # opens the app and commits a screenshot to the live-apk branch.
 on:
   push:

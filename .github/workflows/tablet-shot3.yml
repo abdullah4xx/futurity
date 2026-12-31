@@ -3,9 +3,6 @@ name: Tablet shot 3
 # Temporary: boots an emulator on the runner, resizes its window to the tablet size,
 # opens the app and commits a screenshot to the live-apk branch.
 on:
-  push:
-    branches: [fix/tablet-settings]
-    paths: ['.github/workflows/tablet-shot3.yml']
   workflow_dispatch:
 
 permissions:
@@ -71,8 +68,12 @@ jobs:
           status=1
           if [ -s "$GITHUB_WORKSPACE/shot-tablet-ar.png" ]; then
             cp "$GITHUB_WORKSPACE/shot-tablet-ar.png" shot-tablet-ar.png
-            ls -l shot-tablet-ar.png >> "$log" 2>&1
+            # The branch is replaced whole, so the APK rides along and a later build
+            # publishing it cannot wipe the shot.
+            curl -sSL --fail -o app.apk "https://github.com/abdullah4xx/futurity/raw/live-apk/app.apk" || true
+            ls -l shot-tablet-ar.png app.apk >> "$log" 2>&1
             git add shot-tablet-ar.png >> "$log" 2>&1
+            [ -s app.apk ] && git add app.apk >> "$log" 2>&1 || true
             git commit -qm "tablet settings shot (Arabic)" >> "$log" 2>&1
             git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/live-apk >> "$log" 2>&1
             status=$?

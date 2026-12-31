@@ -2,13 +2,13 @@ name: Android CI
 
 on:
   push:
-    branches: [main, futurity/android-owner-ui]
+    branches: [main, futurity/android-owner-ui, fix/tablet-settings]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -103,6 +103,25 @@ jobs:
           path: build-reports
           if-no-files-found: ignore
           retention-days: 7
+      # Preview only: puts the debug APK on the live-apk branch so Live App can install it.
+      - name: Publish the debug APK to the live-apk branch
+        if: always()
+        run: |
+          set -euo pipefail
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          work="$RUNNER_TEMP/live-apk"
+          mkdir -p "$work"
+          cd "$work"
+          git init -q
+          git config user.name "futurity-ci"
+          git config user.email "ci@users.noreply.github.com"
+          cp "$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk" app.apk
+          git add app.apk
+          git commit -qm "live apk ${GITHUB_SHA:0:7}"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/live-apk
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -2191,14 +2191,13 @@ private fun FmTabletSettingsSnake(
                         )
                     }
                 }
+                // Every node and label is placed by an absolute x measured from the physical left
+                // edge, and a Box anchors its children to the top right when the layout runs right
+                // to left, which carried all of them off the screen. The thread is therefore laid
+                // out left to right as a whole; the Arabic reading order comes from the mirrored
+                // column order below and from the labels' own end alignment.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    // Every node and label is placed by an absolute x measured from the physical
-                    // left edge. Under a right-to-left layout the Box anchors its children to the
-                    // right edge instead, so those offsets carried the nodes off the screen and
-                    // left the labels clipped along the right side. The thread itself is laid out
-                    // left to right; the Arabic reading order comes from the mirrored column
-                    // order below and from the labels' own end alignment.
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     val perRow = if (maxWidth >= 1000.dp) 3 else 2
                     val rows = ((sections.size + perRow - 1) / perRow).coerceAtLeast(1)
                     val startPad = 26.dp
@@ -2403,7 +2402,7 @@ private fun FmTabletSettingsSnake(
                             }
                         }
                     }
-                    }
+                }
                 }
             }
 

@@ -1,0 +1,86 @@
+name: Tablet shot 3
+
+# Temporary: boots an emulator on the runner, resizes its window to the tablet size,
+# opens the app and commits a screenshot to the live-apk branch.
+on:
+  push:
+    branches: [fix/tablet-settings]
+    paths: ['.github/workflows/tablet-shot3.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the hardware accelerator usable
+        run: |
+          ls -l /dev/kvm || true
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm || true
+          echo "kvm group: $(id -nG)"
+
+      - name: Take the APK
+        run: |
+          set -euo pipefail
+          curl -sSL --fail -o "$RUNNER_TEMP/app.apk" "https://github.com/abdullah4xx/futurity/raw/live-apk/app.apk?cb=$(date +%s)"
+          ls -l "$RUNNER_TEMP/app.apk"
+
+      - name: Boot, resize to tablet, open the app, take the shot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim
+          script: |
+            set -x
+            adb wait-for-device
+            adb shell wm size 1280x800
+            adb shell wm density 160
+            sleep 5
+            adb shell wm size
+            adb shell wm density
+            adb install -r "$RUNNER_TEMP/app.apk"
+            adb shell am force-stop com.futurity.app
+            adb shell monkey -p com.futurity.app -c android.intent.category.LAUNCHER 1
+            sleep 45
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/shot-tablet-ar.png"
+            ls -l "$GITHUB_WORKSPACE/shot-tablet-ar.png"
+
+      - name: Publish the shot to the live-apk branch
+        if: always()
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/publish.log"
+          : > "$log"
+          work="$RUNNER_TEMP/shot-repo"
+          mkdir -p "$work"
+          cd "$work"
+          git init -q >> "$log" 2>&1
+          git config user.name "futurity-ci"
+          git config user.email "ci@users.noreply.github.com"
+          status=1
+          if [ -s "$GITHUB_WORKSPACE/shot-tablet-ar.png" ]; then
+            cp "$GITHUB_WORKSPACE/shot-tablet-ar.png" shot-tablet-ar.png
+            ls -l shot-tablet-ar.png >> "$log" 2>&1
+            git add shot-tablet-ar.png >> "$log" 2>&1
+            git commit -qm "tablet settings shot (Arabic)" >> "$log" 2>&1
+            git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/live-apk >> "$log" 2>&1
+            status=$?
+          else
+            echo "no screenshot was taken" >> "$log"
+          fi
+          echo "push exit: $status" >> "$log"
+          { echo '### Tablet shot'; echo '```'; cat "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

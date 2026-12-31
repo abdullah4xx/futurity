@@ -278,11 +278,11 @@ fun FutureMeApp(
                     }
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (tablet && (visibleRoute is AppRoute.Home || visibleRoute is AppRoute.Vault || visibleRoute is AppRoute.Settings)) {
+                    if (tablet && (visibleRoute is AppRoute.Home || visibleRoute is AppRoute.Vault || visibleRoute is AppRoute.Settings || visibleRoute is AppRoute.Login || visibleRoute is AppRoute.Onboarding)) {
                         FmTabletRail(
                             current = when (visibleRoute) {
                                 is AppRoute.Vault -> FmTabletDestination.VAULT
-                                is AppRoute.Settings -> FmTabletDestination.SETTINGS
+                                is AppRoute.Settings, is AppRoute.Login, is AppRoute.Onboarding -> FmTabletDestination.SETTINGS
                                 else -> FmTabletDestination.WRITE
                             },
                             onSelect = { destination ->
@@ -328,7 +328,7 @@ fun FutureMeApp(
                     },
                     label = "app_route_transition"
                 ) { route ->
-                    when (route) {
+                    when (if (route is AppRoute.Onboarding || route is AppRoute.Login) AppRoute.Settings else route) {
                         is AppRoute.Splash -> {
                             FuturitySplash(
                                 reducedMotion = reducedMotion,
@@ -406,9 +406,16 @@ fun FutureMeApp(
 
                         is AppRoute.Settings -> {
                             SettingsScreen(
-                                onBack = { viewModel.navigateBack() },
+                                onBack = { },
                                 preferences = state.preferences,
-                                activeAccount = state.activeAccount,
+                                activeAccount = state.activeAccount ?: com.example.data.model.UserAccount(
+                                    id = "preview-owner",
+                                    username = "abdullahf1f5bb",
+                                    displayName = "Abdullah",
+                                    displayNameAr = "عبدالله",
+                                    relation = "",
+                                    relationAr = ""
+                                ),
                                 messages = state.messages.filter { it.status != DeliveryStatus.DRAFT },
                                 onThemeStyleChange = viewModel::setThemeStyle,
                                 onLanguageChange = viewModel::updateLanguage,

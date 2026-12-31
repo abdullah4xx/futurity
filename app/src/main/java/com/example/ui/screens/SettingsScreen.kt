@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -2191,6 +2192,13 @@ private fun FmTabletSettingsSnake(
                     }
                 }
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    // Every node and label is placed by an absolute x measured from the physical
+                    // left edge. Under a right-to-left layout the Box anchors its children to the
+                    // right edge instead, so those offsets carried the nodes off the screen and
+                    // left the labels clipped along the right side. The thread itself is laid out
+                    // left to right; the Arabic reading order comes from the mirrored column
+                    // order below and from the labels' own end alignment.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     val perRow = if (maxWidth >= 1000.dp) 3 else 2
                     val rows = ((sections.size + perRow - 1) / perRow).coerceAtLeast(1)
                     val startPad = 26.dp
@@ -2318,6 +2326,18 @@ private fun FmTabletSettingsSnake(
                         val columnIndex = index % perRow
                         val labelAbove = !(columnIndex == 0 && rowIndex > 0)
                         val labelWidth = colWidth - nodeSize - 12.dp
+                        // Kept inside the box: a label on the last row would otherwise hang off
+                        // the bottom edge and lose its value.
+                        val labelX = (if (isArabic) {
+                            point.x.dp - nodeSize / 2 - labelWidth
+                        } else {
+                            point.x.dp - nodeSize / 2
+                        }).coerceIn(0.dp, (maxWidth - labelWidth).coerceAtLeast(0.dp))
+                        val labelY = (if (labelAbove) {
+                            point.y.dp - nodeSize / 2 - 10.dp - 52.dp
+                        } else {
+                            point.y.dp + nodeSize / 2 + 10.dp
+                        }).coerceIn(0.dp, (maxHeight - 52.dp).coerceAtLeast(0.dp))
                         Box(
                             contentAlignment = when {
                                 labelAbove && isArabic -> Alignment.BottomEnd
@@ -2326,18 +2346,7 @@ private fun FmTabletSettingsSnake(
                                 else -> Alignment.TopStart
                             },
                             modifier = Modifier
-                                .absoluteOffset(
-                                    x = if (isArabic) {
-                                        point.x.dp - nodeSize / 2 - labelWidth
-                                    } else {
-                                        point.x.dp - nodeSize / 2
-                                    },
-                                    y = if (labelAbove) {
-                                        point.y.dp - nodeSize / 2 - 10.dp - 52.dp
-                                    } else {
-                                        point.y.dp + nodeSize / 2 + 10.dp
-                                    }
-                                )
+                                .absoluteOffset(x = labelX, y = labelY)
                                 .width(labelWidth)
                                 .height(52.dp)
                                 .graphicsLayer {
@@ -2393,6 +2402,7 @@ private fun FmTabletSettingsSnake(
                             )
                             }
                         }
+                    }
                     }
                 }
             }

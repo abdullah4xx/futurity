@@ -104,21 +104,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       # Preview only: puts the debug APK on the live-apk branch so Live App can install it.
+      # The build splits by ABI, so the APK that runs on any device is the universal one.
       - name: Publish the debug APK to the live-apk branch
         if: always()
         run: |
-          set -euo pipefail
-          test -s app/build/outputs/apk/debug/app-debug.apk
+          set -uo pipefail
+          log="$RUNNER_TEMP/publish.log"
+          : > "$log"
+          ls -l app/build/outputs/apk/debug/ >> "$log" 2>&1
+          apk=app/build/outputs/apk/debug/app-universal-debug.apk
+          if [ ! -s "$apk" ]; then
+            apk=$(find app/build/outputs/apk/debug -name '*.apk' ! -name '*androidTest*' | head -n 1)
+          fi
+          echo "apk: ${apk:-none}" >> "$log"
           work="$RUNNER_TEMP/live-apk"
           mkdir -p "$work"
           cd "$work"
-          git init -q
+          git init -q >> "$log" 2>&1
           git config user.name "futurity-ci"
           git config user.email "ci@users.noreply.github.com"
-          cp "$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk" app.apk
-          git add app.apk
-          git commit -qm "live apk ${GITHUB_SHA:0:7}"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/live-apk
+          status=1
+          if [ -n "${apk:-}" ] && [ -s "$GITHUB_WORKSPACE/$apk" ]; then
+            cp "$GITHUB_WORKSPACE/$apk" app.apk
+            ls -l app.apk >> "$log" 2>&1
+            git add app.apk >> "$log" 2>&1
+            git commit -qm "live apk ${GITHUB_SHA:0:7}" >> "$log" 2>&1
+            git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/live-apk >> "$log" 2>&1
+            status=$?
+          fi
+          echo "push exit: $status" >> "$log"
+          {
+            echo '### Live APK'
+            echo '```'
+            cat "$log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

@@ -1,0 +1,46 @@
+name: Push probe
+
+# Temporary: finds out whether the workflow token may push a branch in this repository.
+on:
+  push:
+    branches: [fix/tablet-settings]
+    paths: ['.github/workflows/push-probe.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Probe the token's push rights
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/out.log"
+          : > "$out"
+          echo "repo: ${GITHUB_REPOSITORY}" >> "$out"
+          echo "token length: ${#GITHUB_TOKEN}" >> "$out"
+          work="$RUNNER_TEMP/probe"
+          mkdir -p "$work"
+          cd "$work"
+          git init -q >>"$out" 2>&1
+          git config user.name "futurity-ci"
+          git config user.email "ci@users.noreply.github.com"
+          date -u > probe.txt
+          git add probe.txt
+          git commit -qm "probe" >>"$out" 2>&1
+          echo "commit exit: $?" >> "$out"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/live-apk-probe >>"$out" 2>&1
+          status=$?
+          echo "push exit: $status" >> "$out"
+          {
+            echo '### Push probe'
+            echo '```'
+            cat "$out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

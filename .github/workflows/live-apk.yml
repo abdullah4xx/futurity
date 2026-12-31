@@ -1,0 +1,62 @@
+name: Live APK
+
+# Temporary helper for the tablet settings preview: takes the debug APK a finished
+# Android CI run produced and puts it on the live-apk branch, where Live App reads it.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run id of the Android CI run holding the debug APK
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Take the debug APK from the build
+        uses: actions/download-artifact@v4
+        with:
+          name: futurity-owner-ui-apks
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: apks
+
+      - name: Publish it to the live-apk branch
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/log.txt"
+          : > "$log"
+          ls -lR apks >> "$log" 2>&1
+          apk=$(find apks -name 'app-debug.apk' | head -n 1)
+          echo "apk path: ${apk:-none}" >> "$log"
+          work="$RUNNER_TEMP/live-apk"
+          mkdir -p "$work"
+          cd "$work"
+          git init -q >> "$log" 2>&1
+          git config user.name "futurity-ci"
+          git config user.email "ci@users.noreply.github.com"
+          if [ -n "$apk" ]; then
+            cp "$GITHUB_WORKSPACE/$apk" app.apk >> "$log" 2>&1
+            ls -l app.apk >> "$log" 2>&1
+            git add app.apk >> "$log" 2>&1
+            git commit -qm "live apk" >> "$log" 2>&1
+            git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/live-apk >> "$log" 2>&1
+            status=$?
+          else
+            status=1
+          fi
+          echo "push exit: $status" >> "$log"
+          {
+            echo '### Live APK'
+            echo '```'
+            cat "$log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

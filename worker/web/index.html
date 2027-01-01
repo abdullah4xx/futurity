@@ -130,6 +130,7 @@
           <button id="login-submit" class="btn btn--primary btn--block" type="submit">
             <span data-i18n="enterFuturity">Enter Futurity</span>
           </button>
+          <button id="login-passkey" class="btn btn--ghost btn--block" type="button" data-i18n="passkeySignIn" hidden>Sign in with a passkey</button>
           <p class="form__note" id="login-note" role="alert"></p>
         </form>
         <div class="auth__switch">
@@ -386,6 +387,15 @@
             <span class="switch__knob"></span>
           </button>
         </div>
+      </div>
+
+      <!-- Passkeys -->
+      <div class="settings__group" id="settings-passkeys">
+        <h2 class="settings__label" data-i18n="passkeyTitle">Passkeys</h2>
+        <p class="settings__body" data-i18n="passkeyBody">Sign in with your fingerprint instead of typing your password. Your password still works, and it is still what opens the vault.</p>
+        <div id="passkey-list" class="settings__body"></div>
+        <button id="passkey-add" class="btn btn--ghost btn--block" type="button" data-i18n="passkeyAdd">Add a passkey on this device</button>
+        <p class="form__note" id="passkey-note" role="alert"></p>
       </div>
 
       <!-- Security & Change Password -->

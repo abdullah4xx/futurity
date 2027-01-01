@@ -543,6 +543,131 @@ async function onLogin(event) {
   }
 }
 
+
+/* ── Passkeys ─────────────────────────────────────────────────────── */
+
+const pkSupported = !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && navigator.credentials.get);
+const pkB64 = (buf) => {
+  const b = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const pkUnb64 = (v) => {
+  const s = String(v).replace(/-/g, "+").replace(/_/g, "/");
+  const p = s.length % 4 ? s + "=".repeat(4 - (s.length % 4)) : s;
+  const bin = atob(p);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+
+if (pkSupported) $("login-passkey").hidden = false;
+
+$("login-passkey").addEventListener("click", async () => {
+  const note = $("login-note");
+  const button = $("login-passkey");
+  setNote(note, "");
+  button.disabled = true;
+  try {
+    const options = await api.passkeyLoginOptions($("login-username").value.trim());
+    const pk = options.publicKey;
+    pk.challenge = pkUnb64(pk.challenge);
+    pk.allowCredentials = (pk.allowCredentials || []).map((c) => ({ type: c.type, id: pkUnb64(c.id) }));
+    const assertion = await navigator.credentials.get({ publicKey: pk });
+    const response = assertion.response;
+    const result = await api.passkeyLoginVerify({
+      challengeId: options.challengeId,
+      credentialId: pkB64(assertion.rawId),
+      clientDataJSON: pkB64(response.clientDataJSON),
+      authenticatorData: pkB64(response.authenticatorData),
+      signature: pkB64(response.signature),
+    });
+    state.token = result.token;
+    state.user = result.user;
+    writeToken(result.token);
+    writeCachedUser(result.user);
+    state.keys = result.keys;
+    // The password is what unwraps the vault key in this browser, so the passkey
+    // gets you in and the password opens the vault itself.
+    showUnlock();
+    setNote($("unlock-note"), S().passkeyVaultNote);
+  } catch (e) {
+    const code = e && e.code;
+    setNote(note, code === "passkey_unknown" || code === "challenge_expired" ? S().passkeyNote : S().passkeyFailed);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function loadPasskeys() {
+  const box = $("passkey-list");
+  if (!box) return;
+  box.textContent = "";
+  try {
+    const res = await api.passkeys(state.token);
+    const items = res.passkeys || [];
+    if (!items.length) {
+      box.textContent = S().passkeyNone;
+      return;
+    }
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "field";
+      const label = document.createElement("span");
+      label.className = "field__label";
+      label.textContent = item.label || "passkey";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn btn--ghost";
+      remove.textContent = S().passkeyRemove;
+      remove.addEventListener("click", async () => {
+        if (!confirm(S().passkeyConfirmRemove)) return;
+        try { await api.removePasskey(state.token, item.id); loadPasskeys(); } catch (e) { /* ignore */ }
+      });
+      row.appendChild(label);
+      row.appendChild(remove);
+      box.appendChild(row);
+    }
+  } catch (e) {
+    box.textContent = S().passkeyNone;
+  }
+}
+
+$("passkey-add").addEventListener("click", async () => {
+  const button = $("passkey-add");
+  const note = $("passkey-note");
+  setNote(note, "");
+  if (!pkSupported) return;
+  button.disabled = true;
+  try {
+    const options = await api.passkeyRegisterOptions(state.token);
+    const pk = options.publicKey;
+    pk.challenge = pkUnb64(pk.challenge);
+    pk.user = { id: pkUnb64(pk.user.id), name: pk.user.name, displayName: pk.user.displayName };
+    pk.excludeCredentials = (pk.excludeCredentials || []).map((c) => ({ type: c.type, id: pkUnb64(c.id) }));
+    const credential = await navigator.credentials.create({ publicKey: pk });
+    const response = credential.response;
+    const spki = response.getPublicKey ? response.getPublicKey() : null;
+    if (!spki) throw new Error("no public key");
+    await api.passkeyRegisterVerify(state.token, {
+      challengeId: options.challengeId,
+      credentialId: pkB64(credential.rawId),
+      clientDataJSON: pkB64(response.clientDataJSON),
+      authenticatorData: pkB64(response.getAuthenticatorData ? response.getAuthenticatorData() : response.authenticatorData),
+      publicKey: pkB64(spki),
+      alg: response.getPublicKeyAlgorithm ? response.getPublicKeyAlgorithm() : -7,
+      label: (navigator.platform || "device").slice(0, 40),
+    });
+    setNote(note, S().passkeyAdded);
+    loadPasskeys();
+  } catch (e) {
+    setNote(note, S().passkeyFailed);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function onSignup(event) {
   event.preventDefault();
   if (state.busy) return;
@@ -1826,6 +1951,7 @@ function bindSettings() {
 
   // Change password (client-side envelope re-wrap)
   $("form-password").addEventListener("submit", onChangePassword);
+  loadPasskeys();
 
   // Export JSON backup
   $("settings-export").addEventListener("click", exportOpenedJson);

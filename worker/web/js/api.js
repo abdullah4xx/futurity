@@ -90,6 +90,17 @@ export const api = {
   login: (username, password) =>
     call("/auth/login", { method: "POST", body: { username, password, platform: "web" } }),
   signup: (payload) => call("/auth/signup", { method: "POST", body: payload }),
+  passkeyLoginOptions: (username) =>
+    call("/auth/passkey/login/options", { method: "POST", body: { username: username || "" } }),
+  passkeyLoginVerify: (payload) =>
+    call("/auth/passkey/login/verify", { method: "POST", body: payload }),
+  passkeyRegisterOptions: (token) =>
+    call("/auth/passkey/register/options", { method: "POST", token, body: {} }),
+  passkeyRegisterVerify: (token, payload) =>
+    call("/auth/passkey/register/verify", { method: "POST", token, body: payload }),
+  passkeys: (token) => call("/auth/passkey", { token }),
+  removePasskey: (token, id) =>
+    call("/auth/passkey", { method: "POST", token, body: id ? { id } : {} }),
   me: (token) => call("/auth/me", { token }),
   logout: (token, all = false) =>
     call("/auth/logout", { method: "POST", body: all ? { all: true } : {}, token }),

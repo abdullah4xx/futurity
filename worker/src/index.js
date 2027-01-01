@@ -2,6 +2,7 @@
 
 import { json, err, preflight } from "./http.js";
 import { requireAuth, signup, login, me, logout, changePassword, deleteAccount } from "./auth.js";
+import { loginOptions, loginVerify, registerOptions, registerVerify, list as listPasskeys, remove as removePasskey } from "./passkeys.js";
 import { putKeys, readKeys } from "./keys.js";
 import { getSettings, putSettings } from "./settings.js";
 import { createInvites, listInvites, revokeInvite, listUsers } from "./admin.js";
@@ -105,8 +106,35 @@ export default {
         if (method !== "POST") return err("method_not_allowed");
         return await login(request, env, ctx);
       }
+      if (p === "/auth/passkey/login/options") {
+        if (method !== "POST") return err("method_not_allowed");
+        return await loginOptions(request, env);
+      }
+      if (p === "/auth/passkey/login/verify") {
+        if (method !== "POST") return err("method_not_allowed");
+        return await loginVerify(request, env);
+      }
 
       // ---- everything below needs a session ------------------------------
+      if (p === "/auth/passkey/register/options") {
+        if (method !== "POST") return err("method_not_allowed");
+        const a = await requireAuth(request, env, ctx);
+        if (!a.ok) return a.csrf ? err("csrf") : err("unauthorized");
+        return await registerOptions(request, env, a);
+      }
+      if (p === "/auth/passkey/register/verify") {
+        if (method !== "POST") return err("method_not_allowed");
+        const a = await requireAuth(request, env, ctx);
+        if (!a.ok) return a.csrf ? err("csrf") : err("unauthorized");
+        return await registerVerify(request, env, a);
+      }
+      if (p === "/auth/passkey") {
+        const a = await requireAuth(request, env, ctx);
+        if (!a.ok) return a.csrf ? err("csrf") : err("unauthorized");
+        if (method === "GET") return await listPasskeys(request, env, a);
+        if (method === "POST") return await removePasskey(request, env, a);
+        return err("method_not_allowed");
+      }
       if (p === "/auth/me") {
         if (method !== "GET") return err("method_not_allowed");
         const auth = await requireAuth(request, env, ctx);
